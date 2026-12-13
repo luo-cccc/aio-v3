@@ -11,7 +11,7 @@
 | `src/static/` | `_headers`、`_redirects` 与 `robots.txt` 边缘配置源 | 构建时复制至 `public/` |
 | `wrangler.jsonc` | Workers 名称、兼容日期与 `./public` 资源目录 | 仅部署使用 |
 | `public/` | 已验证、可直接部署的完整静态产物（含哈希指纹 CSS/JS） | 是，仅上传此目录 |
-| `local-source/`、`.tmp/`、`DESIGN.md`、`PRODUCT.md` | 本机原始底稿、临时缓存与本地设计文档 | 否 |
+| `local-source/`、`.tmp/`、`.wrangler/`、`.impeccable/`、`DESIGN.md`、`PRODUCT.md` | 本机原始底稿、临时缓存、评审证据与本地设计文档 | 否 |
 
 `public/` 只包含渲染生成的全部 `.html` 页面、内容哈希静态包 `static/site.<hash>.css` 与 `static/site.<hash>.js`、被实际引用的 `assets/` 媒体文件，以及 `_headers`、`_redirects`、`robots.txt`。构建会自动发现并校验资源引用，拒绝路径穿越、未引用历史归档图片、本机绝对路径暴露及单文件 `>= 20 MiB`（为 Cloudflare 25 MiB 上限留出安全余量）。
 
@@ -34,7 +34,7 @@ npm run build
 npm run dev
 ```
 
-`npm run dev` 在 `http://127.0.0.1:4173/` 启动零依赖本地预览服务器（支持与 Cloudflare 一致的无后缀路由，如 `/gvg`、`/singer`）。所有页面均使用相对路径，也支持直接双击 `public/index.html` 离线查看。
+`npm run dev`（等同 `node scripts/dev.mjs [--host 127.0.0.1] [--port 4173] [--build]`，支持 `PORT` 环境变量）在 `http://127.0.0.1:4173/` 启动零依赖本地预览服务器：缺少 `public/index.html` 时自动构建，并支持无后缀路由、`_redirects` 301 跳转与 `Range`（`206`）视频分段播放。所有页面均使用相对路径，也支持直接双击 `public/index.html` 离线查看。
 
 自定义临时输出仅支持 `node scripts/build-public.mjs --output .tmp/releases/<name>`；构建会替换整个输出目录，勿在其中保存手工文件。
 
@@ -52,16 +52,16 @@ npm run dev
 
 ### 边缘缓存与跳转规则
 
-- `src/static/_headers`：HTML 页面采用 `max-age=0, must-revalidate`（保证更新及时且保留 bfcache）；`static/*` 哈希静态包采用 `max-age=31536000, immutable`；`assets/*` 采用 `max-age=86400, must-revalidate`；附带 `nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy` 与 `Permissions-Policy`。
+- `src/static/_headers`：HTML 页面采用 `max-age=0, must-revalidate`（保证更新及时且保留 bfcache）；`static/*` 哈希静态包采用 `max-age=31536000, immutable`；`assets/*` 采用 `max-age=86400, must-revalidate` 与 `Cross-Origin-Resource-Policy: same-site`；全站附带 `nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy` 与 `Permissions-Policy`。
 - `src/static/_redirects`：`/calculator` 与 `/calculator.html` 301 重定向至 `/`；`/archive` 与 `/archive.html` 301 重定向至 `/singer` / `/singer.html`。
 - 兼容静态页：`videos.html`（→ `index.html#channels`）、`about.html`（→ `index.html#contact`）、`guides.html`（→ `index.html#guide-hub`）以静态 HTML 跳转页保留，同时提供可见兜底链接。
 
 ## 推送后上线验收清单
 
 1. GitHub 提交的 `Workers Builds: aio-v3` 检查通过，Cloudflare 日志中 `node scripts/build-public.mjs` 与 `npx wrangler deploy` 均成功。
-2. 正式站首页（`/`）正常显示新版黑白头像镜面印记、魔女前瞻内容、两段实机演示卡片、抖音/B站入口及微信号 `Zephyrus1122` 一键复制。
+2. 正式站首页（`/`）正常显示原版黑白手绘头像铭牌（无反色）、完整 `16:9` 官方主视觉与看图灯箱、序列 `IX / VIII / VII` 手札与全宽双实机演示切换台、三幕风琴帘墙、抖音/B站入口及微信号 `Zephyrus1122` 一键复制。
 3. `/gvg`、`/pve`、`/combos`、`/singer` 四个核心栏目均可访问，手机宽度（390px）下导航抽屉正常展开且无横向溢出。
-4. `/combos` 展开歌颂者历史连招后可见全部 5 个分支与 5 条完整 `[[...]]` 连招码，点击复制正常提示；原有 6 篇歌颂者攻略链接（如 `/guide-singer-sequence7-gvg-10-12.html`）仍可直接打开且配图灯箱正常。
+4. `/combos` 页面默认直接展开全部 5 条歌颂者完整 `[[...]]` 连招码，支持分类筛选、实时检索与 `#combo-*` 锚点高亮定位，点击复制正常提示；原有 6 篇歌颂者攻略链接（如 `/guide-singer-sequence7-gvg-10-12.html`）仍可直接打开且配图灯箱正常。
 5. 确认响应头包含 `_headers` 缓存与安全策略。
 
 ## 备选部署方式：Cloudflare Pages

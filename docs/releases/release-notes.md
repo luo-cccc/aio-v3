@@ -2,10 +2,12 @@
 
 ### 2026-12-13
 
-- 全站升级为 **「曜石幕墙 · Obsidian Cinema Flagship」** 大厂旗舰级暗黑奇幻视觉体系：拆除遮挡首屏的顶部悬浮胶囊与 `14px` 间隙，改为贴顶 `56px` 透明渐变顶栏（滚动收缩为 `52px` 磨砂曜石栏配 `2px` 底部阅读进度束），并将 `src/templates/icons.mjs` 精简为统一 `1.5px` 单色线性图标与 `:where(.ui-icon)` 零优先级控制。
-- 保留并精修全屏 `100svh` 魔女双眸电影首屏（桌面端消除孤字、移动端完整居中双眸不裁切，右下角 `laoluo-avatar.jpg` 以暗黑网屏融合印记自然嵌入）；全面取消首屏以下跑马灯、碎镜粒子、卡片 3D 晃动、多层阴影黑盒与平台霓虹光块，重构为滚动视窗开合官方主视觉（`.keyart-aperture`）+ 无框 3 列细线前瞻、无边框序列 `IX / VIII / VII` 激光滑块剧场与全宽双实机切换台、三联全幅横向交互伸缩幕墙（`GVG` / `PVE` / `一键连招码`）、细线渠道与微信直连列表，以及包含精选攻略直达的歌颂者留档舞台。
-- 内页全面提效：`combos.html` 压缩页头并默认直接展开 5 套歌颂者即用连招码，支持分类筛选、关键词速筛与复制失败自动选中；`gvg.html` / `pve.html` 采用无框细线机制清单与单行开服状态条；`singer.html` 配备高对比金黑总览板与实时搜索；6 篇 `guide-singer-*.html` 压薄留档条、居中 `1120px` 主体容器消除右侧留白，并统一所有正文插图灯箱放大能力。
-- 保持零第三方运行依赖 Node 20+ SSG 架构（`src/styles/00-tokens`～`06-article` 与 `src/js/site.js` 十二项模块），全部 6 篇历史攻略、34 处锚点与 5 条连招码原文完整保留，并通过 `npm run check`、`npm test`（13/13）及 `1440×900` / `390×844` 双视口实测。
+- 全站升级为 **「曜石幕墙 · Obsidian Cinema Flagship」** 大厂旗舰级暗黑奇幻视觉体系，并实装无开关、默认常驻的电影级动效与微交互（自动遵守系统 `prefers-reduced-motion: reduce` 静默降级）：
+  - **贴顶渐变压感顶栏与全屏电影首屏**：拆除顶部悬浮胶囊与 `14px` 间隙，改为贴顶 `56px` 透明渐变顶栏（滚动收缩为 `52px` 磨砂曜石栏配 `2px` 底部阅读进度束）；`src/templates/icons.mjs` 统一为 `1.5px` 单色线性图标与 `:where(.ui-icon)` 零优先级控制。
+  - **魔女首屏与高定交互**：保持全屏 `100svh` 魔女双眸构图不被遮挡，右下角 `laoluo-avatar.jpg` 保留原版黑白手绘方印（`#f4f2ed` 衬底、无反色）并配备 `[data-tilt]` 3D 阻尼微倾与 L 型角标框；叠加 Hero「镜中丝裂」互动粒子与点击波纹画布（`data-hero-atmosphere`，离屏自动暂停）、2.5D 鼠标视差、桌面精细指针精度光标环（`.cursor-halo`）、按键 `.btn-ripple` 扩散波纹、主 CTA 磁吸与 `[data-sheen]` 双层光泽；去除横向跑马灯、Hero 刃光扫掠及右侧垂直星盘。
+  - **全幅无框正文卷章**：Act II 完整 `16:9` `object-fit: contain` 不裁切官方主视觉（`.keyart-aperture`）配无框 3 列细线前瞻；Act III 无边框序列 `IX / VIII / VII` 激光滑块手札（`[data-cipher]` 符文破译 + 罗马数字 SVG 描边 + `0px` 高度跳变 `hidden="until-found"`）与全宽双实机切换台（`[data-clip-theater]`）；Act IV 三联全幅伸缩风琴帘墙（`GVG` / `PVE` / `一键连招码`，`flex: 2.6 / 0.78` 展开配兄弟项暗化与 2.5D 景深视差）、细线渠道与微信直连列表，以及含精选攻略直达的歌颂者留档舞台。
+- 内页全面提效：`combos.html` 压缩页头并默认直接展开 5 条歌颂者完整 `[[...]]` 连招码，支持分类筛选、关键词速筛、`#combo-*` 锚点高亮与复制失败自动选中；`gvg.html` / `pve.html` 采用无框细线机制清单、Hero 氛围粒子与单行开服状态条；`singer.html` 配备高对比金黑总览板与实时搜索；6 篇 `guide-singer-*.html` 压薄留档条、居中 `1120px` 主体容器配合目录进度联动，并统一正文插图 `<dialog>` 灯箱放大能力。
+- 保持零第三方运行依赖 Node 20+ SSG 架构（`src/styles/00-tokens`～`06-article` 与 `src/js/site.js` 20 项初始化模块），全部 6 篇历史攻略、34 处锚点与 5 条连招码原文完整保留，并通过 `npm run check`、`npm test`（13/13）、`impeccable detect` 零主告警及 `1920×950` / `1440×900` / `390×844` 全站 14 页 Chrome DevTools 实测。
 
 ### 2026-10-22
 

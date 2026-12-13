@@ -17,20 +17,24 @@ content/                       唯一内容源
     _section.json              歌颂者历史栏目配置
     guides/*.md                6 篇歌颂者历史攻略（保留全部原 URL 与章节锚点）
     combos.json                5 个歌颂者连招分支与 5 条原始连招码
-src/                           前端源码（镜渊裂刃 · Mirror-Shatter Gothic Cinema）
+src/                           前端源码（曜石幕墙 · Obsidian Cinema Flagship）
   templates/                   escape / icons / layout / pages.mjs
     partials/                  creator-sigil / cinema-plate / sequence-grimoire / combo-card / guide-ledger / channels
     pages/                     home / combat-section / combos / singer-archive / article / compat
   styles/                      00-tokens / 01-base / 02-layout / 03-primitives / 04-home / 05-sections / 06-article
-  js/site.js                   渐进增强交互（叠加顶栏与视差、Hero 镜片画布、指针刃光、序列滑块切换、Invoker 复制、筛选、视频视口播放、动态灯箱、目录联动）
+  js/site.js                   渐进增强交互（20 项默认常驻模块：镜中丝裂画布与波纹、Hero 2.5D 视差、桌面精度光标环、按键波纹、顶栏滚动与视窗进度、符文破译、3D 铭牌倾角、磁吸按钮、表面光泽、滚动编排、序列与双实机剧场、三幕帘墙景深、无障碍抽屉、复制回退、视口视频控制、原生灯箱、筛选检索、#combo 高亮与目录联动）
   static/                      _headers / _redirects / robots.txt
 assets/                        头像、魔女优化素材（assets/demoness/）与歌颂者配图
 scripts/                       构建、校验、单元测试、本地预览与内容脚手架
+  build-public.{mjs,ps1}       静态站发布包构建脚本（含 Windows PowerShell 封装）
+  check.mjs / dev.mjs          只读全库校验入口 / 零依赖本地静态预览服务器
+  new-content.mjs              Markdown 攻略与连招 JSON 脚手架
   lib/                         markdown.mjs / content.mjs / bundler.mjs / repository.mjs
   tests/                       markdown.test.mjs / repository.test.mjs
 wrangler.jsonc                 Workers 部署配置，静态目录固定为 ./public
 docs/                          内容录入指南、维护指南与更新记录
 public/                        自动生成的发布包；不纳入 Git
+.tmp/ / .wrangler/ / .impeccable/  本地构建缓存与设计评审工作目录；不纳入 Git
 local-source/                  本机历史 Word、原始 PNG 与早期方案；不纳入 Git
 PRODUCT.md / DESIGN.md         本机产品与设计规范；不纳入 Git
 ```
@@ -42,10 +46,12 @@ PRODUCT.md / DESIGN.md         本机产品与设计规范；不纳入 Git
 ```powershell
 npm run check   # 校验全部内容、Markdown 解析、模板渲染、资产引用与链接锚点（只读）
 npm test        # 运行 Node 内置单元测试（Markdown 解析、校验边界、路径与符号链接防护）
-npm run build   # 构建并校验 public/ 发布包
-npm run dev     # 在 http://127.0.0.1:4173/ 启动本地静态预览服务器
+npm run build   # 构建并校验 public/ 发布包（支持 --output .tmp/releases/<name>）
+npm run dev     # 启动本地预览服务器 http://127.0.0.1:4173/（支持 PORT 环境变量及 --host/--port/--build）
 npm run new     # 一键创建新魔女攻略 Markdown 或新连招 JSON 条目
 ```
+
+Windows 也可通过 `powershell -ExecutionPolicy Bypass -File .\scripts\build-public.ps1 [-OutputDirectory ...]` 触发构建。
 
 ## 内容更新位置
 

@@ -65,14 +65,15 @@ comboIds:
 
 #### 排序与关联字段说明
 - `order`：越小越靠前（例如最新一篇填 `1`，旧攻略依次顺延；不填则按文件名排序）。
-- `comboIds`：填入对应连招码的 `id`（见下文 `combos.json`），文章右侧目录与文末会自动展示“对应连招码”卡片与一键复制按钮。
+- `comboIds`：填入对应连招码的 `id`（见下文 `combos.json`），文章右侧目录自动生成跳转该连招的快捷链接（`combos.html#combo-...`），文末自动渲染对应连招卡片与一键复制按钮。
+- `verified`：可选核验日期；若未显式填写 `updated` 而同时填写了 `published` 与 `verified`，会自动拼接为 `<published>发布｜<verified>核验`。
 - `url`：通常无需填写，默认生成 `guide-<slug>.html`。
 
 ---
 
 ## 二、插入攻略配图
 
-1. 将压缩后的图片（建议 `.webp`，单张控制在 500 KB 以内，严禁超过 20 MiB）放入 `assets/demoness/`。
+1. 将压缩后的图片（建议 `.webp`，单张建议 500 KB 以内，构建允许 `.webp/.jpg/.jpeg/.png/.svg/.avif/.mp4/.webm/.ico/.woff2`，且严禁达到或超过 `20 MiB`）放入 `assets/demoness/`。
 2. 在 Markdown 章节内写入：
    ```markdown
    ![无障碍图片说明](assets/demoness/你的配图.webp "显示在图片下方的图注文字")
@@ -89,7 +90,7 @@ comboIds:
 npm run new -- combo --branch demoness-gvg --id demoness-gvg-s2-main --title "魔女 GVG 一键连招码｜老洛方案" --code "[[替换为游戏内完整导入码]]" --scenario "一键辅助：填入技能组合说明。" --version "S2 渎神者｜序列 7" --guide-id "demoness-s2-gvg-12-17"
 ```
 
-`--branch` 可选 `demoness-gvg` 或 `demoness-pve`；若要关联攻略，传入 `--guide-id` 对应攻略的 `id`。
+`--branch` 可选 `content/demoness/combos.json` 中定义的分支（目前为 `demoness-gvg` 或 `demoness-pve`）；常用可选参数包括 `--code`（可暂省略待开服后补充，若填写须匹配 `[[A-Za-z0-9]+]`）、`--scenario`、`--version`、`--note` 与 `--guide-id`（关联攻略 `id`）。
 
 ### 方式 B：直接编辑 `content/demoness/combos.json`
 
@@ -128,8 +129,9 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-s2-main --title "�
 
 ```powershell
 npm run check   # 检查格式、连招码、图片路径与内部链接
+npm test        # 修改模板或构建脚本时建议执行单元测试
 npm run build   # 生成全新 public/ 发布目录
-npm run dev     # 本地预览 http://127.0.0.1:4173/
+npm run dev     # 本地预览 http://127.0.0.1:4173/（可用 PORT 环境变量改端口）
 ```
 
 确认桌面与手机端显示无误后，提交源码（`public/` 不进入 Git）并推送到 `master` 分支，Cloudflare Workers 会自动运行 `node scripts/build-public.mjs` 并部署上线。

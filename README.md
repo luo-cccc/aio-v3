@@ -13,7 +13,7 @@ npm run build
 npm run dev
 ```
 
-访问 <http://127.0.0.1:4173/>（或直接用浏览器打开 `public/index.html` 本地离线验收）。构建与预览均只需 Node.js 20+。
+访问 <http://127.0.0.1:4173/>（可通过环境变量 `PORT` 或参数 `node scripts/dev.mjs --host 127.0.0.1 --port 4173 --build` 调整，缺少 `public/index.html` 时会自动构建；也可直接用浏览器打开 `public/index.html` 本地离线验收）。构建与预览均只需 Node.js 20+。
 
 ## 1 步新增内容
 
@@ -33,11 +33,11 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ### 2026-12-13
 
-- 全站升级为 **「曜石幕墙 · Obsidian Cinema Flagship」** 大厂旗舰级暗黑奇幻设计体系：
-  - **贴顶无遮挡导航与全屏首屏**：拆除顶部悬浮大胶囊与 `14px` 漏缝，改为贴顶 `56px` 透明渐变压感顶栏（滚动丝滑收缩为 `52px` 磨砂曜石栏配 `2px` 底部进度束），完整释放首屏魔女双眸与银刃；并将 `laoluo-avatar.jpg` 以原版黑白手绘方印自然嵌入右下创作者名牌。
-  - **去圆角卡片套娃、全幅动效章节**：删除跑马灯丝带、碎镜粒子、卡片 3D 晃动、Bento 灰水印与渠道霓虹光块；首页中下段全面升级为滚动视窗开合官方主视觉（`.keyart-aperture`）+ 无框 3 列细线前瞻、无边框序列 `IX / VIII / VII` 激光底线剧场与全宽双实机切换台、三联全幅横向交互伸缩风琴幕墙（`GVG` / `PVE` / `一键连招码`），以及建筑细线频道表与歌颂者快捷入口。
-  - **内页高频效率与阅读体验重塑**：`combos.html` 收紧页头并默认直接展开全部 5 套歌颂者即用连招码（配分类筛选 + 实时检索 + 复制失败自动选中回退）；`gvg.html` / `pve.html` 改用无框细线机制列表与单行开服状态条；`singer.html` 增设高对比金黑总览板与关键词检索；6 篇攻略页压薄顶部留档条、居中 `1120px` 阅读容器消除右侧空洞，并统一正文插图灯箱。
-- 保持零第三方运行依赖 Node 20+ SSG 架构，全部 6 篇 `guide-singer-*.html`、5 条 `#combo-*` 连招码原文与 47 项资产完整兼容，通过 1440px 与 390px 双视口零横向溢出与 `impeccable detect` 零主告警验收。
+- 全站升级为 **「曜石幕墙 · Obsidian Cinema Flagship」** 大厂旗舰级暗黑奇幻设计体系，并在首屏与核心交互中默认常驻电影级动效（无开关，自动遵守系统 `prefers-reduced-motion: reduce` 降级）：
+  - **贴顶无遮挡导航与全屏首屏**：采用贴顶 `56px` 透明渐变压感顶栏（滚动收缩为 `52px` 磨砂曜石栏配 `2px` 底部进度束），完整呈现首屏魔女双眸与银刃；叠加「镜中丝裂」互动粒子与点击波纹画布（`data-hero-atmosphere`）、2.5D 鼠标视差、桌面精度光标环（`.cursor-halo`）与按键扩散波纹（`.btn-ripple`）；右下创作者名牌嵌入原版黑白手绘头像 `laoluo-avatar.jpg`（无反色、`#f4f2ed` 衬底）与 3D 阻尼微倾（`[data-tilt]`）。
+  - **全幅动效章节（无嵌套圆角黑盒）**：首页涵盖完整 `16:9` `object-fit: contain` 不裁切官方主视觉（`.keyart-aperture` + 无框 3 列细线前瞻）、`IX / VIII / VII` 序列手札（符文破译 `[data-cipher]` + 罗马数字 SVG 描边 + `0px` 高度跳变 `hidden="until-found"`）与全宽双实机切换台（`[data-clip-theater]`）、三联全幅横向伸缩风琴帘墙（`GVG` / `PVE` / `一键连招码`，`flex: 2.6 / 0.78` + 暗化聚光 + 2.5D 景深视差）、细线频道表与歌颂者快捷入口。
+  - **内页高频效率与阅读体验重塑**：`combos.html` 收紧页头并默认直接展开全部 5 条歌颂者完整 `[[...]]` 连招码（配分类筛选、实时检索、`#combo-*` 锚点高亮与复制失败自动选中回退）；`gvg.html` / `pve.html` 采用无框细线机制列表、Hero 粒子画布与单行开服状态条；`singer.html` 增设高对比金黑总览板与关键词检索；6 篇攻略页压薄顶部留档条、居中 `1120px` 阅读容器配右侧阅读进度目录联动，并统一正文插图 `<dialog>` 灯箱。
+- 保持零第三方运行依赖 Node 20+ SSG 架构，全部 6 篇 `guide-singer-*.html`（含 34 处章节锚点）、5 条 `#combo-*` 连招码原文与 47 项资产完整兼容，通过 `npm run check`、`npm test`（13/13）、`impeccable detect` 零主告警及 `1920×950` / `1440×900` / `390×844` 全站 14 页 Chrome DevTools 实机验收。
 
 完整记录见 [更新记录](docs/releases/release-notes.md)。
 
@@ -62,15 +62,16 @@ content/               全站内容源（唯一事实来源）
   site.json            创作者资料、魔女前瞻信息、平台链接与页脚文案
   demoness/            魔女 GVG/PVE 栏目配置、Markdown 攻略与连招 JSON
   archive/singer/      歌颂者 6 篇历史攻略 Markdown 与 5 条连招 JSON
-src/                   页面模板、镜渊裂刃 V2 CSS 设计系统、渐进增强脚本与边缘配置
-  templates/           escape / icons（双色精雕 SVG 库）/ layout（悬浮胶囊顶栏）/ pages.mjs
+src/                   页面模板、曜石幕墙（Obsidian Cinema Flagship）CSS 设计系统、渐进增强脚本与边缘配置
+  templates/           escape / icons（统一 1.5px 单色线性 SVG 图标库）/ layout（贴顶渐变导航、移动抽屉与页脚）/ pages.mjs
     partials/          creator-sigil / cinema-plate / sequence-grimoire / combo-card / guide-ledger / channels
     pages/             home / combat-section / combos / singer-archive / article / compat
   styles/              00-tokens ~ 06-article 七层模块化样式源码
-  js/site.js           渐进增强交互（悬浮顶栏与视差、Hero 镜片画布、磁吸光球按钮、指针刃光、四变量序列滑块、Invoker 复制、筛选、视频视口播放、动态灯箱与目录联动）
+  js/site.js           渐进增强交互（20 项默认常驻模块：镜中丝裂画布与点击波纹、Hero 2.5D 视差、桌面精度光标环、按键扩散波纹、顶栏滚动与视窗进度、符文破译、3D 铭牌倾角、磁吸按钮、表面光泽、滚动编排、序列手札与双实机剧场、三幕帘墙景深、无障碍抽屉、一键复制与选中回退、视口视频控制、原生灯箱、筛选检索、#combo 锚点高亮与目录联动）
   static/              _headers、_redirects、robots.txt
 assets/                头像、魔女官方与专属原画素材（assets/demoness/，含 portal-{gvg,pve,combo}-art.webp）与歌颂者配图
-scripts/               零依赖构建器、校验器、测试、本地预览与内容脚手架
+scripts/               零依赖构建、校验、单元测试、本地预览与脚手架（build-public.{mjs,ps1} / check.mjs / dev.mjs / new-content.mjs / lib / tests）
+wrangler.jsonc         Workers 部署配置（name: aio-v3，assets.directory: ./public）
 docs/                  内容录入指南、维护指南与更新记录
 public/                自动生成的发布包，不进入 Git
 local-source/          本机原始文档与未压缩底稿，不进入 Git
