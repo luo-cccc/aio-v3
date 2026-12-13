@@ -7,9 +7,17 @@
 *.md text eol=lf
 *.ps1 text eol=lf
 *.txt text eol=lf
+_headers text eol=lf
+_redirects text eol=lf
 .gitignore text eol=lf
 .editorconfig text eol=lf
 *.webp binary
 *.jpg binary
+*.jpeg binary
 *.png binary
+*.avif binary
+*.mp4 binary
+*.webm binary
+*.ico binary
+*.woff2 binary
 *.docx binary

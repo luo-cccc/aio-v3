@@ -1,0 +1,1217 @@
+/* ==========================================================================
+   05-sections.css — Section Cinema Heroes, Hairline Tactical Split,
+   Compact Dispatch & Queue Strips, Filterable Guide Ledger & Combo Rows
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Art-Backed Section Cinema Hero (gvg.html, pve.html, combos.html)
+      & Matte Gold Archive Hero (singer.html)
+   -------------------------------------------------------------------------- */
+.section-cinema-hero {
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  padding: calc(var(--header-h) + clamp(48px, 6vw, 88px)) var(--gutter) clamp(40px, 5vw, 68px);
+  border-bottom: 1px solid var(--line-hair);
+  background: var(--bg-void);
+}
+
+.section-cinema-hero--compact-ops {
+  padding: calc(var(--header-h) + 22px) var(--gutter) 22px;
+  min-height: 0;
+}
+
+.section-cinema-hero--compact-ops .section-hero-title {
+  font-size: clamp(1.85rem, 3.2vw, 2.55rem);
+}
+
+.section-cinema-hero--compact-ops .section-hero-sub {
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.section-cinema-hero--compact-ops .section-hero-meta {
+  margin-top: 12px;
+}
+
+.section-hero-inline-link {
+  color: var(--ink-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--crimson-line);
+  transition: color var(--t-fast) var(--ease-smooth), text-decoration-color var(--t-fast) var(--ease-smooth);
+}
+
+.section-hero-inline-link:hover {
+  text-decoration-color: var(--crimson-hover);
+}
+
+.section-cinema-hero--gold {
+  padding: clamp(36px, 4.5vw, 58px) var(--gutter) clamp(36px, 4.5vw, 56px);
+  border-bottom: 1px solid var(--gold-line);
+  background: var(--bg-singer);
+}
+
+.section-cinema-hero__inner--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  gap: clamp(24px, 4vw, 52px);
+  align-items: center;
+}
+
+.section-hero-copy {
+  min-width: 0;
+}
+
+/* Singer Archive Overview Ledger Panel (Fills Gold Hero Right Column) */
+.singer-archive-ledger {
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-ctrl);
+  background: var(--bg-singer-stage);
+}
+
+.singer-archive-ledger__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--gold-line);
+}
+
+.singer-archive-ledger__title {
+  color: var(--gold-bright);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.singer-archive-ledger__status {
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+}
+
+.singer-archive-ledger__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-bottom: 1px solid var(--gold-line);
+}
+
+.singer-archive-ledger__stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 12px 14px;
+}
+
+.singer-archive-ledger__stat + .singer-archive-ledger__stat {
+  border-left: 1px solid var(--gold-line);
+}
+
+.singer-archive-ledger__val {
+  color: var(--ink-primary);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.singer-archive-ledger__label {
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+}
+
+.singer-archive-ledger__links {
+  display: flex;
+  flex-direction: column;
+}
+
+.singer-archive-ledger__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  font-size: 0.8125rem;
+  transition: background-color var(--t-fast) var(--ease-smooth);
+}
+
+.singer-archive-ledger__row + .singer-archive-ledger__row {
+  border-top: 1px solid var(--gold-line);
+}
+
+.singer-archive-ledger__row:hover {
+  background: rgba(216, 180, 110, 0.08);
+}
+
+.singer-archive-ledger__tag {
+  padding: 2px 6px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-sharp);
+  color: var(--gold-bright);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.singer-archive-ledger__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-primary);
+}
+
+.singer-archive-ledger__arrow {
+  width: 14px;
+  height: 14px;
+  color: var(--gold);
+  flex-shrink: 0;
+  transition: transform var(--t-fast) var(--ease-expo);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .singer-archive-ledger__row:hover .singer-archive-ledger__arrow {
+    transform: translateX(3px);
+  }
+}
+
+.section-cinema-hero__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.section-cinema-hero__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 68% 50%;
+  opacity: 0.72;
+  transform: translate3d(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px), 0);
+}
+
+.hero-atmosphere--inner {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .section-cinema-hero__img {
+    transform-origin: 68% 50%;
+    animation: section-hero-breath 16s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes section-hero-breath {
+  from {
+    scale: 1;
+    translate: 0 0;
+  }
+  to {
+    scale: 1.06;
+    translate: -10px -5px;
+  }
+}
+
+/* Linear obsidian scrim: soft top blend under transparent header + clean copy legibility */
+.section-cinema-hero__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      96deg,
+      rgba(7, 8, 12, 0.94) 0%,
+      rgba(7, 8, 12, 0.8) 38%,
+      rgba(7, 8, 12, 0.24) 64%,
+      rgba(7, 8, 12, 0.14) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(7, 8, 12, 0.78) 0%,
+      rgba(7, 8, 12, 0.14) 28%,
+      rgba(7, 8, 12, 0.14) 72%,
+      var(--bg-void) 100%
+    );
+}
+
+.section-cinema-hero__inner {
+  position: relative;
+  z-index: 1;
+}
+
+.section-hero-title {
+  max-width: 18ch;
+  color: var(--ink-primary);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: clamp(2.15rem, 4.4vw, 3.4rem);
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: 0.02em;
+}
+
+.section-hero-sub {
+  max-width: 58ch;
+  margin-top: 14px;
+  color: var(--ink-secondary);
+  font-size: clamp(0.95rem, 1.25vw, 1.0625rem);
+  line-height: 1.72;
+}
+
+.section-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 16px;
+}
+
+.section-hero-count {
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.section-cinema-hero--gold .section-hero-count {
+  color: var(--gold);
+}
+
+.meta-tag__icon {
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.section-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Tactical Split & Hairline Mechanic List (gvg.html & pve.html)
+   -------------------------------------------------------------------------- */
+.stage-band--elevated {
+  background: var(--bg-stage);
+}
+
+.stage-band--singer {
+  border-top: 1px solid var(--gold-line);
+  background: var(--bg-singer-stage);
+}
+
+.tactical-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  gap: clamp(28px, 4vw, 52px);
+  align-items: start;
+}
+
+.tactical-split__media {
+  position: sticky;
+  top: calc(var(--header-h) + 24px);
+  min-width: 0;
+}
+
+.tactical-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tactical-item {
+  position: relative;
+  padding: 20px 16px;
+  border-top: 1px solid var(--line-hair);
+  border-radius: var(--r-none);
+  transition:
+    border-color var(--t-fast) var(--ease-smooth),
+    background-color var(--t-fast) var(--ease-smooth),
+    transform var(--t-fast) var(--ease-expo);
+}
+
+.tactical-item:last-child {
+  border-bottom: 1px solid var(--line-hair);
+}
+
+.tactical-item::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 1px;
+  content: "";
+  background: var(--crimson);
+  transition: width var(--t-mid) var(--ease-expo);
+}
+
+.tactical-item:hover {
+  background: var(--bg-hover);
+}
+
+.tactical-item:hover::before {
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tactical-item:hover {
+    transform: translateX(8px);
+  }
+}
+
+.tactical-item__seq {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.tactical-item__title {
+  margin-top: 6px;
+  color: var(--ink-primary);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: clamp(1.125rem, 1.6vw, 1.35rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.tactical-item__text {
+  margin-top: 6px;
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+/* --------------------------------------------------------------------------
+   3. Compact Single-Row Pre-Launch Dispatch Strip (.dispatch-strip)
+   -------------------------------------------------------------------------- */
+.dispatch-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-ctrl);
+  background: var(--bg-void);
+}
+
+.dispatch-strip__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  min-width: 0;
+  flex: 1 1 360px;
+}
+
+.dispatch-strip__copy {
+  min-width: 0;
+}
+
+.dispatch-strip__title {
+  color: var(--ink-primary);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.dispatch-strip__text {
+  margin-top: 2px;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+}
+
+/* --------------------------------------------------------------------------
+   4. Combos Queue & 3-Step Import Strip (combos.html)
+   -------------------------------------------------------------------------- */
+.combo-queue-band {
+  padding: 12px var(--gutter);
+  border-top: 1px solid var(--line-hair);
+  background: var(--bg-stage);
+}
+
+.combos-archive-band {
+  padding-top: 26px;
+  padding-bottom: clamp(48px, 6vw, 84px);
+}
+
+.combos-archive-band .band-head {
+  margin-bottom: 16px;
+}
+
+.combos-archive-band .band-title::after {
+  margin-top: 10px;
+}
+
+.combos-archive-band .band-lead {
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.combos-archive-band .filter-status {
+  margin-bottom: 10px;
+}
+
+.combos-archive-band .combo-branch__head {
+  padding-bottom: 8px;
+}
+
+.combos-archive-band .combo-row {
+  padding-block: 12px;
+}
+
+.combo-dispatch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+
+.combo-dispatch-bar__queue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  min-width: 0;
+  flex: 1 1 380px;
+}
+
+.combo-dispatch-bar__text {
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.combo-dispatch-bar__text strong {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.combo-dispatch-bar__link {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--crimson-line);
+  transition: color var(--t-fast) var(--ease-smooth);
+}
+
+.combo-dispatch-bar__link:hover {
+  color: var(--ink-primary);
+  text-decoration-color: var(--crimson-hover);
+}
+
+.combo-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.combo-steps__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.combo-steps__num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line-mid);
+  border-radius: var(--r-sharp);
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   5. Filter Bar, Search Input & Empty State (singer.html & combos.html)
+   -------------------------------------------------------------------------- */
+.filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-btn {
+  position: relative;
+  overflow: hidden;
+  min-height: 38px;
+  padding: 6px 14px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-ctrl);
+  background: var(--bg-singer);
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition:
+    border-color var(--t-fast) var(--ease-smooth),
+    background-color var(--t-fast) var(--ease-smooth),
+    color var(--t-fast) var(--ease-smooth);
+}
+
+.filter-btn:hover {
+  border-color: var(--gold);
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+
+.filter-btn[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--ink-dark);
+  font-weight: 600;
+}
+
+.filter-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 220px;
+}
+
+.filter-search__icon {
+  position: absolute;
+  left: 11px;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.filter-search {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 12px 6px 34px;
+  border: 1px solid var(--gold-line);
+  border-radius: var(--r-ctrl);
+  background: var(--bg-singer);
+  color: var(--ink-primary);
+  font-size: 0.8125rem;
+  transition:
+    border-color var(--t-fast) var(--ease-smooth),
+    background-color var(--t-fast) var(--ease-smooth);
+}
+
+.filter-search::placeholder {
+  color: var(--ink-muted);
+}
+
+.filter-search:focus {
+  border-color: var(--gold-bright);
+  background: var(--bg-void);
+}
+
+.filter-search:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.filter-status {
+  margin-bottom: 16px;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+}
+
+.filter-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding: 24px 20px;
+  border-top: 1px solid var(--gold-line);
+  border-bottom: 1px solid var(--gold-line);
+  background: var(--bg-singer);
+}
+
+.filter-empty[hidden] {
+  display: none;
+}
+
+.filter-empty__text {
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+
+/* --------------------------------------------------------------------------
+   6. Architectural Hairline Guide Ledger (.guide-ledger + .guide-row)
+   -------------------------------------------------------------------------- */
+.guide-ledger {
+  display: flex;
+  flex-direction: column;
+}
+
+.guide-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 28px;
+  padding: 20px 14px;
+  border-top: 1px solid var(--line-hair);
+  border-radius: var(--r-none);
+  transition:
+    border-color var(--t-fast) var(--ease-smooth),
+    background-color var(--t-fast) var(--ease-smooth),
+    transform var(--t-fast) var(--ease-expo);
+}
+
+.guide-row:last-child {
+  border-bottom: 1px solid var(--line-hair);
+}
+
+.guide-row:hover {
+  background: var(--bg-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide-row:hover {
+    transform: translateX(8px);
+  }
+}
+
+[data-theme="singer"] .guide-row,
+.archive-scope .guide-row {
+  border-top-color: var(--gold-line);
+}
+
+[data-theme="singer"] .guide-row:last-child,
+.archive-scope .guide-row:last-child {
+  border-bottom-color: var(--gold-line);
+}
+
+[data-theme="singer"] .guide-row:hover,
+.archive-scope .guide-row:hover {
+  background: rgba(216, 180, 110, 0.06);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-filter-enter,
+  .guide-row.is-filter-enter,
+  .combo-row.is-filter-enter {
+    animation: filter-enter 320ms var(--ease-expo) both;
+  }
+}
+
+@keyframes filter-enter {
+  from {
+    opacity: 0.35;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.guide-row[hidden],
+.combo-row[hidden],
+.combo-branch[hidden] {
+  display: none;
+}
+
+.guide-row__main {
+  min-width: 0;
+}
+
+.guide-row__title {
+  color: var(--ink-primary);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: clamp(1.125rem, 1.75vw, 1.35rem);
+  font-weight: 600;
+  line-height: 1.32;
+}
+
+.guide-row__link {
+  transition: color var(--t-fast) var(--ease-smooth);
+}
+
+.guide-row__link:hover {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--crimson);
+}
+
+[data-theme="singer"] .guide-row__link:hover,
+.archive-scope .guide-row__link:hover {
+  color: var(--gold-bright);
+  text-decoration-color: var(--gold);
+}
+
+.guide-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.guide-row__date {
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+}
+
+.guide-row__summary {
+  max-width: 68ch;
+  margin-top: 8px;
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.guide-row .tag-list {
+  margin-top: 10px;
+}
+
+.guide-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   7. Combo Branches & High-Efficiency Compact Combo Rows (.combo-row)
+   -------------------------------------------------------------------------- */
+.combo-branch + .combo-branch {
+  margin-top: clamp(28px, 3.6vw, 42px);
+}
+
+.combo-branch__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-hair);
+}
+
+.archive-scope .combo-branch__head,
+[data-theme="singer"] .combo-branch__head {
+  border-bottom-color: var(--gold-line);
+}
+
+.combo-branch__title {
+  color: var(--ink-primary);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: clamp(1.15rem, 1.8vw, 1.4rem);
+  font-weight: 600;
+  line-height: 1.28;
+}
+
+.combo-branch__desc {
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.combo-ledger {
+  display: flex;
+  flex-direction: column;
+}
+
+.combo-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 440px);
+  align-items: center;
+  gap: 14px 28px;
+  padding: 15px 14px;
+  border-bottom: 1px solid var(--line-hair);
+  border-radius: var(--r-none);
+  transition:
+    background-color var(--t-fast) var(--ease-smooth),
+    border-color var(--t-fast) var(--ease-smooth),
+    transform var(--t-fast) var(--ease-expo);
+}
+
+.combo-row:hover {
+  background: var(--bg-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .combo-row:hover {
+    transform: translateX(8px);
+  }
+}
+
+.combo-row--gold {
+  border-bottom-color: var(--gold-line);
+}
+
+.combo-row--gold:hover {
+  background: rgba(216, 180, 110, 0.06);
+}
+
+/* Crisp Deep-Link Highlight (#combo-*) */
+.combo-row.is-highlighted {
+  border-color: var(--gold-bright);
+  background: var(--gold-soft);
+  outline: 1px solid var(--gold-bright);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .combo-row.is-highlighted {
+    animation: combo-row-flash 1.4s var(--ease-expo) 1;
+  }
+}
+
+@keyframes combo-row-flash {
+  0% {
+    background: rgba(216, 180, 110, 0.24);
+  }
+  100% {
+    background: var(--gold-soft);
+  }
+}
+
+.combo-row__info {
+  min-width: 0;
+}
+
+.combo-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.combo-row__title {
+  color: var(--ink-primary);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.combo-row__summary {
+  margin-top: 4px;
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.combo-row__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 6px;
+}
+
+.combo-row__meta,
+.combo-row__note {
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.combo-row__guide-link {
+  color: var(--ink-primary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--crimson-line);
+  transition: color var(--t-fast) var(--ease-smooth), text-decoration-color var(--t-fast) var(--ease-smooth);
+}
+
+.combo-row__guide-link:hover {
+  color: var(--ink-primary);
+  text-decoration-color: var(--crimson-hover);
+}
+
+.combo-row--gold .combo-row__guide-link {
+  color: var(--gold-bright);
+  text-decoration-color: var(--gold-line);
+}
+
+.combo-row--gold .combo-row__guide-link:hover {
+  color: var(--ink-primary);
+  text-decoration-color: var(--gold-bright);
+}
+
+.combo-row__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.combo-row__code-wrap {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-ctrl);
+  background: var(--bg-void);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-mid) transparent;
+}
+
+.combo-row__code-wrap::-webkit-scrollbar {
+  height: 6px;
+}
+
+.combo-row__code-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.combo-row__code-wrap::-webkit-scrollbar-thumb {
+  background: var(--line-mid);
+  border-radius: var(--r-pill);
+}
+
+.combo-row__code-wrap::-webkit-scrollbar-thumb:hover {
+  background: var(--line-strong);
+}
+
+.combo-row--gold .combo-row__code-wrap {
+  border-color: var(--gold-line);
+  background: var(--bg-singer);
+  scrollbar-color: var(--gold-line) transparent;
+}
+
+.combo-row--gold .combo-row__code-wrap::-webkit-scrollbar-thumb {
+  background: var(--gold-line);
+}
+
+.combo-row__code {
+  display: block;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono, Consolas, "SFMono-Regular", monospace);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.combo-row__action .btn-copy {
+  border-color: var(--crimson);
+  background: var(--crimson);
+  color: var(--ink-primary);
+}
+
+.combo-row__action .btn-copy:hover {
+  border-color: var(--crimson-hover);
+  background: var(--crimson-hover);
+}
+
+.combo-row__action .btn-copy--gold {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--ink-dark);
+  font-weight: 600;
+}
+
+.combo-row__action .btn-copy--gold:hover {
+  border-color: var(--gold-bright);
+  background: var(--gold-bright);
+  color: var(--ink-dark);
+}
+
+.combo-row__action .btn-copy[data-copied] {
+  border-color: var(--jade);
+  background: var(--jade-soft);
+  color: var(--jade);
+}
+
+.combo-row__action .btn-copy[data-failed] {
+  border-color: var(--crimson-line);
+  background: var(--crimson-soft);
+  color: var(--ink-primary);
+}
+
+/* --------------------------------------------------------------------------
+   8. Compatibility Redirect Stubs (videos.html, about.html, guides.html)
+   -------------------------------------------------------------------------- */
+.compat-stage {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
+  width: min(100% - var(--gutter) * 2, 720px);
+  margin-inline: auto;
+  padding-block: 48px;
+}
+
+.compat-panel {
+  width: 100%;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1px solid var(--line-mid);
+  border-radius: var(--r-media);
+  background: var(--bg-stage);
+}
+
+.compat-panel__title {
+  color: var(--ink-primary);
+  font-family: var(--font-serif, "Noto Serif SC", "Songti SC", Georgia, serif);
+  font-size: clamp(1.45rem, 2.8vw, 2rem);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.compat-panel__meta {
+  margin-top: 12px;
+}
+
+.compat-panel__lead {
+  margin-top: 14px;
+  color: var(--ink-secondary);
+  font-size: 1rem;
+  line-height: 1.72;
+}
+
+.compat-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.compat-panel__fallback {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-hair);
+}
+
+.compat-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.compat-wechat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+}
+
+.compat-wechat code {
+  padding: 4px 10px;
+  border: 1px solid var(--line-mid);
+  border-radius: var(--r-ctrl);
+  background: var(--bg-void);
+  font-family: var(--font-mono, Consolas, "SFMono-Regular", monospace);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Breakpoints (Zero Overflow Down to 390px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+  .section-cinema-hero__inner--split {
+    grid-template-columns: 1fr;
+  }
+
+  .tactical-split {
+    grid-template-columns: 1fr;
+  }
+
+  .tactical-split__media {
+    position: static;
+  }
+
+  .combo-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .combo-row__action {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .section-cinema-hero__img {
+    object-position: 78% 50%;
+    opacity: 0.54;
+  }
+
+  .section-cinema-hero__scrim {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(7, 8, 12, 0.72) 0%,
+        rgba(7, 8, 12, 0.56) 46%,
+        var(--bg-void) 100%
+      ),
+      linear-gradient(
+        96deg,
+        rgba(7, 8, 12, 0.92) 0%,
+        rgba(7, 8, 12, 0.64) 62%,
+        rgba(7, 8, 12, 0.24) 100%
+      );
+  }
+
+  .guide-row {
+    grid-template-columns: 1fr;
+    padding-inline: 0;
+  }
+
+  .combo-row {
+    padding-inline: 0;
+  }
+
+  .filter-search-wrap {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-cinema-hero__img,
+  .tactical-item,
+  .guide-row,
+  .combo-row {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    scale: none !important;
+    translate: none !important;
+  }
+}

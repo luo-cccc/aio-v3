@@ -1,0 +1,16 @@
+{
+  "notice": "12 月 17 日开服实测后，第一批魔女 GVG / PVE 一键辅助连招码将同步更新。",
+  "branches": [
+    {
+      "id": "demoness-gvg",
+      "title": "魔女 · GVG 连招码",
+      "description": "开服实测后更新，支持一键复制导入。"
+    },
+    {
+      "id": "demoness-pve",
+      "title": "魔女 · PVE 连招码",
+      "description": "开服实测后更新，支持一键复制导入。"
+    }
+  ],
+  "combos": []
+}

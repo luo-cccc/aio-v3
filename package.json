@@ -1,11 +1,15 @@
 {
   "name": "laoluo-mmo-guides",
   "private": true,
-  "description": "老洛MMO歌颂者攻略静态站",
-  "engines": { "node": ">=20" },
+  "description": "老洛MMO《诡秘之主》魔女（刺客途径）与歌颂者攻略静态站",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
+    "build": "node scripts/build-public.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node --test scripts/tests/repository.test.mjs",
-    "build": "node scripts/build-public.mjs"
+    "test": "node --test scripts/tests/markdown.test.mjs scripts/tests/repository.test.mjs",
+    "dev": "node scripts/dev.mjs",
+    "new": "node scripts/new-content.mjs"
   }
 }

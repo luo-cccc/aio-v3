@@ -2,91 +2,91 @@
 
 ## 当前架构
 
-这是原生 HTML、CSS、JavaScript 多页面静态站，无后端、数据库和运行时包依赖。Node.js 20 或以上用于本地校验、测试和生成发布包；正式网站由 Cloudflare Workers Static Assets 托管。
+本站是零第三方运行时依赖的静态站生成项目（SSG），使用 Node.js 20 或以上在构建时将 `content/`（Markdown 与 JSON）和 `src/`（模板、样式、渐进增强脚本）编译为纯静态 `public/` 发布包，无需 `npm install`，无后端与数据库；正式站点托管于 Cloudflare Workers Static Assets。
 
-当前包含 12 个页面入口：6 个栏目页和 6 篇独立攻略；内容数据包含 6 篇攻略、5 条连招和 6 条视频外链。视频外链包含同一作品的不同平台版本。
-
-页面地址保持在根目录，方便旧链接和直接打开 HTML 继续使用。
+所有 HTML 页面均在构建时完整生成，**不再维护双份 `<noscript>` 静态副本**，也**不再需要手工维护 `site-content.js` 或 `publish-manifest.json`**，并已移除外部图标 CDN（所有界面图标采用内联 SVG）。
 
 ```text
-根目录 *.html          页面入口与无 JavaScript 时的静态内容
-site-content.js        个人资料、平台链接、攻略、连招分类、连招码和视频
-app.js                 页面模板、路由映射、复制、筛选、导航和背景动画
-styles.css             共用样式
-calculator.*           计算器模板、公式和隔离样式
-data/                  随站点公开的公式参考资料
-assets/                当前使用的头像与攻略配图
-assets/archive/        历史配图；纳入 Git，不发布
-scripts/               构建入口、发布清单、校验工具及其回归测试
-wrangler.jsonc         Workers 部署配置，静态目录固定为 ./public
-docs/                  维护指南与按日期归档的更新记录
-public/                构建生成的发布包；不纳入 Git
-local-source/          本机 Word、原始 PNG、早期方案；不纳入 Git
-.tmp/                  提取工具、预览证据和临时构建；不纳入 Git
-.impeccable/            本机设计与验收资料；不纳入 Git
-PRODUCT.md / DESIGN.md 本机产品与设计约定；不纳入 Git
+content/                       唯一内容源
+  site.json                    创作者资料、魔女 S2 前瞻与序列资料、平台链接、页脚
+  demoness/
+    gvg/_section.json + *.md   魔女 GVG 栏目配置与实战攻略 Markdown
+    pve/_section.json + *.md   魔女 PVE 栏目配置与实战攻略 Markdown
+    combos.json                魔女一键连招分支与条目
+  archive/singer/
+    _section.json              歌颂者历史栏目配置
+    guides/*.md                6 篇歌颂者历史攻略（保留全部原 URL 与章节锚点）
+    combos.json                5 个歌颂者连招分支与 5 条原始连招码
+src/                           前端源码（镜渊裂刃 · Mirror-Shatter Gothic Cinema）
+  templates/                   escape / icons / layout / pages.mjs
+    partials/                  creator-sigil / cinema-plate / sequence-grimoire / combo-card / guide-ledger / channels
+    pages/                     home / combat-section / combos / singer-archive / article / compat
+  styles/                      00-tokens / 01-base / 02-layout / 03-primitives / 04-home / 05-sections / 06-article
+  js/site.js                   渐进增强交互（叠加顶栏与视差、Hero 镜片画布、指针刃光、序列滑块切换、Invoker 复制、筛选、视频视口播放、动态灯箱、目录联动）
+  static/                      _headers / _redirects / robots.txt
+assets/                        头像、魔女优化素材（assets/demoness/）与歌颂者配图
+scripts/                       构建、校验、单元测试、本地预览与内容脚手架
+  lib/                         markdown.mjs / content.mjs / bundler.mjs / repository.mjs
+  tests/                       markdown.test.mjs / repository.test.mjs
+wrangler.jsonc                 Workers 部署配置，静态目录固定为 ./public
+docs/                          内容录入指南、维护指南与更新记录
+public/                        自动生成的发布包；不纳入 Git
+local-source/                  本机历史 Word、原始 PNG 与早期方案；不纳入 Git
+PRODUCT.md / DESIGN.md         本机产品与设计规范；不纳入 Git
 ```
-
-`local-source/documents/` 保存 3 份 Word，`images/` 保存 10 张原始 PNG，`planning/` 保存 9 月 3 日的早期方案。历史方案不代表当前功能。旧 `.tmp/` 提取脚本可能引用归档前的素材路径，重用前需要调整路径。
 
 ## 常用命令
 
-无需 `npm install`；没有第三方 npm 依赖。
+无需 `npm install`，无第三方 npm 依赖。
 
 ```powershell
-npm run check
-npm test
-npm run build
-python -m http.server 4173 --bind 127.0.0.1 --directory public
+npm run check   # 校验全部内容、Markdown 解析、模板渲染、资产引用与链接锚点（只读）
+npm test        # 运行 Node 内置单元测试（Markdown 解析、校验边界、路径与符号链接防护）
+npm run build   # 构建并校验 public/ 发布包
+npm run dev     # 在 http://127.0.0.1:4173/ 启动本地静态预览服务器
+npm run new     # 一键创建新魔女攻略 Markdown 或新连招 JSON 条目
 ```
-
-`npm run check` 检查发布文件、JavaScript 语法、JSON、资源引用、重复 ID、攻略/连招/视频关联、连招分支、连招码格式、平台 URL，以及首页/攻略页的静态列表和连招码静态副本。
-
-检查不验证第三方视频是否仍可访问、不判断游戏中的连招效果，也不替代浏览器对复制和计算器的验收。公式以 `calculator.js` 的实现为准；`data/attribute-formulas.json` 是证据和边界参考，不会被计算器自动加载。
-
-`npm test` 保护校验器和构建目录边界，包括资源遗漏、无效关联、错误代码格式与目录联接；不用于证明游戏公式正确。
 
 ## 内容更新位置
 
-| 要修改的内容 | 主要文件 | 需要同步检查 |
+日常新增攻略或连招码的详细教程请直接查看 [内容录入指南](content-authoring.md)。
+
+| 要修改的内容 | 文件位置 | 说明 |
 | --- | --- | --- |
-| 个人资料、平台链接 | `site-content.js` | `about.html` 等无脚本内容 |
-| 攻略正文、截图、适用阶段 | `site-content.js` | 对应攻略 HTML 的 `<noscript>` 内容 |
-| 新增攻略 | `site-content.js` 和新 HTML | `app.js` 页面映射、首页/攻略静态列表、发布清单 |
-| 连招分类 | `site-content.js` 的 `comboBranches` | `combos.html` 静态分类、分类介绍文案 |
-| 连招码、技能说明 | `site-content.js` 的 `combos` | `combos.html` 对应静态条目，完整保留 `[[...]]` |
-| 视频外链 | `site-content.js` 的 `videos` | `videos.html` 静态条目 |
-| 计算公式 | `calculator.js` | 页面解释、公式证据资料和实测边界 |
-| 发布页面、图片、数据文件 | `scripts/publish-manifest.json` | HTML/内容数据中的路径 |
+| 创作者资料、微信号、平台主页 | `content/site.json` | 修改后自动同步首页、全站页脚与兼容跳转页 |
+| 魔女 S2 前瞻资料与演示片段 | `content/site.json` (`activeClass`) | 保持仅收录官方已公开信息或本人实测结论 |
+| 魔女 GVG / PVE 栏目说明 | `content/demoness/{gvg,pve}/_section.json` | 含栏目徽章、官方机制要点与空态文案 |
+| 新增 / 修改魔女图文攻略 | `content/demoness/{gvg,pve}/*.md` | 1 个文件 = 1 篇独立攻略，自动生成目录与列表卡片 |
+| 新增 / 修改魔女一键连招码 | `content/demoness/combos.json` | 校验器自动检查 `[[A-Za-z0-9]+]` 格式与关联 ID |
+| 歌颂者历史攻略与连招码 | `content/archive/singer/` | 保留全部 6 个原 `guide-singer-*.html` 与 5 个 `#combo-*` 锚点 |
+| 页面结构与视觉样式 | `src/templates/`、`src/styles/`、`src/js/site.js` | 构建时自动拼接并生成内容哈希文件名 `static/site.<hash>.{css,js}` |
 
-当前连招分支为 `pvp`、`pvp-hammer`、`pve`、`pve-hammer`、`gvg-small-account`。分支定义集中在内容文件，页面从这些定义生成分类和数量。
+### 内容与关联约束
 
-所有内容 ID 保持稳定，关联字段通过 ID 查找。攻略使用 `comboIds` / `videoIds`，连招使用 `guideId` / `videoId`，视频使用 `guideId` / `guideIds` / `comboIds`。不要为尚未核验的内容填写实测日期，也不要把旧攻略关联到不匹配的新技能方案。
+- 所有攻略 ID、URL、连招分支 ID、连招 ID 全局唯一。
+- 攻略通过 `comboIds` 关联连招，连招通过 `guideId` 关联攻略；外链平台统一读取 `content/site.json` 的 `platforms`，不再维护单期视频链接。
+- 未实测的数据不得提前编造；S2 魔女构筑与数值以 2026 年 12 月 17 日上线实测为准。
+
+## 自动校验覆盖范围
+
+`npm run check` 与 `npm run build` 自动检查：
+1. `wrangler.jsonc` 保持 `name: "aio-v3"` 与 `assets.directory: "./public"`。
+2. 所有 JSON 合法性、Markdown frontmatter 与章节 ID 唯一性、HTTPS 外链与无 `javascript:` 协议。
+3. 全部 6 个歌颂者历史 URL（`guide-singer-*.html`）、5 条歌颂者原始连招码与 `#combo-*` 锚点完整无缺。
+4. 全部构建页面内的相对 `href`、`src`、`poster`、`srcset` 与跨页 `#anchor` 全部可解析至真实产物文件或元素 ID。
+5. 被引用的 `assets/` 媒体文件均存在、扩展名合法、无路径穿越、且单个文件 `< 20 MiB`（Cloudflare 单文件上限为 25 MiB）。
+6. 生成的 `public/` 产物内无 JavaScript 语法错误、无 `C:\Users\` 或 `file://` 本机路径泄漏。
+
+注：自动校验不替代浏览器对复制按钮、视频播放、灯箱交互和手机端视觉排版的实测。
 
 ## 日常维护流程
 
-1. 修改数据与对应 HTML 静态副本；新增资源时更新发布清单。
-2. 执行 `npm run check`。它不会修改文件。
-3. 调整了构建或校验逻辑时执行 `npm test`。
-4. 执行 `npm run build`，再预览 `public/`，检查桌面和手机布局、复制、攻略跳转及计算器输入。
-5. 用户可见变更写入 `docs/releases/release-notes.md`，同一天合并；README 只保留最新日期记录。纯内部整理不单独编造用户功能更新。
-6. 发布仅使用 `public/`。推送后确认 Workers Builds 检查成功并核对正式网站；Git 推送成功不代表部署成功。Cloudflare 设置见根目录 `DEPLOYMENT.md`。
+1. 编辑 `content/` 内容或使用 `npm run new` 生成新条目，将优化后的配图放入 `assets/demoness/`。
+2. 执行 `npm run check`（改过脚本或模板时同步执行 `npm test`）。
+3. 执行 `npm run build` 并运行 `npm run dev` 在桌面与手机宽度验收。
+4. 用户可见变更合并记录到 `docs/releases/release-notes.md` 当天条目，同步更新 `README.md` 最新更新。
+5. 提交源码并推送到 `master`，核对 Cloudflare Workers Builds 日志与线上站点（详见 [Cloudflare 发布说明](../DEPLOYMENT.md)）。
 
-## 构建边界
+## 构建输出边界
 
-发布清单采用明确的文件白名单，归档图片、源文档和临时文件不会自动加入。构建先检查源码，检查通过后替换输出目录，再验证产物。
-
-默认输出为 `public/`。临时发布包只允许放在 `.tmp/releases/<name>`，其中名称使用字母、数字、下划线或连字符，例如：
-
-```powershell
-node scripts/build-public.mjs --output .tmp/releases/preview
-```
-
-输出目录会被重新生成，不能存放手工维护文件。脚本拒绝把源码目录、仓库根目录、上级目录或目录联接作为输出位置。
-
-## 已知维护边界
-
-- JavaScript 模板与 `<noscript>` 副本仍需同步；检查覆盖列表收录与连招码，不逐句比对全部攻略正文。
-- Google Fonts 和 Lucide 图标通过外部 CDN 加载；核心内容和计算公式保存在本地文件中。
-- `.tmp/` 保留历史工作资料，其中可能包含旧发布暂存或独立 Git 目录，不能作为现行源码或直接发布。
-- 旧图片已归档保留；如恢复使用，必须重新加入发布清单。
+默认输出为 `public/`；临时预览构建仅允许 `--output .tmp/releases/<name>`（名称仅限字母、数字、`_`、`-`）。构建器拒绝将仓库根目录、源码目录、上级目录或符号链接/目录联接作为输出目标，并在替换前完成全部源码与渲染校验。

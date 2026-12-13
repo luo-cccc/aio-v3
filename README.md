@@ -1,8 +1,8 @@
 # 老洛MMO攻略站
 
-面向《诡秘之主》歌颂者玩家的个人攻略静态站，提供 PVP / GVG / PVE 图文攻略、一键连招码、属性计算和原平台视频链接。
+面向《诡秘之主》手游玩家的个人实战攻略静态站，当前围绕 **S2「渎神者」魔女（刺客途径）** 构建 **GVG**、**PVE**、**一键连招码** 三大核心栏目，同时在 **歌颂者** 栏目完整保留原有 6 篇图文攻略与 5 条连招码。
 
-原生 HTML、CSS、JavaScript，无后端和数据库。Node.js 20 或以上用于校验与构建，无第三方 npm 依赖，无需执行 `npm install`。
+采用零第三方运行依赖的原生 Node.js 20+ 静态站生成架构（SSG）：无需 `npm install`，无后端与数据库，构建产物输出至 `public/` 并托管于 Cloudflare Workers Static Assets。
 
 ## 快速开始
 
@@ -10,56 +10,71 @@
 npm run check
 npm test
 npm run build
-python -m http.server 4173 --bind 127.0.0.1 --directory public
+npm run dev
 ```
 
-访问 <http://127.0.0.1:4173/>。Python 只用于这里的本地预览；构建只需要 Node.js。
+访问 <http://127.0.0.1:4173/>（或直接用浏览器打开 `public/index.html` 本地离线验收）。构建与预览均只需 Node.js 20+。
 
-也可以直接打开根目录 `index.html` 查看源码页面；同目录攻略链接支持本地文件预览。验收发布效果时以构建后的 `public/` 为准。
+## 1 步新增内容
+
+新增魔女 GVG / PVE 攻略或一键连招码不再需要手动编辑 HTML 或发布清单：
+
+```powershell
+# 新建一篇魔女 GVG 或 PVE 图文攻略（Markdown）
+npm run new -- guide --section gvg --slug demoness-s2-gvg --title "魔女 S2 GVG 实测攻略"
+
+# 新增一条魔女一键连招码（写入 content/demoness/combos.json）
+npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔女 GVG 连招码" --code "[[...]]"
+```
+
+详细 Markdown 写法、配图规范与连招 JSON 格式见 [内容录入指南](docs/content-authoring.md)。
 
 ## 最新更新
 
-### 2026-10-22
+### 2026-12-13
 
-- 新增独立的 PVP 锤子一键连招栏目，支持复制夏亚丶方案，附惩戒、人脉技能、秘偶技能、飓风斧等技能说明与导入指引。
-- 补齐禁用 JavaScript 时首页和攻略列表中的战略服、9 月 15 日 PVE 攻略入口，并统一连招分类顺序。
-- 修复自动部署失败，确保新增内容能发布到正式网站。
+- 全站升级为 **「曜石幕墙 · Obsidian Cinema Flagship」** 大厂旗舰级暗黑奇幻设计体系：
+  - **贴顶无遮挡导航与全屏首屏**：拆除顶部悬浮大胶囊与 `14px` 漏缝，改为贴顶 `56px` 透明渐变压感顶栏（滚动丝滑收缩为 `52px` 磨砂曜石栏配 `2px` 底部进度束），完整释放首屏魔女双眸与银刃；并将 `laoluo-avatar.jpg` 以原版黑白手绘方印自然嵌入右下创作者名牌。
+  - **去圆角卡片套娃、全幅动效章节**：删除跑马灯丝带、碎镜粒子、卡片 3D 晃动、Bento 灰水印与渠道霓虹光块；首页中下段全面升级为滚动视窗开合官方主视觉（`.keyart-aperture`）+ 无框 3 列细线前瞻、无边框序列 `IX / VIII / VII` 激光底线剧场与全宽双实机切换台、三联全幅横向交互伸缩风琴幕墙（`GVG` / `PVE` / `一键连招码`），以及建筑细线频道表与歌颂者快捷入口。
+  - **内页高频效率与阅读体验重塑**：`combos.html` 收紧页头并默认直接展开全部 5 套歌颂者即用连招码（配分类筛选 + 实时检索 + 复制失败自动选中回退）；`gvg.html` / `pve.html` 改用无框细线机制列表与单行开服状态条；`singer.html` 增设高对比金黑总览板与关键词检索；6 篇攻略页压薄顶部留档条、居中 `1120px` 阅读容器消除右侧空洞，并统一正文插图灯箱。
+- 保持零第三方运行依赖 Node 20+ SSG 架构，全部 6 篇 `guide-singer-*.html`、5 条 `#combo-*` 连招码原文与 47 项资产完整兼容，通过 1440px 与 390px 双视口零横向溢出与 `impeccable detect` 零主告警验收。
 
 完整记录见 [更新记录](docs/releases/release-notes.md)。
 
 ## 维护入口
 
-| 任务 | 位置 |
+| 任务 | 位置 / 命令 |
 | --- | --- |
-| 修改攻略、连招码、视频、个人资料 | `site-content.js` |
-| 新增或调整连招分类 | `site-content.js` → `comboBranches` |
-| 修改页面模板、导航、复制交互 | `app.js` |
-| 修改全站样式 | `styles.css` |
-| 修改计算器 | `calculator.html`、`calculator.js`、`calculator.css` |
-| 核对公式来源和边界 | `data/attribute-formulas.json` |
-| 新增发布文件或图片 | `scripts/publish-manifest.json` |
+| 新增或编辑魔女 GVG / PVE 攻略 | `content/demoness/gvg/*.md`、`content/demoness/pve/*.md`（或 `npm run new -- guide`） |
+| 新增或编辑魔女一键连招码 | `content/demoness/combos.json`（或 `npm run new -- combo`） |
+| 修改栏目介绍、徽章与前瞻要点 | `content/demoness/{gvg,pve}/_section.json` |
+| 修改创作者资料、微信号、抖音/B站主页 | `content/site.json` |
+| 查看或维护歌颂者历史攻略与连招码 | `content/archive/singer/` |
+| 修改页面模板、样式与前端交互 | `src/templates/`、`src/styles/`、`src/js/site.js` |
 | 记录用户可见更新 | `docs/releases/release-notes.md` 与本页最新更新 |
 
-HTML 内保留了无 JavaScript 时的静态副本。更新内容后需同步对应 `<noscript>` 区域；校验会检查列表收录与连招码一致性。完整流程、关联字段和架构说明见 [仓库维护指南](docs/maintenance.md)。
+完整架构与校验边界见 [仓库维护指南](docs/maintenance.md)。
 
 ## 目录职责
 
 ```text
-*.html                 12 个页面入口及静态副本
-app.js / styles.css    共用页面渲染、交互和样式
-site-content.js        内容数据与连招分类
-calculator.*           独立属性计算器
-data/                  公开的公式资料
-assets/                当前使用的配图与头像
-  archive/             历史配图，保留在 Git 中，不发布
-scripts/               构建、发布清单、校验和测试
-docs/                  维护指南与更新记录
+content/               全站内容源（唯一事实来源）
+  site.json            创作者资料、魔女前瞻信息、平台链接与页脚文案
+  demoness/            魔女 GVG/PVE 栏目配置、Markdown 攻略与连招 JSON
+  archive/singer/      歌颂者 6 篇历史攻略 Markdown 与 5 条连招 JSON
+src/                   页面模板、镜渊裂刃 V2 CSS 设计系统、渐进增强脚本与边缘配置
+  templates/           escape / icons（双色精雕 SVG 库）/ layout（悬浮胶囊顶栏）/ pages.mjs
+    partials/          creator-sigil / cinema-plate / sequence-grimoire / combo-card / guide-ledger / channels
+    pages/             home / combat-section / combos / singer-archive / article / compat
+  styles/              00-tokens ~ 06-article 七层模块化样式源码
+  js/site.js           渐进增强交互（悬浮顶栏与视差、Hero 镜片画布、磁吸光球按钮、指针刃光、四变量序列滑块、Invoker 复制、筛选、视频视口播放、动态灯箱与目录联动）
+  static/              _headers、_redirects、robots.txt
+assets/                头像、魔女官方与专属原画素材（assets/demoness/，含 portal-{gvg,pve,combo}-art.webp）与歌颂者配图
+scripts/               零依赖构建器、校验器、测试、本地预览与内容脚手架
+docs/                  内容录入指南、维护指南与更新记录
 public/                自动生成的发布包，不进入 Git
-local-source/          本机原始文档、PNG 和早期方案，不进入 Git
-.tmp/ / .impeccable/    本地临时工作与设计资料，不进入 Git
+local-source/          本机原始文档与未压缩底稿，不进入 Git
 ```
-
-计算器支持属性收益比较、自定义技能系数、五类目标、系数反推、实测校准和重置。输入不持久保存，刷新后回到初始值。
 
 ## 发布到 Cloudflare Workers
 
@@ -72,12 +87,10 @@ Git 仓库：<https://github.com/luo-cccc/aio-v3.git>，生产分支为 `master`
 - 静态资源目录：由 `wrangler.jsonc` 明确指定 `./public`
 - 根目录：仓库根目录 `/`
 
-Windows 原有入口仍可用：
+Windows 原有构建入口仍可用：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build-public.ps1
 ```
-
-构建会校验源文件和产物；部署仅使用 `public/`，源码、原始资料、归档图片和临时文件不进入发布包。推送后需确认 Cloudflare 的构建及部署均成功，再检查正式网站。
 
 部署设置和上线验收见 [Cloudflare 发布说明](DEPLOYMENT.md)。

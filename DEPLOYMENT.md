@@ -6,18 +6,18 @@
 
 | 目录 / 文件 | 用途 | 是否上传 |
 | --- | --- | --- |
-| 根目录 HTML、JS、CSS、`assets/`、`data/` | 可维护的站点源文件 | 否，先构建 |
-| `scripts/build-public.mjs` | 跨平台构建与发布包校验 | Git 集成时由 Cloudflare 运行 |
-| `scripts/publish-manifest.json` | 页面、图片与数据的发布白名单 | 仅构建使用 |
+| `content/`、`src/`、`assets/` | 内容源（Markdown/JSON）、模板样式脚本与已优化媒体素材 | 否，先构建 |
+| `scripts/build-public.mjs` | 跨平台静态站构建、资源打包与产物校验 | Git 集成时由 Cloudflare 运行 |
+| `src/static/` | `_headers`、`_redirects` 与 `robots.txt` 边缘配置源 | 构建时复制至 `public/` |
 | `wrangler.jsonc` | Workers 名称、兼容日期与 `./public` 资源目录 | 仅部署使用 |
-| `public/` | 已验证、可直接部署的静态产物 | 是，仅上传此目录 |
-| `local-source/`、`assets/archive/`、`.impeccable/`、`.tmp/` | 原始资料、历史配图、设计资料与本地缓存 | 否 |
+| `public/` | 已验证、可直接部署的完整静态产物（含哈希指纹 CSS/JS） | 是，仅上传此目录 |
+| `local-source/`、`.tmp/`、`DESIGN.md`、`PRODUCT.md` | 本机原始底稿、临时缓存与本地设计文档 | 否 |
 
-`public/` 当前只包含运行所需的页面、脚本、样式、图片、公式资料和 `_headers`。构建按明确的文件白名单打包，先检查源码，再生成并检查产物；校验包括 JavaScript、公式 JSON、图片/页面引用、内容关联、连招码格式与静态副本，以及本机路径暴露。
+`public/` 只包含渲染生成的全部 `.html` 页面、内容哈希静态包 `static/site.<hash>.css` 与 `static/site.<hash>.js`、被实际引用的 `assets/` 媒体文件，以及 `_headers`、`_redirects`、`robots.txt`。构建会自动发现并校验资源引用，拒绝路径穿越、未引用历史归档图片、本机绝对路径暴露及单文件 `>= 20 MiB`（为 Cloudflare 25 MiB 上限留出安全余量）。
 
-## 构建
+## 构建与本地验收
 
-需要 Node.js 20 或以上，无需安装 npm 依赖。构建前可执行 `npm run check`；修改构建或校验逻辑后执行 `npm test`。
+需要 Node.js 20 或以上，无需执行 `npm install`。
 
 Windows 本地：
 
@@ -25,15 +25,18 @@ Windows 本地：
 powershell -ExecutionPolicy Bypass -File .\scripts\build-public.ps1
 ```
 
-任何装有 Node.js 的环境（包括 Cloudflare Git 构建）：
+跨平台标准命令（Cloudflare Git 构建直接执行 `node scripts/build-public.mjs`）：
 
 ```powershell
-node .\scripts\build-public.mjs
+npm run check
+npm test
+npm run build
+npm run dev
 ```
 
-构建成功后，只使用 `public/` 进行部署。可用 `python -m http.server 4173 --bind 127.0.0.1 --directory public` 在本地验收。
+`npm run dev` 在 `http://127.0.0.1:4173/` 启动零依赖本地预览服务器（支持与 Cloudflare 一致的无后缀路由，如 `/gvg`、`/singer`）。所有页面均使用相对路径，也支持直接双击 `public/index.html` 离线查看。
 
-自定义临时输出仅支持 `node scripts/build-public.mjs --output .tmp/releases/preview` 这种 `.tmp/releases/<name>` 路径；构建会替换输出目录，勿在其中保存手工文件。
+自定义临时输出仅支持 `node scripts/build-public.mjs --output .tmp/releases/<name>`；构建会替换整个输出目录，勿在其中保存手工文件。
 
 ## 当前生产部署：Workers
 
@@ -45,39 +48,33 @@ node .\scripts\build-public.mjs
 - 根目录：`/`
 - 静态资源目录：`wrangler.jsonc` 中的 `assets.directory: "./public"`
 
-必须保留仓库中的 Wrangler 配置。缺少配置时，Wrangler 自动检测可能把仓库根目录当成静态资源目录，连同安装的工具一起扫描；2026-10-22 的失败部署因此读入了 134 MiB 的 `workerd` 文件，超过单文件 25 MiB 限制。构建本身成功，部署失败时线上继续运行旧版本。
+必须保留仓库根目录的 `wrangler.jsonc`。缺少配置时，Wrangler 自动检测可能把仓库根目录当成静态资源目录扫描并触及 25 MiB 单文件限制。
 
-推送后的验收顺序：
+### 边缘缓存与跳转规则
 
-1. GitHub 提交的 `Workers Builds: aio-v3` 检查成功。
-2. Cloudflare 构建日志中的构建和部署命令均成功。
-3. 正式站 `/combos` 显示 5 个分支及“PVP · 锤子”，复制按钮包含完整代码。
+- `src/static/_headers`：HTML 页面采用 `max-age=0, must-revalidate`（保证更新及时且保留 bfcache）；`static/*` 哈希静态包采用 `max-age=31536000, immutable`；`assets/*` 采用 `max-age=86400, must-revalidate`；附带 `nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy` 与 `Permissions-Policy`。
+- `src/static/_redirects`：`/calculator` 与 `/calculator.html` 301 重定向至 `/`；`/archive` 与 `/archive.html` 301 重定向至 `/singer` / `/singer.html`。
+- 兼容静态页：`videos.html`（→ `index.html#channels`）、`about.html`（→ `index.html#contact`）、`guides.html`（→ `index.html#guide-hub`）以静态 HTML 跳转页保留，同时提供可见兜底链接。
+
+## 推送后上线验收清单
+
+1. GitHub 提交的 `Workers Builds: aio-v3` 检查通过，Cloudflare 日志中 `node scripts/build-public.mjs` 与 `npx wrangler deploy` 均成功。
+2. 正式站首页（`/`）正常显示新版黑白头像镜面印记、魔女前瞻内容、两段实机演示卡片、抖音/B站入口及微信号 `Zephyrus1122` 一键复制。
+3. `/gvg`、`/pve`、`/combos`、`/singer` 四个核心栏目均可访问，手机宽度（390px）下导航抽屉正常展开且无横向溢出。
+4. `/combos` 展开歌颂者历史连招后可见全部 5 个分支与 5 条完整 `[[...]]` 连招码，点击复制正常提示；原有 6 篇歌颂者攻略链接（如 `/guide-singer-sequence7-gvg-10-12.html`）仍可直接打开且配图灯箱正常。
+5. 确认响应头包含 `_headers` 缓存与安全策略。
 
 ## 备选部署方式：Cloudflare Pages
 
-### 直接上传（手动，可作回退）
+### Direct Upload（手动回退）
 
-项目已使用 Git 仓库（origin：`https://github.com/luo-cccc/aio-v3.git`，默认分支 `master`）。Direct Upload 仅作为手动回退：在 Cloudflare Dashboard 的 **Workers & Pages** 中新建应用，选择 **Get started → Drag and drop your files**，将整个 `public/` 文件夹拖入后部署。
+在 Cloudflare Dashboard 的 **Workers & Pages** 中选择 **Get started → Drag and drop your files**，直接拖入整个 `public/` 目录部署。详见 [Cloudflare Direct Upload 文档](https://developers.cloudflare.com/pages/get-started/direct-upload/)。
 
-Cloudflare 的 Direct Upload 项目之后不能直接切换成 Git 集成；若你预计需要自动部署，请一开始采用 Git 方式并新建对应 Pages 项目。详见 [Cloudflare Direct Upload 文档](https://developers.cloudflare.com/pages/get-started/direct-upload/)。
-
-### Pages Git 自动部署（新建 Pages 项目时使用）
-
-项目已放在 GitHub（`https://github.com/luo-cccc/aio-v3.git`）：
+### Pages Git 自动部署（另建项目时）
 
 - Production branch：`master`
 - Build command：`node scripts/build-public.mjs`
 - Build output directory：`public`
-- Root directory：留空（仓库根目录即本项目）
+- Root directory：留空（仓库根目录）
 
-这是无框架静态站；Cloudflare 会按构建命令的退出码判断构建是否成功。参考 [Cloudflare Pages 构建配置](https://developers.cloudflare.com/pages/configuration/build-configuration/)。
-
-## 页面检查
-
-1. 首页、攻略、连招码、视频、关于与 `calculator.html` 都能打开。
-2. 属性计算器可切换“自定义技能系数”，输入后实时更新，并能打开 `data/attribute-formulas.json`。
-3. 手机宽度下导航可展开，计算器输入区不横向溢出。
-4. 确认 `_headers` 已随静态资源上传，并在正式页面响应头中验证缓存及安全策略。
-5. 在正式域名重复以上检查；已有自定义域名无需重新绑定。
-
-Cloudflare 对 `_headers` 的处理见 [官方 Headers 文档](https://developers.cloudflare.com/pages/configuration/headers/)。
+参考 [Cloudflare Pages 构建配置](https://developers.cloudflare.com/pages/configuration/build-configuration/) 与 [Headers 文档](https://developers.cloudflare.com/pages/configuration/headers/)。
