@@ -4,6 +4,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { extname, join, posix, resolve, relative, sep } from "node:path";
 
 export const STYLE_FILES = Object.freeze([
+  "00-fonts.css",
   "00-tokens.css",
   "01-base.css",
   "02-layout.css",

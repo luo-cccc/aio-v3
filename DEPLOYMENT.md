@@ -52,7 +52,7 @@ npm run dev
 
 ### 边缘缓存与跳转规则
 
-- `src/static/_headers`：HTML 页面采用 `max-age=0, must-revalidate`（保证更新及时且保留 bfcache）；`static/*` 哈希静态包采用 `max-age=31536000, immutable`；`assets/*` 采用 `max-age=86400, must-revalidate` 与 `Cross-Origin-Resource-Policy: same-site`；全站附带 `nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy` 与 `Permissions-Policy`。
+- `src/static/_headers`：HTML 页面采用 `max-age=0, must-revalidate`（保证更新及时且保留 bfcache）；`static/*` 哈希静态包与 `/assets/fonts/*` 自托管字体采用 `max-age=31536000, immutable`；其余 `assets/*` 采用 `max-age=86400, must-revalidate`（两者均附 `Cross-Origin-Resource-Policy: same-site`）；全站附带 `nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy` 与 `Permissions-Policy`。
 - `src/static/_redirects`：`/calculator` 与 `/calculator.html` 301 重定向至 `/`；`/archive` 与 `/archive.html` 301 重定向至 `/singer` / `/singer.html`。
 - 兼容静态页：`videos.html`（→ `index.html#channels`）、`about.html`（→ `index.html#contact`）、`guides.html`（→ `index.html#guide-hub`）以静态 HTML 跳转页保留，同时提供可见兜底链接。
 

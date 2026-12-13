@@ -21,10 +21,10 @@ src/                           前端源码（曜石幕墙 · Obsidian Cinema Fl
   templates/                   escape / icons / layout / pages.mjs
     partials/                  creator-sigil / cinema-plate / sequence-grimoire / combo-card / guide-ledger / channels
     pages/                     home / combat-section / combos / singer-archive / article / compat
-  styles/                      00-tokens / 01-base / 02-layout / 03-primitives / 04-home / 05-sections / 06-article
+  styles/                      00-fonts / 00-tokens / 01-base / 02-layout / 03-primitives / 04-home / 05-sections / 06-article
   js/site.js                   渐进增强交互（20 项默认常驻模块：镜中丝裂画布与波纹、Hero 2.5D 视差、桌面精度光标环、按键波纹、顶栏滚动与视窗进度、符文破译、3D 铭牌倾角、磁吸按钮、表面光泽、滚动编排、序列与双实机剧场、三幕帘墙景深、无障碍抽屉、复制回退、视口视频控制、原生灯箱、筛选检索、#combo 高亮与目录联动）
   static/                      _headers / _redirects / robots.txt
-assets/                        头像、魔女优化素材（assets/demoness/）与歌颂者配图
+assets/                        头像、魔女优化素材（assets/demoness/）、歌颂者配图与自托管字体分片（assets/fonts/noto-serif-sc/）
 scripts/                       构建、校验、单元测试、本地预览与内容脚手架
   build-public.{mjs,ps1}       静态站发布包构建脚本（含 Windows PowerShell 封装）
   check.mjs / dev.mjs          只读全库校验入口 / 零依赖本地静态预览服务器

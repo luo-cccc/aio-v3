@@ -80,7 +80,7 @@
   --shadow-dialog: 0 28px 72px -16px rgba(0, 0, 0, 0.88);
 
   /* Typography */
-  --font-serif: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STZhongsong", "STSong", "SimSun", Georgia, serif;
   --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: Consolas, "SFMono-Regular", "Courier New", monospace;
 
