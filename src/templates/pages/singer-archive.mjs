@@ -38,7 +38,7 @@ export function renderSingerArchivePage(siteModel, buildMeta) {
           ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
         </div>
         <div class="combo-ledger">
-          ${items.map((c, idx) => renderComboCard(c, { theme: "singer", guideMap, index: idx })).join("")}
+          ${items.map((c, idx) => renderComboCard(c, { theme: "singer", guideMap, index: idx, headingTag: "h4" })).join("")}
         </div>
       </div>`;
     })

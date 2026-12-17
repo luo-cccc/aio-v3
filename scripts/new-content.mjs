@@ -4,7 +4,7 @@ import { projectRoot } from "./lib/repository.mjs";
 
 const USAGE = `Usage:
   npm run new -- guide --section gvg|pve --slug <slug> --title "<title>" [--tags "GVG,S2"] [--status "最新发布"] [--applicability "S2 渎神者｜GVG"]
-  npm run new -- combo --branch demoness-gvg|demoness-pve --id <id> --title "<title>" [--code "[[...]]"] [--scenario "<desc>"] [--version "S2 渎神者"] [--note "<note>"] [--guide-id "<guideId>"]
+  npm run new -- combo --branch demoness-gvg|demoness-pve --id <id> --title "<title>" [--tags "GVG,远程灾厄"] [--code "[[...]]"] [--scenario "<desc>"] [--version "S2 渎神者"] [--note "<note>"] [--guide-id "<guideId>"]
 `;
 
 function parseFlags(argv) {
@@ -139,6 +139,9 @@ async function createCombo(flags) {
     code,
     note: String(flags.note || "复制该消息，在一键辅助界面右下角点击【导入】即可使用。").trim(),
   };
+  if (flags.tags) {
+    entry.tags = flags.tags.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean);
+  }
   if (flags["guide-id"]) {
     entry.guideId = String(flags["guide-id"]).trim();
   }

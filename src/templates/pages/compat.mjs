@@ -6,7 +6,7 @@ function renderCompatStub({ site, title, targetHref, targetLabel, lead, bodyHtml
   const safeTarget = safeHref(targetHref, "index.html");
   const headExtra = `<meta http-equiv="refresh" content="0; url=${escapeAttr(safeTarget)}" />
   <link rel="canonical" href="${escapeAttr(safeTarget)}" />
-  <script>try{window.location.replace(${JSON.stringify(safeTarget)});}catch(e){}</script>`;
+  <style>@view-transition{navigation:none;}</style>`;
 
   const mainHtml = `<section class="compat-stage" aria-labelledby="compat-heading">
     <div class="compat-panel">
@@ -48,6 +48,7 @@ export function renderCompatPages(siteModel, buildMeta) {
   const { site } = siteModel;
   const platforms = asArray(site?.platforms);
   const wechat = site?.profile?.wechat || "Zephyrus1122";
+  const singerGuideCount = asArray(siteModel?.singer?.guides).length;
 
   return [
     {
@@ -101,12 +102,12 @@ export function renderCompatPages(siteModel, buildMeta) {
         title: "攻略栏目已按玩法清晰划分",
         targetHref: "index.html#guide-hub",
         targetLabel: "前往核心攻略入口",
-        lead: "S2 魔女攻略拆分为 GVG 与 PVE 两大专区，过往歌颂者 6 篇实战攻略收纳在「歌颂者」栏目。",
+        lead: `S2 魔女攻略拆分为 GVG 与 PVE 两大专区，过往歌颂者 ${singerGuideCount} 篇实战攻略收纳在「歌颂者」栏目。`,
         bodyHtml: `<div class="compat-links">
           <a class="btn-outline btn-outline--sm" href="gvg.html">魔女 GVG</a>
           <a class="btn-outline btn-outline--sm" href="pve.html">魔女 PVE</a>
           <a class="btn-gold btn-gold--sm" href="singer.html">
-            <span>歌颂者留档（6 篇）</span>
+            <span>歌颂者留档（${singerGuideCount} 篇）</span>
             ${icon("arrowRight", "btn-icon")}
           </a>
         </div>`,

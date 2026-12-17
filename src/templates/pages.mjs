@@ -9,8 +9,11 @@ import { renderCompatPages } from "./pages/compat.mjs";
 /**
  * Primary SSG entrypoint consumed by `scripts/build-public.mjs`.
  */
-export function renderPages(siteModel, { cssHref = "static/site.css", jsHref = "static/site.js", buildDate = "" } = {}) {
-  const buildMeta = { cssHref, jsHref, buildDate };
+export function renderPages(
+  siteModel,
+  { cssHref = "static/site.css", jsHref = "static/site.js", buildDate = "", imageDimensions = new Map() } = {},
+) {
+  const buildMeta = { cssHref, jsHref, buildDate, imageDimensions };
   const pages = [
     renderHomePage(siteModel, buildMeta),
     renderCombatSectionPage(siteModel, buildMeta, "gvg"),

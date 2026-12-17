@@ -50,6 +50,7 @@ export function renderGuideArticlePage(guide, siteModel, buildMeta) {
                 src: fig.src,
                 alt: fig.alt || fig.caption,
                 caption: fig.caption || fig.alt || "",
+                imageDimensions: buildMeta?.imageDimensions,
                 variant: "article",
               }),
             )
@@ -58,7 +59,7 @@ export function renderGuideArticlePage(guide, siteModel, buildMeta) {
 
       return `<section class="article-section" id="${escapeAttr(sec.id)}" data-article-section>
         <h2 class="article-section__title">${escapeHtml(sec.title)}</h2>
-        ${sec.lead ? `<p class="article-section__lead">${escapeHtml(sec.lead)}</p>` : ""}
+        ${sec.lead || sec.leadHtml ? `<p class="article-section__lead">${sec.leadHtml || escapeHtml(sec.lead)}</p>` : ""}
         ${figuresHtml}
         ${sec.bodyHtml ? `<div class="article-prose">${sec.bodyHtml}</div>` : ""}
       </section>`;

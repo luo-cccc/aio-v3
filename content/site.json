@@ -3,7 +3,7 @@
     "name": "老洛MMO",
     "specialty": "魔女 / 刺客途径 GVG / PVE 实战攻略",
     "avatar": "assets/laoluo-avatar.jpg",
-    "shortBio": "《诡秘之主》S2 转战魔女途径 · 专注 GVG / PVE 实战攻略与一键连招。",
+    "shortBio": "《诡秘之主》S2 转战魔女（刺客途径）· 专注「杀机（近战）」与「灾厄（远程）」实战攻略与一键连招。",
     "wechat": "Zephyrus1122",
     "contactNote": "交流玩法、进群开荒或商务合作，点击一键复制微信。"
   },
@@ -12,20 +12,20 @@
     "name": "魔女 · 刺客途径",
     "pathwayName": "刺客途径（原著称魔女途径）",
     "season": "S2 赛季「渎神者」",
-    "releaseDate": "2026年12月17日上线",
+    "releaseDate": "2026年12月17日已上线",
     "tagline": "是致命刺客 亦是惑心魔女",
     "heroImage": "assets/demoness/demoness-eyes-hero.webp",
     "heroImageSmall": "assets/demoness/demoness-eyes-hero-sm.webp",
     "keyArt": "assets/demoness/demoness-keyart-s2.webp",
     "keyArtAlt": "《诡秘之主》S2「渎神者」刺客（魔女）途径官方主视觉海报：是致命刺客，亦是惑心魔女，12月17日登场",
-    "disclaimer": "S2「渎神者」12 月 17 日开服，实测构筑与一键连招将第一时间上线；现已整理官方公开的序列技能与实机演示。",
+    "disclaimer": "S2「渎神者」现已上线，实装「杀机（近战）」与「灾厄（远程）」双流派机制、普通技能 8 选 4 装配与技能倍率已整理完毕；实测配装、属性阈值与一键连招码将持续更新。",
     "showcases": [
       {
         "id": "seq9-assassin",
         "sequence": "序列 9 刺客",
         "title": "潜行切入 · 镜像绞杀",
-        "caption": "官方实机演示：鹰眼索敌、隐匿贴身、寒霜斩击接五面镜刃瞬间碎裂收割。",
-        "note": "官方前瞻画面，最终效果以 12.17 开服实装为准",
+        "caption": "官方实机演示（呼应杀机近战）：隐匿突袭贴身、寒霜蛛丝接五面镜刃瞬间绞杀。",
+        "note": "对应「杀机」近战突袭与免装配镜像绞杀（240.2% / 1.5s 不可选中）思路",
         "poster": "assets/demoness/demoness-mirror-poster.webp",
         "webm": "assets/demoness/demoness-mirror.webm",
         "mp4": "assets/demoness/demoness-mirror.mp4",
@@ -36,88 +36,13 @@
         "id": "seq7-witch",
         "sequence": "序列 7 女巫",
         "title": "绯红牵引 · 镜雾压制",
-        "caption": "官方实机演示：绯红连线锁定目标，展开镜面霜雾阵并以高机动飞刃持续压制。",
-        "note": "官方前瞻画面，具体技能形态以 12.17 开服实装为准",
+        "caption": "官方实机演示（呼应灾厄远程）：15 米远程施放镜像霜雾阵，叠满疫病后以长鞭痛击爆发扩散。",
+        "note": "对应「灾厄」15m 免装配远程镜阵（75% 挂末日印记）与痛苦鞭挞（547.5%）思路",
         "poster": "assets/demoness/demoness-tether-poster.webp",
         "webm": "assets/demoness/demoness-tether.webm",
         "mp4": "assets/demoness/demoness-tether.mp4",
         "width": 960,
         "height": 540
-      }
-    ],
-    "sequences": [
-      {
-        "sequence": "序列 9",
-        "name": "刺客",
-        "weapon": "双匕",
-        "motto": "你永远找不到我",
-        "summary": "隐匿潜行、贴身控杀，以镜刃爆发收割脆皮目标。",
-        "skills": [
-          {
-            "name": "鹰眼",
-            "description": "锁定周围目标行踪，抢占先手切入视野。"
-          },
-          {
-            "name": "隐匿",
-            "description": "隐去身形绕后贴近，无声逼近致命距离。"
-          },
-          {
-            "name": "暗影突袭",
-            "description": "瞬间贴脸突袭，近身击晕打断对手节奏。"
-          },
-          {
-            "name": "蛛丝",
-            "description": "缠缚目标封锁退路，让猎物无处可逃。"
-          },
-          {
-            "name": "镜像绞杀",
-            "description": "引爆镜刃风暴，完成高爆发单体收尾。"
-          }
-        ]
-      },
-      {
-        "sequence": "序列 8",
-        "name": "教唆者",
-        "weapon": "飞刀",
-        "motto": "你最好别开口",
-        "summary": "远程飞刀拉扯消耗，低语教唆扰乱对手心神。",
-        "skills": [
-          {
-            "name": "教唆",
-            "description": "低语挑动心底恶念，制造失态与阵脚混乱。"
-          },
-          {
-            "name": "飞刀",
-            "description": "中远程快速投掷牵制，补足游走输出手段。"
-          }
-        ],
-        "note": "冷却时长与 PVP 具体结算机制，开服后第一时间实测补全。"
-      },
-      {
-        "sequence": "序列 7",
-        "name": "女巫",
-        "weapon": "长鞭",
-        "motto": "你最好别靠近",
-        "summary": "执起长鞭蜕变控场核心，以魅惑与疫病蔓延主宰团战。",
-        "skills": [
-          {
-            "name": "魅惑之姿",
-            "description": "踏步起舞魅惑周身敌群，强行撕开正面阵型。"
-          },
-          {
-            "name": "疾病",
-            "description": "向目标持续叠加「疫病」状态，压低敌方血线。"
-          },
-          {
-            "name": "蛊惑",
-            "description": "将对手化作移动危险源，反噬其周围友军。"
-          },
-          {
-            "name": "痛苦鞭挞",
-            "description": "抽击满层「疫病」目标，将疫病瞬间扩散至周围敌群。"
-          }
-        ],
-        "note": "遵循途径规则：男性角色晋升序列 7「女巫」自动转为女性；S2 同步开放全途径自由转职与性别切换。"
       }
     ]
   },

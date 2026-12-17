@@ -4,7 +4,12 @@ import { renderDocument } from "../layout.mjs";
 import { renderChannelsBand } from "../partials/channels.mjs";
 import { renderClipTheater } from "../partials/cinema-plate.mjs";
 import { renderCreatorSigil } from "../partials/creator-sigil.mjs";
-import { renderSequenceGrimoire } from "../partials/sequence-grimoire.mjs";
+import {
+  renderDualPathwayGrimoire,
+  renderProgressionStrip,
+  renderPvxMatrix,
+  renderSkillLedger,
+} from "../partials/pathway-mechanics.mjs";
 
 export function renderHomePage(siteModel, buildMeta) {
   const { site, demoness, singer } = siteModel;
@@ -13,6 +18,13 @@ export function renderHomePage(siteModel, buildMeta) {
   const heroDesktop = safeHref(activeClass.heroImage || "assets/demoness/demoness-eyes-hero.webp");
   const heroMobile = safeHref(activeClass.heroImageSmall || "assets/demoness/demoness-eyes-hero-sm.webp");
   const keyArt = safeHref(activeClass.keyArt || "assets/demoness/demoness-keyart-s2.webp");
+  const imageDimensions = buildMeta?.imageDimensions;
+  const heroDims = imageDimensions?.get?.(heroDesktop) ?? imageDimensions?.[heroDesktop];
+  const heroWidth = Number(heroDims?.width) || 1920;
+  const heroHeight = Number(heroDims?.height) || 950;
+  const keyArtDims = imageDimensions?.get?.(keyArt) ?? imageDimensions?.[keyArt];
+  const keyArtWidth = Number(keyArtDims?.width) || 1280;
+  const keyArtHeight = Number(keyArtDims?.height) || 720;
   const keyArtAlt =
     activeClass.keyArtAlt ||
     "《诡秘之主》S2「渎神者」刺客（魔女）途径官方主视觉海报：是致命刺客，亦是惑心魔女，12月17日登场";
@@ -25,10 +37,26 @@ export function renderHomePage(siteModel, buildMeta) {
     activeClass.disclaimer ||
     "S2「渎神者」12 月 17 日开服，实测构筑与一键连招将第一时间上线；现已整理官方公开的序列技能与实机演示。";
 
-  const sequences = asArray(activeClass.sequences);
+  const mechanics = demoness?.mechanics || {};
+  const progression = asArray(mechanics.progression);
+  const branches = asArray(mechanics.branches);
+  const scenarios = asArray(mechanics.scenarios);
+  const pvxDiffs = asArray(mechanics.pvxDiffs);
+  const resources = asArray(mechanics.resources);
+  const keyStates = asArray(mechanics.keyStates);
+  const skills = asArray(mechanics.skills);
+  const pendingTests = asArray(mechanics.pendingTests);
   const showcases = asArray(activeClass.showcases);
   const gvgGuides = asArray(demoness?.gvg?.guides);
   const pveGuides = asArray(demoness?.pve?.guides);
+  const gvgPortalDesc =
+    demoness?.gvg?.section?.portalDesc ||
+    demoness?.gvg?.section?.subtitle ||
+    "收拢魔女 GVG / PVP 对人实战攻略与双流派机制对照。";
+  const pvePortalDesc =
+    demoness?.pve?.section?.portalDesc ||
+    demoness?.pve?.section?.subtitle ||
+    "收拢魔女 PVE 副本实战攻略与对怪机制对照。";
   const demonessCombos = getComboItems(demoness?.combos);
   const singerGuides = asArray(singer?.guides);
   const singerCombos = getComboItems(singer?.combos);
@@ -36,10 +64,7 @@ export function renderHomePage(siteModel, buildMeta) {
 
   const headExtra = `<link rel="preload" as="image" href="${escapeAttr(heroDesktop)}" imagesrcset="${escapeAttr(heroMobile)} 960w, ${escapeAttr(heroDesktop)} 1920w" imagesizes="100vw" fetchpriority="high" />`;
 
-  const rawTheaterHtml = renderClipTheater(showcases);
-  const theaterHtml = rawTheaterHtml
-    ? rawTheaterHtml.replace('<div class="clip-theater"', '<div class="clip-theater" data-reveal')
-    : "";
+  const theaterHtml = renderClipTheater(showcases, { reveal: true });
 
   const featuredSingerHtml = featuredSingerGuides.length
     ? `<div class="archive-featured" aria-label="歌颂者代表实战攻略">
@@ -73,8 +98,8 @@ export function renderHomePage(siteModel, buildMeta) {
         srcset="${escapeAttr(heroMobile)} 960w, ${escapeAttr(heroDesktop)} 1920w"
         sizes="100vw"
         alt="《诡秘之主》S2 刺客（魔女）途径官方特写：银灰发丝、锐利冷眸与雕花银刃"
-        width="1440"
-        height="712"
+        width="${heroWidth}"
+        height="${heroHeight}"
         fetchpriority="high"
         decoding="async"
       />
@@ -89,14 +114,14 @@ export function renderHomePage(siteModel, buildMeta) {
       <div class="hero-meta-row">
         <span class="meta-tag meta-tag--crimson">
           <span class="meta-dot" aria-hidden="true"></span>
-          <span>S2 赛季「渎神者」· 2026.12.17 登场</span>
+          <span>S2 赛季「渎神者」· 杀机近战 / 灾厄远程</span>
         </span>
         <span class="hero-tagline">${escapeHtml(tagline)}</span>
       </div>
       <p class="hero-bio">${escapeHtml(shortBio)}</p>
       <div class="hero-actions">
         <a class="btn-primary" data-magnetic href="#sequence-grimoire">
-          <span>探索序列与实机</span>
+          <span>探索双流派与倍率</span>
           ${icon("arrowRight", "btn-icon")}
         </a>
         <a class="btn-outline" data-magnetic href="combos.html">
@@ -121,8 +146,8 @@ export function renderHomePage(siteModel, buildMeta) {
 <section class="stage-band stage-band--keyart" id="keyart-theater" aria-labelledby="keyart-heading">
   <div class="container">
     <div class="band-head">
-      <h2 class="band-title" id="keyart-heading" data-cipher>S2「渎神者」官方主视觉与前瞻</h2>
-      <p class="band-lead">先摸清官方已公开的途径定调与实机表现，12 月 17 日开服后同步补齐实测构筑与数值验证。</p>
+      <h2 class="band-title" id="keyart-heading" data-cipher>S2「渎神者」主视觉与双流派速览</h2>
+      <p class="band-lead">已核验 S2 实装技能倍率、双天赋分支与对人对怪底层差异，实测属性阈值与一键连招码将持续跟进。</p>
     </div>
   </div>
 
@@ -132,8 +157,8 @@ export function renderHomePage(siteModel, buildMeta) {
         class="keyart-aperture__img"
         src="${escapeAttr(keyArt)}"
         alt="${escapeAttr(keyArtAlt)}"
-        width="1280"
-        height="720"
+        width="${keyArtWidth}"
+        height="${keyArtHeight}"
         decoding="async"
       />
     </div>
@@ -157,21 +182,21 @@ export function renderHomePage(siteModel, buildMeta) {
   </figure>
 
   <div class="container">
-    <dl class="lore-architecture" aria-label="S2 魔女前瞻核心情报">
+    <dl class="lore-architecture" aria-label="S2 魔女双流派核心情报">
       <div class="lore-col" data-reveal style="--stagger:0">
-        <dt class="lore-col__key">上线节点</dt>
-        <dd class="lore-col__val tabular-nums">2026.12.17</dd>
-        <dd class="lore-col__desc">S2 赛季「渎神者」全平台开启，开服实测配装与一键连招同步跟进。</dd>
+        <dt class="lore-col__key">两条天赋分支</dt>
+        <dd class="lore-col__val">杀机近战 / 灾厄远程</dd>
+        <dd class="lore-col__desc">「杀机」侧重隐匿重置突袭与寒霜黑焰；「灾厄」侧重 15 米范围伤害、痛苦鞭挞与疫病扩散。</dd>
       </div>
       <div class="lore-col" data-reveal style="--stagger:1">
-        <dt class="lore-col__key">武装演变</dt>
-        <dd class="lore-col__val">双匕 → 飞刀 → 长鞭</dd>
-        <dd class="lore-col__desc">序列 9 潜行刺杀，序列 8 飞刀教唆，序列 7 切换长鞭与疫病蔓延控场。</dd>
+        <dt class="lore-col__key">技能装配规则</dt>
+        <dd class="lore-col__val tabular-nums">普通 8 选 4 · 特殊免装配</dd>
+        <dd class="lore-col__desc">普通技能仅可装配 4 个；暗刃、镜子替身与镜像绞杀等 8 项特殊技能无需装配即可固定使用。</dd>
       </div>
       <div class="lore-col" data-reveal style="--stagger:2">
-        <dt class="lore-col__key">途径法则</dt>
-        <dd class="lore-col__val">自由转职 · 序列 7 转女</dd>
-        <dd class="lore-col__desc">S2 开放全途径自由转职与性别切换；男性角色晋升女巫自动转为女性。</dd>
+        <dt class="lore-col__key">对怪 / 对人核心倍率</dt>
+        <dd class="lore-col__val tabular-nums">黑焰 409.4% / 鞭挞 547.5%</dd>
+        <dd class="lore-col__desc">近程黑焰对怪翻倍、对人回落 204.7%；远程痛苦鞭挞 ≥2 种减益达 547.5%，对人对怪一致。</dd>
       </div>
     </dl>
 
@@ -183,23 +208,29 @@ export function renderHomePage(siteModel, buildMeta) {
   <div class="container">
     <div class="band-head band-head--split">
       <div>
-        <h2 class="band-title" id="grimoire-heading" data-cipher>序列晋升典籍与实机影像</h2>
-        <p class="band-lead">点选序列节点查看官方已公开的三阶核心技能（支持左右方向键切换），下方主剧场直览序列 9 与序列 7 实机演示。</p>
+        <h2 class="band-title" id="grimoire-heading" data-cipher>双流派机制与实机演示</h2>
+        <p class="band-lead">先看清序列 9→7 解锁脉络与 4 格装配规则；下方切换「杀机（近战）」与「灾厄（远程）」查看天赋取舍与配招方案。</p>
       </div>
-      <span class="band-meta">序列 9 刺客 — 序列 7 女巫</span>
+      <span class="band-meta">杀机近战 — 灾厄远程</span>
     </div>
 
-    ${renderSequenceGrimoire(sequences)}
+    ${renderProgressionStrip(progression, mechanics.slotRule, mechanics.roleplayNote)}
+
+    ${renderDualPathwayGrimoire(branches)}
 
     ${theaterHtml}
   </div>
 </section>
 
+${renderPvxMatrix(scenarios, pvxDiffs, resources, keyStates)}
+
+${renderSkillLedger(skills, pendingTests)}
+
 <section class="stage-band stage-band--curtain" id="guide-hub" aria-labelledby="guide-hub-heading">
   <div class="container">
     <div class="band-head">
       <h2 class="band-title" id="guide-hub-heading" data-cipher>魔女战术专区</h2>
-      <p class="band-lead">魔女途径 GVG 团战、PVE 副本与一键辅助连招码分栏整理，开服实测后即刻更新。</p>
+      <p class="band-lead">魔女途径 GVG 团战、PVE 副本与一键辅助连招码分栏整理，实测内容持续更新。</p>
     </div>
   </div>
 
@@ -209,8 +240,8 @@ export function renderHomePage(siteModel, buildMeta) {
         class="curtain-panel__bg"
         src="assets/demoness/portal-gvg-art.webp"
         alt=""
-        width="1280"
-        height="720"
+        width="${keyArtWidth}"
+        height="${keyArtHeight}"
         decoding="async"
       />
       <div class="curtain-panel__scrim" aria-hidden="true"></div>
@@ -218,9 +249,9 @@ export function renderHomePage(siteModel, buildMeta) {
         <h3 class="curtain-panel__title">魔女 GVG</h3>
         <span class="meta-tag meta-tag--crimson curtain-panel__status">
           <span class="meta-dot" aria-hidden="true"></span>
-          <span class="tabular-nums">${gvgGuides.length ? `${gvgGuides.length} 篇实战` : "12.17 开服实测"}</span>
+          <span class="tabular-nums">${gvgGuides.length ? `${gvgGuides.length} 篇实战` : "实测整理中"}</span>
         </span>
-        <p class="curtain-panel__desc">潜行切入、魅惑乱阵与满层疫病蔓延，梳理团战核心底牌与切入节奏。</p>
+        <p class="curtain-panel__desc">${escapeHtml(gvgPortalDesc)}</p>
         <span class="curtain-panel__action" data-magnetic>
           <span>进入 GVG 专区</span>
           ${icon("arrowRight", "curtain-panel__arrow")}
@@ -233,8 +264,8 @@ export function renderHomePage(siteModel, buildMeta) {
         class="curtain-panel__bg"
         src="assets/demoness/portal-pve-art.webp"
         alt=""
-        width="1280"
-        height="720"
+        width="${keyArtWidth}"
+        height="${keyArtHeight}"
         decoding="async"
       />
       <div class="curtain-panel__scrim" aria-hidden="true"></div>
@@ -242,9 +273,9 @@ export function renderHomePage(siteModel, buildMeta) {
         <h3 class="curtain-panel__title">魔女 PVE</h3>
         <span class="meta-tag meta-tag--crimson curtain-panel__status">
           <span class="meta-dot" aria-hidden="true"></span>
-          <span class="tabular-nums">${pveGuides.length ? `${pveGuides.length} 篇实战` : "12.17 开服实测"}</span>
+          <span class="tabular-nums">${pveGuides.length ? `${pveGuides.length} 篇实战` : "实测整理中"}</span>
         </span>
-        <p class="curtain-panel__desc">双匕单体爆发衔接长鞭疫病扩散，S2 新团本打法开服实测后同步。</p>
+        <p class="curtain-panel__desc">${escapeHtml(pvePortalDesc)}</p>
         <span class="curtain-panel__action" data-magnetic>
           <span>进入 PVE 专区</span>
           ${icon("arrowRight", "curtain-panel__arrow")}
@@ -257,8 +288,8 @@ export function renderHomePage(siteModel, buildMeta) {
         class="curtain-panel__bg"
         src="assets/demoness/portal-combo-art.webp"
         alt=""
-        width="1280"
-        height="720"
+        width="${keyArtWidth}"
+        height="${keyArtHeight}"
         decoding="async"
       />
       <div class="curtain-panel__scrim" aria-hidden="true"></div>
@@ -268,7 +299,7 @@ export function renderHomePage(siteModel, buildMeta) {
           <span class="meta-dot" aria-hidden="true"></span>
           <span class="tabular-nums">${demonessCombos.length ? `${demonessCombos.length} 套实测连招` : `含歌颂者 ${singerCombos.length} 套现成连招`}</span>
         </span>
-        <p class="curtain-panel__desc">收拢魔女 GVG / PVE 一键辅助方案入口，支持无弹窗一键复制导入游戏，并保留歌颂者 5 套连招。</p>
+        <p class="curtain-panel__desc">收拢魔女 GVG / PVE 一键辅助方案（按近战杀机 / 远程灾厄标注），另完整保留歌颂者 ${singerCombos.length} 套现成连招。</p>
         <span class="curtain-panel__action" data-magnetic>
           <span>前往连招库</span>
           ${icon("arrowRight", "curtain-panel__arrow")}

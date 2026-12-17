@@ -382,8 +382,7 @@
   background: var(--bg-void);
 }
 
-.stage-band--stage,
-.stage-band--plum {
+.stage-band--stage {
   background: var(--bg-stage);
 }
 
@@ -441,53 +440,6 @@
 .stage-band--archive .band-title::after,
 .stage-band--archive .band-head h2::after {
   background: var(--gold);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .band-title::after,
-  .band-head h2::after {
-    background-image: linear-gradient(
-      90deg,
-      var(--crimson) 0%,
-      var(--crimson) 26%,
-      rgba(246, 244, 239, 0.88) 46%,
-      rgba(242, 109, 133, 0.92) 54%,
-      var(--crimson) 74%,
-      var(--crimson) 100%
-    );
-    background-size: 280% 100%;
-    background-position: 100% 0;
-    animation: rule-sheen 4.5s var(--ease-smooth) infinite;
-  }
-
-  [data-theme="singer"] .band-title::after,
-  [data-theme="singer"] .band-head h2::after,
-  .archive-scope .band-title::after,
-  .archive-scope .band-head h2::after,
-  .stage-band--archive .band-title::after,
-  .stage-band--archive .band-head h2::after {
-    background-image: linear-gradient(
-      90deg,
-      var(--gold) 0%,
-      var(--gold) 26%,
-      rgba(246, 244, 239, 0.88) 46%,
-      var(--gold-bright) 54%,
-      var(--gold) 74%,
-      var(--gold) 100%
-    );
-    background-size: 280% 100%;
-    background-position: 100% 0;
-  }
-}
-
-@keyframes rule-sheen {
-  0%,
-  38% {
-    background-position: 100% 0;
-  }
-  100% {
-    background-position: -100% 0;
-  }
 }
 
 .band-lead {

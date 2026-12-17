@@ -39,6 +39,186 @@ function shortHash(content) {
   return createHash("sha256").update(content, "utf8").digest("hex").slice(0, 8);
 }
 
+const MATH_FN_RE = /(?:^|[^A-Za-z0-9_-])(?:calc|min|max|clamp)\($/i;
+const COLLAPSE_PUNCT = new Set(["{", "}", ":", ";", ",", ">", "+", "~"]);
+const MATH_KEEP_SPACE_PUNCT = new Set(["+", "-", "*", "/"]);
+const NO_SPACE_AFTER = new Set(["{", "}", ":", ";", ",", ">", "~", "("]);
+
+/**
+ * Zero-dependency CSS minifier that strips comments and redundant whitespace around
+ * `{ } : ; , > + ~` while preserving quoted strings, `url(...)`, math function
+ * spacing (`calc`/`min`/`max`/`clamp`), and media query `and (` spacing.
+ */
+export function minifyCss(css) {
+  const source = String(css ?? "");
+  const len = source.length;
+  const parenStack = [];
+  let mathDepth = 0;
+  let braceDepth = 0;
+  let out = "";
+  let pendingSpace = false;
+
+  const isIdentChar = (ch) => /[A-Za-z0-9_%.\-)#]/.test(ch);
+  const isIdentStart = (ch) => /[A-Za-z0-9_\-.#(]/.test(ch);
+
+  for (let i = 0; i < len; i += 1) {
+    const ch = source[i];
+    const next = source[i + 1];
+
+    // Strip /* ... */ comments outside strings and unquoted url(...)
+    if (ch === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const afterIdx = end === -1 ? len : end + 2;
+      if (!pendingSpace && out.length > 0 && afterIdx < len) {
+        const prevChar = out[out.length - 1];
+        const nextChar = source[afterIdx];
+        if (isIdentChar(prevChar) && isIdentStart(nextChar)) {
+          pendingSpace = true;
+        }
+      }
+      if (end === -1) break;
+      i = end + 1;
+      continue;
+    }
+
+    // Preserve quoted string literals verbatim
+    if (ch === '"' || ch === "'") {
+      if (pendingSpace) {
+        out += " ";
+        pendingSpace = false;
+      }
+      const quote = ch;
+      out += quote;
+      i += 1;
+      while (i < len) {
+        const sCh = source[i];
+        out += sCh;
+        if (sCh === "\\" && i + 1 < len) {
+          i += 1;
+          out += source[i];
+        } else if (sCh === quote) {
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    // Preserve unquoted url(...) verbatim
+    if (
+      (ch === "u" || ch === "U") &&
+      source.slice(i, i + 4).toLowerCase() === "url(" &&
+      (i === 0 || !/[A-Za-z0-9_-]/.test(source[i - 1]))
+    ) {
+      let probe = i + 4;
+      while (probe < len && /\s/.test(source[probe])) probe += 1;
+      if (source[probe] !== '"' && source[probe] !== "'") {
+        if (pendingSpace) {
+          out += " ";
+          pendingSpace = false;
+        }
+        out += "url(";
+        i = probe;
+        let urlContent = "";
+        while (i < len && source[i] !== ")") {
+          urlContent += source[i];
+          i += 1;
+        }
+        out += urlContent.trimEnd();
+        if (i < len && source[i] === ")") {
+          out += ")";
+        }
+        continue;
+      }
+    }
+
+    // Collapse whitespace runs
+    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n" || ch === "\f") {
+      if (out.length > 0) {
+        const last = out[out.length - 1];
+        if (!NO_SPACE_AFTER.has(last) && !(last === "+" && mathDepth === 0)) {
+          pendingSpace = true;
+        }
+      }
+      continue;
+    }
+
+    if (ch === "(") {
+      const lookback = out.slice(-8) + "(";
+      const isMathFn = MATH_FN_RE.test(lookback);
+      parenStack.push(isMathFn);
+      if (isMathFn) mathDepth += 1;
+      if (pendingSpace) {
+        out += " ";
+        pendingSpace = false;
+      }
+      out += "(";
+      continue;
+    }
+
+    if (ch === ")") {
+      const poppedMath = parenStack.pop();
+      if (poppedMath) mathDepth = Math.max(0, mathDepth - 1);
+      pendingSpace = false;
+      out += ")";
+      continue;
+    }
+
+    if (ch === "{") {
+      braceDepth += 1;
+      pendingSpace = false;
+      out += "{";
+      continue;
+    }
+
+    if (ch === "}") {
+      braceDepth = Math.max(0, braceDepth - 1);
+      pendingSpace = false;
+      out += "}";
+      continue;
+    }
+
+    if (COLLAPSE_PUNCT.has(ch)) {
+      if (mathDepth > 0 && MATH_KEEP_SPACE_PUNCT.has(ch)) {
+        if (pendingSpace) {
+          out += " ";
+          pendingSpace = false;
+        }
+        out += ch;
+        continue;
+      }
+
+      if (ch === ":" && braceDepth === 0 && parenStack.length === 0) {
+        // Keep descendant combinator space before `:` in selectors (e.g. `.card :hover`)
+        if (pendingSpace) {
+          out += " ";
+        }
+      }
+      pendingSpace = false;
+      out += ch;
+      while (
+        i + 1 < len &&
+        (source[i + 1] === " " ||
+          source[i + 1] === "\t" ||
+          source[i + 1] === "\r" ||
+          source[i + 1] === "\n" ||
+          source[i + 1] === "\f")
+      ) {
+        i += 1;
+      }
+      continue;
+    }
+
+    if (pendingSpace) {
+      out += " ";
+      pendingSpace = false;
+    }
+    out += ch;
+  }
+
+  return out.trim();
+}
+
 export async function bundleStaticCode(root) {
   const cssParts = [];
   for (const filename of STYLE_FILES) {
@@ -49,7 +229,7 @@ export async function bundleStaticCode(root) {
     }
     cssParts.push(`/* === ${filename} === */\n${source.trimEnd()}`);
   }
-  const cssContent = `${cssParts.join("\n\n")}\n`;
+  const cssContent = minifyCss(`${cssParts.join("\n\n")}\n`);
   const cssHash = shortHash(cssContent);
   const cssFile = `static/site.${cssHash}.css`;
 

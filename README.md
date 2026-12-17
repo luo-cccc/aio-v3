@@ -31,6 +31,14 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
+### 2026-12-17
+
+- 升级 S2「渎神者」魔女（刺客途径）为**实装双流派 × 对人/对怪完整体系**（剔除肉鸽专属卡牌，聚焦常规 PVE / PVP / GVG 实战），并落地首篇魔女 GVG 实战攻略：
+  - **新增首篇魔女 GVG 攻略**：`content/demoness/gvg/demoness-s2-melee-gvg.md`（生成 `guide-demoness-s2-melee-gvg.html`），结合实机技能页截图（`assets/demoness/demoness-skill-slots.jpg`）梳理普通技能 8 选 4 与特殊技能免装配规则、6 人范围覆盖、S2 防御封印物【血之花】保活联动与「拉扯脱战套 / 连突抢伤套」进出节奏。
+  - **结构化机制数据源 `content/demoness/mechanics.json`**：收录序列 9→7 解锁脉络（明确 `鹰眼 / 教唆 / 魅惑之姿` 为 30 秒扮演技）、**杀机（近战）** 与 **灾厄（远程）** 双分支天赋树、4 技能装配方案、**对怪 PVE vs 对人 PVP/GVG** 2×2 矩阵与 6 项底层差异、4 类核心资源与 20 项技能倍率参考，去除内部拆包编号并校准为老洛MMO 实战口吻。
+  - **首页（`index.html`）与 GVG / PVE 专区同步升级**：保持 5 栏贴顶导航不变，首页 Act III 升级为「双流派机制 + `#pvx-matrix` 对照台 + `#skill-ledger` 可筛选倍率表」；`gvg.html`（对人）与 `pve.html`（对怪）各自新增 `#dual-compare` 双流派分工对照与 4 点实战提醒；歌颂者留档（含全部 6 篇攻略与 5 条连招码）完整保留。
+  - **全站审查与安全性能打磨**：补充图片真实宽高自动解析与打包 CSS 压缩、`assets/laoluo-avatar.jpg` 优化为 `256×256`；`_headers` 覆盖 `/` 与 Clean URL 并启用严格 CSP（移除兼容页内联脚本）；完善 `combos.html` 魔女筛选与禁用态、主题化 `#combo-*` 高亮（魔女绯红 / 歌颂者香槟金）、`.cursor-halo` 显隐与 GPU 缩放、局部符文破译与脚本边界防护，并清理失效模板与旧版冗余字段。
+
 ### 2026-12-13
 
 - 全站升级为 **「曜石幕墙 · Obsidian Cinema Flagship」** 大厂旗舰级暗黑奇幻设计体系，并在首屏与核心交互中默认常驻电影级动效（无开关，自动遵守系统 `prefers-reduced-motion: reduce` 降级）：
@@ -47,7 +55,8 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 | --- | --- |
 | 新增或编辑魔女 GVG / PVE 攻略 | `content/demoness/gvg/*.md`、`content/demoness/pve/*.md`（或 `npm run new -- guide`） |
 | 新增或编辑魔女一键连招码 | `content/demoness/combos.json`（或 `npm run new -- combo`） |
-| 修改栏目介绍、徽章与前瞻要点 | `content/demoness/{gvg,pve}/_section.json` |
+| 修改魔女双流派机制与技能倍率 | `content/demoness/mechanics.json` |
+| 修改栏目介绍、双流派对照与机制要点 | `content/demoness/{gvg,pve}/_section.json` |
 | 修改创作者资料、微信号、抖音/B站主页 | `content/site.json` |
 | 查看或维护歌颂者历史攻略与连招码 | `content/archive/singer/` |
 | 修改页面模板、样式与前端交互 | `src/templates/`、`src/styles/`、`src/js/site.js` |
@@ -60,11 +69,11 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 ```text
 content/               全站内容源（唯一事实来源）
   site.json            创作者资料、魔女前瞻信息、平台链接与页脚文案
-  demoness/            魔女 GVG/PVE 栏目配置、Markdown 攻略与连招 JSON
+  demoness/            魔女 GVG/PVE 栏目配置、双流派机制与倍率 JSON（mechanics.json）、攻略 Markdown 与连招 JSON
   archive/singer/      歌颂者 6 篇历史攻略 Markdown 与 5 条连招 JSON
 src/                   页面模板、曜石幕墙（Obsidian Cinema Flagship）CSS 设计系统、渐进增强脚本与边缘配置
   templates/           escape / icons（统一 1.5px 单色线性 SVG 图标库）/ layout（贴顶渐变导航、移动抽屉与页脚）/ pages.mjs
-    partials/          creator-sigil / cinema-plate / sequence-grimoire / combo-card / guide-ledger / channels
+    partials/          creator-sigil / cinema-plate / pathway-mechanics / combo-card / guide-ledger / channels
     pages/             home / combat-section / combos / singer-archive / article / compat
   styles/              00-fonts ~ 06-article 八层模块化样式源码（含自托管思源宋体字面规则）
   js/site.js           渐进增强交互（20 项默认常驻模块：镜中丝裂画布与点击波纹、Hero 2.5D 视差、桌面精度光标环、按键扩散波纹、顶栏滚动与视窗进度、符文破译、3D 铭牌倾角、磁吸按钮、表面光泽、滚动编排、序列手札与双实机剧场、三幕帘墙景深、无障碍抽屉、一键复制与选中回退、视口视频控制、原生灯箱、筛选检索、#combo 锚点高亮与目录联动）

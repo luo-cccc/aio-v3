@@ -406,12 +406,6 @@
     transform var(--t-fast) var(--ease-expo);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .btn-copy:active {
-    transform: scale(0.985);
-  }
-}
-
 .video-toggle {
   position: absolute;
   z-index: 2;
@@ -557,6 +551,13 @@
 [data-theme="singer"] .btn-copy:hover,
 .archive-scope .btn-copy:hover {
   border-color: var(--gold);
+}
+
+.btn-copy:disabled,
+.btn-copy[aria-disabled="true"] {
+  opacity: 0.52;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .btn-copy--compact {

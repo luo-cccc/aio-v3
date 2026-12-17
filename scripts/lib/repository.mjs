@@ -14,6 +14,7 @@ import {
   LEGACY_SINGER_GUIDE_URLS,
   loadSiteModel,
 } from "./content.mjs";
+import { collectAssetImageDimensions } from "./image-dimensions.mjs";
 
 export const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -140,10 +141,14 @@ function requireHttpsUrl(value, label) {
   }
 }
 
+function hasLocalPathLeak(text) {
+  return /(?:[A-Za-z]:\\Users\\|file:\/\/)/i.test(text) || /(?<![:/\w])\/Users\//.test(text);
+}
+
 function assertNoLocalPathsInValue(value, label, seen = new WeakSet()) {
   if (!value) return;
   if (typeof value === "string") {
-    if (/C:\\Users\\|file:\/\//i.test(value)) {
+    if (hasLocalPathLeak(value)) {
       throw new Error(`Local filesystem path exposed in ${label}`);
     }
     return;
@@ -287,6 +292,65 @@ export function validateSiteModel(siteModel) {
     }
   }
 
+  // Validate Demoness dual-pathway mechanics (single source of truth)
+  const mechanics = demoness?.mechanics;
+  if (!mechanics || typeof mechanics !== "object") {
+    throw new Error("Missing Demoness mechanics configuration (content/demoness/mechanics.json).");
+  }
+  for (const key of ["progression", "branches", "scenarios", "pvxDiffs", "resources", "skills", "pendingTests"]) {
+    if (!Array.isArray(mechanics[key]) || mechanics[key].length === 0) {
+      throw new Error(`Demoness mechanics requires non-empty '${key}' array.`);
+    }
+  }
+  if (mechanics.branches.length < 2) {
+    throw new Error("Demoness mechanics must define at least 2 pathway branches (melee & ranged).");
+  }
+  const branchIds = new Set();
+  for (const branch of mechanics.branches) {
+    if (!branch?.id || branchIds.has(branch.id)) {
+      throw new Error(`Missing or duplicate mechanics branch id: ${branch?.id}`);
+    }
+    branchIds.add(branch.id);
+    if (!branch.engine?.name || !Array.isArray(branch.spineNodes) || branch.spineNodes.length === 0) {
+      throw new Error(`Mechanics branch '${branch.id}' requires engine and spineNodes.`);
+    }
+    if (!Array.isArray(branch.choices) || branch.choices.length === 0) {
+      throw new Error(`Mechanics branch '${branch.id}' requires mutually exclusive choices.`);
+    }
+    if (Array.isArray(branch.loadouts)) {
+      for (const loadout of branch.loadouts) {
+        if (!Array.isArray(loadout?.slots) || loadout.slots.length !== 4) {
+          throw new Error(`Mechanics branch '${branch.id}' loadout '${loadout?.name}' must define exactly 4 normal slots.`);
+        }
+      }
+    }
+    for (const choice of branch.choices) {
+      if (!choice?.left?.name || !choice?.right?.name) {
+        throw new Error(`Mechanics branch '${branch.id}' has incomplete choice entry.`);
+      }
+    }
+  }
+  const scenarioIds = new Set();
+  for (const scenario of mechanics.scenarios) {
+    if (!scenario?.id || scenarioIds.has(scenario.id)) {
+      throw new Error(`Missing or duplicate mechanics scenario id: ${scenario?.id}`);
+    }
+    scenarioIds.add(scenario.id);
+    if (!scenario.melee?.title || !scenario.ranged?.title) {
+      throw new Error(`Mechanics scenario '${scenario.id}' requires melee and ranged comparison entries.`);
+    }
+  }
+  const skillIds = new Set();
+  for (const skill of mechanics.skills) {
+    if (!skill?.id || skillIds.has(skill.id)) {
+      throw new Error(`Missing or duplicate mechanics skill id: ${skill?.id}`);
+    }
+    skillIds.add(skill.id);
+    if (!Array.isArray(skill.categories) || skill.categories.length === 0) {
+      throw new Error(`Mechanics skill '${skill.id}' requires non-empty categories array.`);
+    }
+  }
+
   // Enforce legacy Singer guide URLs & combo IDs remain intact
   for (const legacyUrl of LEGACY_SINGER_GUIDE_URLS) {
     if (!guideUrls.has(legacyUrl)) {
@@ -383,7 +447,7 @@ export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, 
 
   const idsByPage = new Map();
   for (const [pagePath, html] of pageMap) {
-    if (/C:\\Users\\|file:\/\//i.test(html)) {
+    if (hasLocalPathLeak(html)) {
       throw new Error(`Local filesystem path exposed in rendered HTML: ${pagePath}`);
     }
     idsByPage.set(pagePath, extractHtmlIds(html));
@@ -482,7 +546,7 @@ export async function validateBuiltOutput(outputDir, siteModel) {
 
     if (/\.(html|css|js|json|svg)$/i.test(file.relPath) || BUILT_SPECIAL_FILES.has(file.relPath)) {
       const text = await readFile(file.fullPath, "utf8");
-      if (/C:\\Users\\|file:\/\//i.test(text)) {
+      if (hasLocalPathLeak(text)) {
         throw new Error(`Local path exposed in built file: ${file.relPath}`);
       }
       if (ext === ".html") pages.push({ path: file.relPath, html: text });
@@ -536,7 +600,8 @@ async function loadDefaultRenderer(root) {
 
 export async function checkRepository({ root = projectRoot, renderPages } = {}) {
   await checkWranglerConfig(root);
-  const siteModel = await loadSiteModel(root);
+  const imageDimensions = await collectAssetImageDimensions(root);
+  const siteModel = await loadSiteModel(root, { imageDimensions });
   validateSiteModel(siteModel);
   const bundle = await bundleStaticCode(root);
   const staticFiles = await readStaticEdgeFiles(root);
@@ -547,6 +612,7 @@ export async function checkRepository({ root = projectRoot, renderPages } = {}) 
     cssHref: bundle.cssHref,
     jsHref: bundle.jsHref,
     buildDate,
+    imageDimensions,
   });
   const assets = await collectAndValidateAssets({
     root,

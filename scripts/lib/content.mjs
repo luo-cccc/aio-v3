@@ -62,7 +62,7 @@ export function sortGuides(guides) {
   });
 }
 
-async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCategory }) {
+async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCategory, imageDimensions }) {
   let entries;
   try {
     entries = await readdir(dirPath, { withFileTypes: true });
@@ -81,7 +81,7 @@ async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCatego
     const fullPath = join(dirPath, filename);
     const sourcePath = toPosixRelative(root, fullPath);
     const raw = await readFile(fullPath, "utf8");
-    const parsed = parseGuideMarkdown(raw, sourcePath);
+    const parsed = parseGuideMarkdown(raw, sourcePath, { imageDimensions });
     const fm = parsed.frontmatter;
 
     const stem = basename(filename, ".md");
@@ -173,18 +173,26 @@ async function loadComboFile(filePath, classId, label) {
   };
 }
 
-export async function loadSiteModel(root) {
+export async function loadSiteModel(root, { imageDimensions } = {}) {
   const contentDir = join(root, "content");
 
-  const [site, demonessGvgSection, demonessPveSection, demonessCombos, singerSection, singerCombos] =
-    await Promise.all([
-      readJsonFile(join(contentDir, "site.json"), "content/site.json"),
-      readJsonFile(join(contentDir, "demoness/gvg/_section.json"), "content/demoness/gvg/_section.json"),
-      readJsonFile(join(contentDir, "demoness/pve/_section.json"), "content/demoness/pve/_section.json"),
-      loadComboFile(join(contentDir, "demoness/combos.json"), "demoness", "content/demoness/combos.json"),
-      readJsonFile(join(contentDir, "archive/singer/_section.json"), "content/archive/singer/_section.json"),
-      loadComboFile(join(contentDir, "archive/singer/combos.json"), "singer", "content/archive/singer/combos.json"),
-    ]);
+  const [
+    site,
+    demonessGvgSection,
+    demonessPveSection,
+    demonessCombos,
+    demonessMechanics,
+    singerSection,
+    singerCombos,
+  ] = await Promise.all([
+    readJsonFile(join(contentDir, "site.json"), "content/site.json"),
+    readJsonFile(join(contentDir, "demoness/gvg/_section.json"), "content/demoness/gvg/_section.json"),
+    readJsonFile(join(contentDir, "demoness/pve/_section.json"), "content/demoness/pve/_section.json"),
+    loadComboFile(join(contentDir, "demoness/combos.json"), "demoness", "content/demoness/combos.json"),
+    readJsonFile(join(contentDir, "demoness/mechanics.json"), "content/demoness/mechanics.json"),
+    readJsonFile(join(contentDir, "archive/singer/_section.json"), "content/archive/singer/_section.json"),
+    loadComboFile(join(contentDir, "archive/singer/combos.json"), "singer", "content/archive/singer/combos.json"),
+  ]);
 
   const [demonessGvgGuides, demonessPveGuides, singerGuides] = await Promise.all([
     loadGuideDirectory({
@@ -192,18 +200,21 @@ export async function loadSiteModel(root) {
       root,
       defaultClassId: "demoness",
       defaultCategory: "gvg",
+      imageDimensions,
     }),
     loadGuideDirectory({
       dirPath: join(contentDir, "demoness/pve"),
       root,
       defaultClassId: "demoness",
       defaultCategory: "pve",
+      imageDimensions,
     }),
     loadGuideDirectory({
       dirPath: join(contentDir, "archive/singer/guides"),
       root,
       defaultClassId: "singer",
       defaultCategory: "archive",
+      imageDimensions,
     }),
   ]);
 
@@ -227,6 +238,7 @@ export async function loadSiteModel(root) {
         guides: demonessPveGuides,
       },
       combos: demonessCombos,
+      mechanics: demonessMechanics,
     },
     singer: {
       section: singerSection,

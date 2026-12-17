@@ -289,11 +289,67 @@ function isTableSeparator(line) {
   return cells.length > 0 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
 
+function hasUnescapedTrailingPipe(str) {
+  if (!str.endsWith("|")) return false;
+  let backslashes = 0;
+  for (let i = str.length - 2; i >= 0 && str[i] === "\\"; i -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 0;
+}
+
 function splitTableRow(line) {
   let trimmed = line.trim();
   if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
-  if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
-  return trimmed.split("|").map((cell) => cell.trim());
+  if (hasUnescapedTrailingPipe(trimmed)) trimmed = trimmed.slice(0, -1);
+
+  const cells = [];
+  let current = "";
+  let codeTickLen = 0;
+
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+
+    if (ch === "`") {
+      let run = 1;
+      while (i + run < trimmed.length && trimmed[i + run] === "`") {
+        run += 1;
+      }
+      if (codeTickLen === 0) {
+        codeTickLen = run;
+      } else if (run === codeTickLen) {
+        codeTickLen = 0;
+      }
+      current += "`".repeat(run);
+      i += run - 1;
+      continue;
+    }
+
+    if (codeTickLen === 0 && ch === "\\" && i + 1 < trimmed.length) {
+      const next = trimmed[i + 1];
+      if (next === "|") {
+        current += "|";
+        i += 1;
+        continue;
+      }
+      if (next === "\\") {
+        current += "\\\\";
+        i += 1;
+        continue;
+      }
+    }
+
+    if (codeTickLen === 0 && ch === "|") {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+
+    current += ch;
+  }
+
+  cells.push(current.trim());
+  return cells;
 }
 
 function isBlockStarter(lines, index, fileLabel) {
@@ -301,7 +357,7 @@ function isBlockStarter(lines, index, fileLabel) {
   const trimmed = line.trim();
   if (!trimmed) return true;
   if (/^```/.test(trimmed)) return true;
-  if (/^#{3,6}\s+/.test(trimmed)) return true;
+  if (/^#{1,6}\s+/.test(trimmed)) return true;
   if (/^>\s?/.test(trimmed)) return true;
   if (/^[-*+]\s+/.test(trimmed)) return true;
   if (/^\d+\.\s+/.test(trimmed)) return true;
@@ -313,7 +369,14 @@ function isBlockStarter(lines, index, fileLabel) {
   return false;
 }
 
-export function renderMarkdownBlocks(lines, fileLabel = "<input>", referencedAssets = new Set()) {
+export function renderMarkdownBlocks(lines, fileLabel = "<input>", referencedAssets = new Set(), options = {}) {
+  let assetsSet = referencedAssets;
+  let dimsMap = options?.imageDimensions;
+  if (referencedAssets && !(referencedAssets instanceof Set) && typeof referencedAssets === "object") {
+    dimsMap = referencedAssets.imageDimensions ?? dimsMap;
+    assetsSet = new Set();
+  }
+
   const html = [];
   let i = 0;
 
@@ -349,10 +412,10 @@ export function renderMarkdownBlocks(lines, fileLabel = "<input>", referencedAss
       continue;
     }
 
-    // Subheadings (h3 - h6)
-    const headingMatch = trimmed.match(/^(#{3,6})\s+(.+?)(?:\s+\{#([A-Za-z0-9_-]+)\})?\s*$/);
+    // Headings (# - ######); h1/h2 inside prose demote to h3 to preserve page heading hierarchy
+    const headingMatch = trimmed.match(/^(#{1,6})\s+(.+?)(?:\s+\{#([A-Za-z0-9_-]+)\})?\s*$/);
     if (headingMatch) {
-      const level = headingMatch[1].length;
+      const level = Math.max(3, headingMatch[1].length);
       const text = headingMatch[2].trim();
       const customId = headingMatch[3];
       const idAttr = customId ? ` id="${escapeHtml(customId)}"` : "";
@@ -364,7 +427,7 @@ export function renderMarkdownBlocks(lines, fileLabel = "<input>", referencedAss
     // Standalone image block inside body prose
     const figure = parseStandaloneImageLine(trimmed, fileLabel);
     if (figure) {
-      if (figure.src.startsWith("assets/")) referencedAssets.add(figure.src);
+      if (figure.src.startsWith("assets/")) assetsSet.add(figure.src);
       const altText = figure.alt || figure.caption || "攻略配图";
       const captionText = figure.caption || figure.alt || "";
       const zoomCaption = figure.caption || figure.alt || "攻略配图";
@@ -374,8 +437,11 @@ export function renderMarkdownBlocks(lines, fileLabel = "<input>", referencedAss
       const zoomIconSvg =
         '<svg class="ui-icon figure-zoom-btn__icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"></circle><line x1="20" y1="20" x2="15.6" y2="15.6"></line><line x1="11" y1="8.2" x2="11" y2="13.8"></line><line x1="8.2" y1="11" x2="13.8" y2="11"></line></svg>';
       const zoomBtnHtml = `<button type="button" class="figure-zoom-btn" data-lightbox-src="${escapeHtml(figure.src)}" data-lightbox-alt="${escapeHtml(altText)}" data-lightbox-caption="${escapeHtml(zoomCaption)}" aria-label="查看大图：${escapeHtml(zoomCaption)}">${zoomIconSvg}<span>查看大图</span></button>`;
+      const dims = dimsMap instanceof Map ? dimsMap.get(figure.src) : null;
+      const imgWidth = Number(dims?.width) > 0 ? Number(dims.width) : 1280;
+      const imgHeight = Number(dims?.height) > 0 ? Number(dims.height) : 720;
       html.push(
-        `<figure class="article-figure"><img src="${escapeHtml(figure.src)}" alt="${escapeHtml(altText)}" class="article-figure__img" width="1280" height="720" decoding="async" /><figcaption class="article-figure__bar">${captionHtml}${zoomBtnHtml}</figcaption></figure>`
+        `<figure class="article-figure"><div class="article-figure__frame"><img src="${escapeHtml(figure.src)}" alt="${escapeHtml(altText)}" class="article-figure__img" width="${imgWidth}" height="${imgHeight}" decoding="async" /></div><figcaption class="article-figure__bar">${captionHtml}${zoomBtnHtml}</figcaption></figure>`
       );
       i += 1;
       continue;
@@ -465,7 +531,7 @@ function slugifyHeading(title, fallbackIndex, usedIds) {
   return candidate;
 }
 
-export function parseGuideMarkdown(source, fileLabel = "<input>") {
+export function parseGuideMarkdown(source, fileLabel = "<input>", { imageDimensions } = {}) {
   const { data: frontmatter, body } = parseFrontmatter(source, fileLabel);
   const lines = body.split("\n");
   const referencedAssets = new Set();
@@ -500,7 +566,7 @@ export function parseGuideMarkdown(source, fileLabel = "<input>") {
     }
   }
 
-  const introHtml = renderMarkdownBlocks(introLines, fileLabel, referencedAssets);
+  const introHtml = renderMarkdownBlocks(introLines, fileLabel, referencedAssets, { imageDimensions });
   const intro = introLines
     .map((line) => line.trim())
     .filter((line) => line && !/^!\[/.test(line) && !/^```/.test(line))
@@ -520,8 +586,9 @@ export function parseGuideMarkdown(source, fileLabel = "<input>") {
     }
     usedIds.add(id);
 
-    // Extract optional leading blockquote (`lead`) and leading standalone images (`figures`).
+    // Extract optional leading blockquote (`lead` / `leadHtml`) and leading standalone images (`figures`).
     let lead = "";
+    let leadHtml = "";
     const figures = [];
     let cursor = 0;
     const secLines = rawSection.lines;
@@ -538,7 +605,9 @@ export function parseGuideMarkdown(source, fileLabel = "<input>") {
           quoteLines.push(secLines[cursor].trim().replace(/^>\s?/, ""));
           cursor += 1;
         }
-        lead = stripInlineMarkdown(quoteLines.filter(Boolean).join(" "));
+        const quoteText = quoteLines.filter(Boolean).join(" ");
+        lead = stripInlineMarkdown(quoteText);
+        leadHtml = renderInlineMarkdown(quoteText, fileLabel);
         continue;
       }
       const figure = parseStandaloneImageLine(trimmed, fileLabel);
@@ -551,11 +620,12 @@ export function parseGuideMarkdown(source, fileLabel = "<input>") {
       break;
     }
 
-    const bodyHtml = renderMarkdownBlocks(secLines.slice(cursor), fileLabel, referencedAssets);
+    const bodyHtml = renderMarkdownBlocks(secLines.slice(cursor), fileLabel, referencedAssets, { imageDimensions });
     return {
       id,
       title: rawSection.title,
       lead,
+      leadHtml,
       figures,
       bodyHtml,
     };

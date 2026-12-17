@@ -289,35 +289,6 @@ body:not([data-theme="singer"]) .article-title__suffix {
   background: var(--gold);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .article-section__title::after {
-    background-image: linear-gradient(
-      90deg,
-      var(--crimson) 0%,
-      var(--crimson) 28%,
-      rgba(246, 244, 239, 0.84) 50%,
-      var(--crimson) 72%,
-      var(--crimson) 100%
-    );
-    background-size: 260% 100%;
-    background-position: 100% 0;
-    animation: rule-sheen 4.5s var(--ease-smooth) infinite;
-  }
-
-  [data-theme="singer"] .article-section__title::after {
-    background-image: linear-gradient(
-      90deg,
-      var(--gold) 0%,
-      var(--gold) 28%,
-      rgba(246, 244, 239, 0.88) 50%,
-      var(--gold) 72%,
-      var(--gold) 100%
-    );
-    background-size: 260% 100%;
-    background-position: 100% 0;
-  }
-}
-
 .article-section__lead {
   margin-bottom: 20px;
   padding: 14px 18px;

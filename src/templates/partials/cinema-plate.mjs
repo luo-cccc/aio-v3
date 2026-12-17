@@ -15,8 +15,8 @@ function renderShowcaseMediaBlock(showcase, { headingTag = "h3", idPrefix = "sho
   const videoId = `${idPrefix}-${escapeAttr(id)}`;
 
   const sources = [
-    webm ? `<source src="${escapeAttr(webm)}" type="video/webm" />` : "",
     mp4 ? `<source src="${escapeAttr(mp4)}" type="video/mp4" />` : "",
+    webm ? `<source src="${escapeAttr(webm)}" type="video/webm" />` : "",
   ]
     .filter(Boolean)
     .join("");
@@ -77,7 +77,7 @@ export function renderShowcasePlate(showcase, { headingTag = "h3", extraClass = 
  * Full-width 16:9 cinema theater with top dual-clip switcher bar (`[data-clip-theater]`).
  * Preserves native `<video preload="none" poster="...">` and play/pause controls in both panels.
  */
-export function renderClipTheater(showcases) {
+export function renderClipTheater(showcases, { reveal = false } = {}) {
   const list = asArray(showcases).filter(Boolean);
   if (!list.length) return "";
 
@@ -119,7 +119,7 @@ export function renderClipTheater(showcases) {
     })
     .join("");
 
-  return `<div class="clip-theater" data-clip-theater aria-label="官方实机演示剧场">
+  return `<div class="clip-theater"${reveal ? " data-reveal" : ""} data-clip-theater aria-label="官方实机演示剧场">
   <div class="clip-theater__bar" role="tablist" aria-label="切换实机演示片段">
     ${tabsHtml}
   </div>
@@ -141,13 +141,17 @@ export function renderFigurePlate({
   meta = "",
   desc = "",
   caption = "",
-  width = 1280,
-  height = 720,
+  width,
+  height,
+  imageDimensions = null,
   variant = "cinema",
   extraClass = "",
 }) {
   if (!src) return "";
   const safeSrc = safeHref(src);
+  const measured = imageDimensions?.get?.(safeSrc) ?? imageDimensions?.[safeSrc];
+  const resolvedWidth = Number(width) || Number(measured?.width) || 1280;
+  const resolvedHeight = Number(height) || Number(measured?.height) || 720;
   const resolvedAlt = alt || caption || title || "实机参考图版";
   const resolvedCaption = caption || title || resolvedAlt;
 
@@ -170,8 +174,8 @@ export function renderFigurePlate({
       class="article-figure__img"
       src="${escapeAttr(safeSrc)}"
       alt="${escapeAttr(resolvedAlt)}"
-      width="${Number(width) || 1280}"
-      height="${Number(height) || 720}"
+      width="${resolvedWidth}"
+      height="${resolvedHeight}"
       decoding="async"
     />
   </div>
@@ -188,8 +192,8 @@ export function renderFigurePlate({
       class="cinema-plate__img"
       src="${escapeAttr(safeSrc)}"
       alt="${escapeAttr(resolvedAlt)}"
-      width="${Number(width) || 1280}"
-      height="${Number(height) || 720}"
+      width="${resolvedWidth}"
+      height="${resolvedHeight}"
       decoding="async"
     />
   </div>

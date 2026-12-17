@@ -224,13 +224,14 @@ video {
     height: 26px;
     margin: -13px 0 0 -13px;
     border-radius: var(--r-pill);
+    opacity: 0;
     pointer-events: none;
-    will-change: transform, width, height, margin;
-    transition:
-      width var(--t-fast) var(--ease-expo),
-      height var(--t-fast) var(--ease-expo),
-      margin var(--t-fast) var(--ease-expo),
-      opacity var(--t-fast) var(--ease-smooth);
+    will-change: transform, opacity;
+    transition: opacity var(--t-fast) var(--ease-smooth);
+  }
+
+  .cursor-halo.is-visible {
+    opacity: 1;
   }
 
   .cursor-halo::after {
@@ -253,13 +254,8 @@ video {
     background: rgba(216, 180, 110, 0.07);
   }
 
-  .cursor-halo.is-hovering {
-    width: 46px;
-    height: 46px;
-    margin: -23px 0 0 -23px;
-  }
-
   .cursor-halo.is-hovering::after {
+    transform: scale(1.77);
     border-color: var(--crimson-line);
     background: rgba(181, 28, 57, 0.12);
   }
@@ -271,6 +267,11 @@ video {
 
   .cursor-halo.is-pressed::after {
     transform: scale(0.78);
+    border-color: var(--ink-primary);
+  }
+
+  .cursor-halo.is-hovering.is-pressed::after {
+    transform: scale(1.38);
     border-color: var(--ink-primary);
   }
 }

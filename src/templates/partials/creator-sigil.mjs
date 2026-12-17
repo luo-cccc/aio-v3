@@ -16,10 +16,9 @@ export function renderCreatorSigil(profile, activeClass) {
       class="creator-sigil__img"
       src="${escapeAttr(avatarSrc)}"
       alt="${escapeAttr(name)} 黑白手绘头像"
-      width="88"
-      height="88"
+      width="80"
+      height="80"
       decoding="async"
-      fetchpriority="high"
     />
   </div>
   <div class="creator-sigil__info">

@@ -744,7 +744,7 @@
      0d. Tactile Button Click Ripples (.btn-ripple)
      ------------------------------------------------------------------------ */
   function initButtonRipples() {
-    const RIPPLE_SELECTOR = ".btn-primary, .btn-gold, .btn-outline, .btn-gold--outline, .tab-pill";
+    const RIPPLE_SELECTOR = ".btn-primary, .btn-gold, .btn-outline, .btn-gold--outline";
 
     document.addEventListener(
       "pointerdown",
@@ -1025,8 +1025,11 @@
       for (const el of headingTargets) observer.observe(el);
     }
 
-    window.addEventListener("sequence:changed", () => {
-      const activeCiphers = document.querySelectorAll(".grimoire-panel:not([hidden]) [data-cipher]");
+    window.addEventListener("sequence:changed", (event) => {
+      const stage = event.detail?.stage;
+      const activeCiphers = (stage || document).querySelectorAll(
+        ".grimoire-panel:not([hidden]) [data-cipher]",
+      );
       for (const el of activeCiphers) {
         runCipher(el);
       }
@@ -1511,7 +1514,9 @@
         });
 
         syncSlider();
-        if (changed) window.dispatchEvent(new CustomEvent("sequence:changed"));
+        if (changed) {
+          window.dispatchEvent(new CustomEvent("sequence:changed", { detail: { stage } }));
+        }
       };
 
       tabs.forEach((tab, idx) => {
@@ -1860,7 +1865,7 @@
     });
 
     drawer.addEventListener("click", (event) => {
-      if (event.target.closest("a")) setOpen(false, false);
+      if (event.target instanceof Element && event.target.closest("a")) setOpen(false, false);
     });
 
     document.addEventListener("keydown", (event) => {
@@ -1992,9 +1997,9 @@
 
   function initCopyControls() {
     document.addEventListener("click", (event) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || !(event.target instanceof Element)) return;
       const button = event.target.closest("[data-copy-target], button[command^='--copy']");
-      if (!button) return;
+      if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
       const targetId = button.getAttribute("data-copy-target") || button.getAttribute("commandfor") || "";
       const target = targetId ? document.getElementById(targetId) : null;
       if (target) copyFromTarget(button, target);
@@ -2047,6 +2052,7 @@
     }
 
     document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
       const btn = event.target.closest("[data-video-toggle]");
       if (!btn) return;
       const video = document.getElementById(btn.getAttribute("data-video-toggle") || "");
@@ -2121,6 +2127,7 @@
     };
 
     document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
       const trigger = event.target.closest("[data-lightbox-src]");
       if (trigger) {
         const src = trigger.getAttribute("data-lightbox-src") || "";
@@ -2274,6 +2281,7 @@
 
       if (group) {
         group.addEventListener("click", (event) => {
+          if (!(event.target instanceof Element)) return;
           const btn = event.target.closest("[data-filter-tag]");
           if (!btn) return;
           const tag = btn.getAttribute("data-filter-tag");
@@ -2426,7 +2434,7 @@
     const mobileDetails = document.querySelector(".mobile-toc__details");
     if (mobileDetails) {
       mobileDetails.addEventListener("click", (event) => {
-        if (event.target.closest("a")) mobileDetails.open = false;
+        if (event.target instanceof Element && event.target.closest("a")) mobileDetails.open = false;
       });
     }
   }

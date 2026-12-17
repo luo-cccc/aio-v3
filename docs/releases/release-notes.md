@@ -1,5 +1,16 @@
 # 更新记录
 
+### 2026-12-17
+
+- 升级 S2「渎神者」魔女（刺客途径）为**实装双流派（杀机近战 / 灾厄远程）× 对人/对怪分化体系**，落地首篇魔女 GVG 实战攻略，并按实机界面修正技能装配规则与全站口吻：
+  - **首篇魔女 GVG 实战攻略上线**：新增 `content/demoness/gvg/demoness-s2-melee-gvg.md`（生成 `guide-demoness-s2-melee-gvg.html`）与实机技能栏位截图 `assets/demoness/demoness-skill-slots.jpg`，拆解近战主力技能 6 人覆盖、普通技能 8 选 4（拉扯脱战套带「遁入暗影」 vs 连突抢伤套带「致命杀机」）、特殊技能 8 项免装配与防御封印物【血之花】缓释保活思路。
+  - **统一数据源与校验**：更新 `content/demoness/mechanics.json`，加入 4 格装配校验与 `slotType` 标记，移除 UI 中的内部拆包编号与夸张用语，全部文本统一校准为老洛MMO 克制务实的实战风格；`scripts/lib/repository.mjs` 与 `repository.test.mjs` 同步扩展。
+  - **首页 Act III 与 GVG / PVE 专区**：保持 5 栏贴顶导航与 `#sequence-grimoire` 锚点，首页展示双流派 4 格配置、2×2 对怪对人对照与可筛选倍率表；`gvg.html`（对人）与 `pve.html`（对怪）新增 `#dual-compare` 分工对照；歌颂者留档（全部 6 篇攻略与 5 条连招码）完整保留。
+  - **安全、构建与交互细节加固（P1–P3 审查收口）**：
+    - 构建与边缘策略：新增 `scripts/lib/image-dimensions.mjs` 自动回填 PNG/JPEG/WebP 真实宽高以消除布局抖动，打包阶段启用安全 `minifyCss` 压缩样式并优化 `assets/laoluo-avatar.jpg` 为 `256×256`；`_headers` 通过 `/*` + `! Cache-Control` 覆盖 `/` 与无后缀 Clean URL 并启用严格 CSP（移除 `compat.mjs` 内联脚本）；`dev.mjs` 修复后缀 `bytes=-N` 范围请求、支持源码变更自动重建与本地头透传；同步修正 Markdown 表格 `\|` / 行内代码 `|` 分割、正文 `#` 标题降级与章节导语内联渲染。
+    - 前端样式与交互细节：修复 `.cursor-halo` 初始 `opacity: 0` 显隐及 GPU `transform` 缩放；`#combo-*` 锚点高亮按主题区分为魔女绯红与歌颂者香槟金；`combos.html` 为魔女区增设流派/场景筛选条及未录入连招的禁用态占位；符文破译改为监听 `sequence:changed` 局部触发，移除无用流光重绘、失效序列旧模板及 `content/site.json` 冗余 `sequences` 字段，并补齐事件目标 `Element` 守卫。
+  - **数据与板块解耦**：将单篇攻略中的封印物配装与号型分级建议（如【血之花】与战力号型取舍）严格收拢至对应 Markdown 攻略文章内部，确保全局 `mechanics.json`、各专区 `_section.json` 与页面模板仅保留纯粹的途径实装机制与装配规则。
+
 ### 2026-12-13
 
 - 全站升级为 **「曜石幕墙 · Obsidian Cinema Flagship」** 大厂旗舰级暗黑奇幻视觉体系，并实装无开关、默认常驻的电影级动效与微交互（自动遵守系统 `prefers-reduced-motion: reduce` 静默降级）：

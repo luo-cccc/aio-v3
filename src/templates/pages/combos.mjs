@@ -4,6 +4,7 @@ import { renderDocument } from "../layout.mjs";
 import { renderComboCard } from "../partials/combo-card.mjs";
 
 const COMBO_FILTER_TAGS = ["全部", "PVP", "PVE", "GVG"];
+const DEMONESS_FILTER_TAGS = ["全部", "GVG", "PVE", "近战杀机", "远程灾厄"];
 
 export function renderCombosPage(siteModel, buildMeta) {
   const { site, demoness, singer, byId } = siteModel;
@@ -13,29 +14,62 @@ export function renderCombosPage(siteModel, buildMeta) {
       : new Map(asArray(siteModel.allGuides).map((g) => [g.id, g]));
 
   const demonessNotice =
-    demoness?.combos?.notice || "12 月 17 日开服实测后，第一批魔女 GVG / PVE 一键辅助连招码将同步更新。";
+    demoness?.combos?.notice || "S2 魔女实测完成后，第一批魔女 GVG / PVE 一键辅助连招码将同步更新。";
   const demonessBranches = asArray(demoness?.combos?.branches);
   const demonessItems = getComboItems(demoness?.combos);
 
   const singerBranches = asArray(singer?.combos?.branches);
   const singerItems = getComboItems(singer?.combos);
 
+  const demonessFilterButtons = DEMONESS_FILTER_TAGS.map((tag, idx) => {
+    const pressed = idx === 0 ? "true" : "false";
+    return `<button type="button" class="filter-btn" data-filter-tag="${escapeAttr(tag)}" aria-pressed="${pressed}">${escapeHtml(tag)}</button>`;
+  }).join("");
+
+  const demonessBranchHtml = demonessBranches
+    .map((branch) => {
+      const items = demonessItems.filter((c) => (c.branch || c.branchId) === branch.id);
+      if (!items.length) return "";
+      return `<div class="combo-branch" id="branch-${escapeAttr(branch.id)}" data-filter-branch>
+        <div class="combo-branch__head">
+          <h3 class="combo-branch__title" id="branch-title-${escapeAttr(branch.id)}">${escapeHtml(branch.title)}</h3>
+          ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
+        </div>
+        <div class="combo-ledger">${items.map((c, idx) => renderComboCard(c, { theme: "demoness", guideMap, index: idx, headingTag: "h4" })).join("")}</div>
+      </div>`;
+    })
+    .join("");
+
   const demonessSectionHtml = demonessItems.length
-    ? `<section class="stage-band" id="demoness-combos" aria-label="魔女一键连招码">
+    ? `<section class="stage-band" id="demoness-combos" aria-labelledby="demoness-combos-heading" data-filter-scope data-filter-unit="套连招">
         <div class="container">
-          ${demonessBranches
-            .map((branch) => {
-              const items = demonessItems.filter((c) => (c.branch || c.branchId) === branch.id);
-              if (!items.length) return "";
-              return `<section class="combo-branch" id="branch-${escapeAttr(branch.id)}" aria-labelledby="branch-title-${escapeAttr(branch.id)}">
-                <div class="combo-branch__head">
-                  <h2 class="combo-branch__title" id="branch-title-${escapeAttr(branch.id)}">${escapeHtml(branch.title)}</h2>
-                  ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
-                </div>
-                <div class="combo-ledger">${items.map((c, idx) => renderComboCard(c, { theme: "demoness", guideMap, index: idx })).join("")}</div>
-              </section>`;
-            })
-            .join("")}
+          <div class="band-head band-head--split">
+            <div>
+              <h2 class="band-title" id="demoness-combos-heading">魔女一键连招库</h2>
+              <p class="band-lead">当前已收录 ${demonessItems.length} 套魔女实测连招码，支持按玩法或「近战杀机 / 远程灾厄」流派快速筛选。</p>
+            </div>
+            <div class="filter-toolbar">
+              <div class="filter-bar" role="group" aria-label="按玩法或流派筛选魔女连招码" data-filter-group>
+                ${demonessFilterButtons}
+              </div>
+              <label class="filter-search-wrap">
+                ${icon("search", "filter-search__icon")}
+                <span class="sr-only">搜索魔女连招码</span>
+                <input type="search" class="filter-search" data-filter-search placeholder="搜索连招、流派或技能…" />
+              </label>
+            </div>
+          </div>
+
+          <p class="filter-status" data-filter-status role="status" aria-live="polite">当前显示全部 ${demonessItems.length} 套连招</p>
+
+          <div class="combo-archive-list" data-guide-list>
+            ${demonessBranchHtml}
+          </div>
+
+          <div class="filter-empty" data-filter-empty hidden>
+            <p class="filter-empty__text">没有找到匹配的魔女连招条目，可点击重置恢复全部 ${demonessItems.length} 套连招。</p>
+            <button type="button" class="btn-outline btn-outline--sm" data-filter-reset>重置筛选条件</button>
+          </div>
         </div>
       </section>`
     : `<section class="combo-queue-band" id="demoness-combos" aria-label="S2 魔女实测队列与导入说明">
@@ -44,10 +78,10 @@ export function renderCombosPage(siteModel, buildMeta) {
             <div class="combo-dispatch-bar__queue">
               <span class="meta-tag meta-tag--crimson">
                 <span class="meta-dot" aria-hidden="true"></span>
-                <span>S2 12.17 实测队列</span>
+                <span>S2 实测队列</span>
               </span>
               <p class="combo-dispatch-bar__text">
-                <strong>魔女 GVG / PVE 技能轴筹备中</strong>：12 月 17 日开服实测后同步上线；可先前往 <a class="combo-dispatch-bar__link" href="index.html#sequence-grimoire">序列技能典籍</a> 了解技能机制。
+                <strong>魔女「近战杀机 / 远程灾厄」连招实测中</strong>：完成后按流派标签归档于 GVG / PVE 分支；可先核对 <a class="combo-dispatch-bar__link" href="index.html#sequence-grimoire">双流派天赋树</a> 与 <a class="combo-dispatch-bar__link" href="index.html#skill-ledger">技能倍率速查</a>。
               </p>
             </div>
             <ol class="combo-steps" aria-label="3 步导入速览">
@@ -74,7 +108,7 @@ export function renderCombosPage(siteModel, buildMeta) {
           ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
         </div>
         <div class="combo-ledger">
-          ${items.map((c, idx) => renderComboCard(c, { theme: "singer", guideMap, index: idx })).join("")}
+          ${items.map((c, idx) => renderComboCard(c, { theme: "singer", guideMap, index: idx, headingTag: "h4" })).join("")}
         </div>
       </div>`;
     })
@@ -93,10 +127,10 @@ export function renderCombosPage(siteModel, buildMeta) {
     <div class="section-hero-meta">
       <span class="meta-tag meta-tag--crimson">
         <span class="meta-dot" aria-hidden="true"></span>
-        <span>${demonessItems.length ? `已上线 ${demonessItems.length} 套魔女连招` : "S2 魔女 12.17 同步"}</span>
+        <span>${demonessItems.length ? `已上线 ${demonessItems.length} 套魔女连招` : "S2 魔女实测同步"}</span>
       </span>
       <span class="section-hero-count tabular-nums">已收录 ${singerItems.length} 套歌颂者即用连招</span>
-      <a class="section-hero-inline-link" data-magnetic href="index.html#sequence-grimoire">查看序列技能 →</a>
+      <a class="section-hero-inline-link" data-magnetic href="index.html#sequence-grimoire">查看双流派与倍率 →</a>
     </div>
   </div>
 </section>

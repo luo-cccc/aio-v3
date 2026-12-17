@@ -52,14 +52,14 @@ npm run dev
 
 ### 边缘缓存与跳转规则
 
-- `src/static/_headers`：HTML 页面采用 `max-age=0, must-revalidate`（保证更新及时且保留 bfcache）；`static/*` 哈希静态包与 `/assets/fonts/*` 自托管字体采用 `max-age=31536000, immutable`；其余 `assets/*` 采用 `max-age=86400, must-revalidate`（两者均附 `Cross-Origin-Resource-Policy: same-site`）；全站附带 `nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy` 与 `Permissions-Policy`。
+- `src/static/_headers`：以 `/*` 规则覆盖 `/`、无后缀 Clean URL（如 `/gvg`、`/pve`、`/combos`、`/singer`）及 `/*.html` 页面（`Cache-Control: public, max-age=0, must-revalidate`，保证更新及时且保留 bfcache）；`/static/*`、`/assets/*` 与 `/assets/fonts/*` 先通过 `! Cache-Control` 清除继承头后再分别设置 `max-age=31536000, immutable`（哈希静态包与自托管字体）或 `max-age=86400, must-revalidate`（其余媒体资源，附 `Cross-Origin-Resource-Policy: same-site`）；全站附带 `nosniff`、`X-Frame-Options: DENY`、严格 `Content-Security-Policy`（`script-src 'self'`，无内联脚本）、`Referrer-Policy` 与 `Permissions-Policy`。
 - `src/static/_redirects`：`/calculator` 与 `/calculator.html` 301 重定向至 `/`；`/archive` 与 `/archive.html` 301 重定向至 `/singer` / `/singer.html`。
 - 兼容静态页：`videos.html`（→ `index.html#channels`）、`about.html`（→ `index.html#contact`）、`guides.html`（→ `index.html#guide-hub`）以静态 HTML 跳转页保留，同时提供可见兜底链接。
 
 ## 推送后上线验收清单
 
 1. GitHub 提交的 `Workers Builds: aio-v3` 检查通过，Cloudflare 日志中 `node scripts/build-public.mjs` 与 `npx wrangler deploy` 均成功。
-2. 正式站首页（`/`）正常显示原版黑白手绘头像铭牌（无反色）、完整 `16:9` 官方主视觉与看图灯箱、序列 `IX / VIII / VII` 手札与全宽双实机演示切换台、三幕风琴帘墙、抖音/B站入口及微信号 `Zephyrus1122` 一键复制。
+2. 正式站首页（`/`）正常显示原版黑白手绘头像铭牌（无反色）、完整 `16:9` 官方主视觉与看图灯箱、序列 `9→7` 晋升脉络、杀机/灾厄双流派机制、对怪对人对照与技能倍率表、全宽双实机演示切换台、三幕风琴帘墙、抖音/B站入口及微信号 `Zephyrus1122` 一键复制。
 3. `/gvg`、`/pve`、`/combos`、`/singer` 四个核心栏目均可访问，手机宽度（390px）下导航抽屉正常展开且无横向溢出。
 4. `/combos` 页面默认直接展开全部 5 条歌颂者完整 `[[...]]` 连招码，支持分类筛选、实时检索与 `#combo-*` 锚点高亮定位，点击复制正常提示；原有 6 篇歌颂者攻略链接（如 `/guide-singer-sequence7-gvg-10-12.html`）仍可直接打开且配图灯箱正常。
 5. 确认响应头包含 `_headers` 缓存与安全策略。

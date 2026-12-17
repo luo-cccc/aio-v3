@@ -102,7 +102,7 @@ tags: [GVG, 魔女]
 
   assert.equal(second.id, "后续补充");
   assert.equal(second.figures.length, 0);
-  assert.match(second.bodyHtml, /<figure class="article-figure"><img src="assets\/demoness\/shot-3\.webp"/);
+  assert.match(second.bodyHtml, /<figure class="article-figure"><div class="article-figure__frame"><img src="assets\/demoness\/shot-3\.webp"/);
 
   assert.deepEqual(parsed.referencedAssets, [
     "assets/demoness/shot-1.webp",
@@ -130,5 +130,47 @@ test("markdown parser escapes raw HTML and blocks unsafe URLs and duplicate sect
         "dup.md"
       ),
     /Duplicate section id/
+  );
+});
+
+test("parseGuideMarkdown emits leadHtml, handles escaped/code pipes in tables, demotes prose headings, and uses imageDimensions", () => {
+  const md = `---
+id: rich-features
+title: 进阶测试
+---
+## 机制细节
+> 先用 **镜刃** 触发 \`A | B\`，详见 [连招页](combos.html)。
+
+# 一级标题降级
+
+| 技能 | 条件 | 备注 |
+| --- | --- | --- |
+| 镜刃 | \`x | y\` 判定 | 含转义 \\| 竖线 |
+
+![自定义尺寸图](assets/demoness/custom.webp "真实尺寸")
+
+![默认尺寸图](assets/demoness/fallback.webp "默认尺寸")
+`;
+
+  const imageDimensions = new Map([["assets/demoness/custom.webp", { width: 1024, height: 402 }]]);
+  const parsed = parseGuideMarkdown(md, "rich.md", { imageDimensions });
+  assert.equal(parsed.sections.length, 1);
+
+  const [sec] = parsed.sections;
+  assert.equal(sec.lead, "先用 镜刃 触发 A | B，详见 连招页。");
+  assert.equal(
+    sec.leadHtml,
+    '先用 <strong>镜刃</strong> 触发 <code>A | B</code>，详见 <a href="combos.html">连招页</a>。'
+  );
+  assert.match(sec.bodyHtml, /<h3>一级标题降级<\/h3>/);
+  assert.match(sec.bodyHtml, /<td><code>x \| y<\/code> 判定<\/td>/);
+  assert.match(sec.bodyHtml, /<td>含转义 \| 竖线<\/td>/);
+  assert.match(
+    sec.bodyHtml,
+    /<figure class="article-figure"><div class="article-figure__frame"><img src="assets\/demoness\/custom\.webp"[^>]*width="1024" height="402"/
+  );
+  assert.match(
+    sec.bodyHtml,
+    /<figure class="article-figure"><div class="article-figure__frame"><img src="assets\/demoness\/fallback\.webp"[^>]*width="1280" height="720"/
   );
 });

@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import { access, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize, relative, resolve, sep } from "node:path";
 import { buildSite, projectRoot } from "./lib/repository.mjs";
@@ -27,6 +27,7 @@ function parseArgs(argv) {
   let host = "127.0.0.1";
   let port = Number(process.env.PORT || 4173);
   let forceBuild = false;
+  let noBuild = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -38,8 +39,10 @@ function parseArgs(argv) {
       i += 1;
     } else if (arg === "--build") {
       forceBuild = true;
+    } else if (arg === "--no-build") {
+      noBuild = true;
     } else if (arg === "--help" || arg === "-h") {
-      console.log("Usage: node scripts/dev.mjs [--host 127.0.0.1] [--port 4173] [--build]");
+      console.log("Usage: node scripts/dev.mjs [--host 127.0.0.1] [--port 4173] [--build] [--no-build]");
       process.exit(0);
     }
   }
@@ -47,7 +50,60 @@ function parseArgs(argv) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`Invalid port: ${port}`);
   }
-  return { host, port, forceBuild };
+  return { host, port, forceBuild, noBuild };
+}
+
+async function getNewestMtimeMs(dirPath) {
+  let entries;
+  try {
+    entries = await readdir(dirPath, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return 0;
+    throw error;
+  }
+
+  let newest = 0;
+  for (const entry of entries) {
+    const fullPath = join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      const childNewest = await getNewestMtimeMs(fullPath);
+      if (childNewest > newest) newest = childNewest;
+    } else if (entry.isFile()) {
+      const info = await stat(fullPath);
+      if (info.mtimeMs > newest) newest = info.mtimeMs;
+    }
+  }
+  return newest;
+}
+
+async function loadGlobalHeaders(publicDir) {
+  const headers = {};
+  const raw = await readFile(join(publicDir, "_headers"), "utf8").catch(() => "");
+  let currentRule = null;
+
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+
+    if (/^\S/.test(line)) {
+      currentRule = trimmed;
+      continue;
+    }
+
+    if (currentRule === "/*") {
+      if (trimmed.startsWith("!")) continue;
+      const colonIdx = trimmed.indexOf(":");
+      if (colonIdx > 0) {
+        const name = trimmed.slice(0, colonIdx).trim();
+        const value = trimmed.slice(colonIdx + 1).trim();
+        if (name && value) {
+          headers[name] = value;
+        }
+      }
+    }
+  }
+
+  return headers;
 }
 
 async function loadRedirects(publicDir) {
@@ -100,19 +156,34 @@ async function resolvePublicFile(publicDir, urlPath) {
 }
 
 async function main() {
-  const { host, port, forceBuild } = parseArgs(process.argv.slice(2));
+  const { host, port, forceBuild, noBuild } = parseArgs(process.argv.slice(2));
   const publicDir = join(projectRoot, "public");
 
-  const hasBuiltIndex = await access(join(publicDir, "index.html"))
-    .then(() => true)
-    .catch(() => false);
+  const indexInfo = await stat(join(publicDir, "index.html")).catch(() => null);
+  let needsBuild = forceBuild;
+  if (!needsBuild && !noBuild) {
+    if (!indexInfo?.isFile()) {
+      needsBuild = true;
+    } else {
+      const [srcMtime, contentMtime] = await Promise.all([
+        getNewestMtimeMs(join(projectRoot, "src")),
+        getNewestMtimeMs(join(projectRoot, "content")),
+      ]);
+      if (Math.max(srcMtime, contentMtime) > indexInfo.mtimeMs) {
+        needsBuild = true;
+      }
+    }
+  }
 
-  if (forceBuild || !hasBuiltIndex) {
+  if (needsBuild) {
     console.log("Building ./public before starting preview server...");
     await buildSite({ root: projectRoot, requestedOutput: "public" });
   }
 
-  const redirects = await loadRedirects(publicDir);
+  const [redirects, globalHeaders] = await Promise.all([
+    loadRedirects(publicDir),
+    loadGlobalHeaders(publicDir),
+  ]);
 
   const server = createServer(async (req, res) => {
     try {
@@ -136,17 +207,40 @@ async function main() {
       const ext = extname(fullPath).toLowerCase();
       const contentType = MIME_TYPES[ext] || "application/octet-stream";
       const baseHeaders = {
+        ...globalHeaders,
         "Content-Type": contentType,
         "Accept-Ranges": "bytes",
-        "X-Content-Type-Options": "nosniff",
       };
+      if (!Object.keys(globalHeaders).some((k) => k.toLowerCase() === "x-content-type-options")) {
+        baseHeaders["X-Content-Type-Options"] = "nosniff";
+      }
 
       const range = req.headers.range;
       if (range && /^bytes=\d*-\d*$/.test(range)) {
         const [startText, endText] = range.slice(6).split("-");
-        const start = startText ? Number(startText) : 0;
-        const end = endText ? Math.min(Number(endText), info.size - 1) : info.size - 1;
-        if (start > end || start >= info.size) {
+        let start;
+        let end;
+        let invalidRange = false;
+
+        if (startText === "" && endText === "") {
+          invalidRange = true;
+        } else if (startText === "") {
+          const suffix = Number(endText);
+          if (!Number.isFinite(suffix) || suffix <= 0 || info.size === 0) {
+            invalidRange = true;
+          } else {
+            start = Math.max(0, info.size - suffix);
+            end = info.size - 1;
+          }
+        } else {
+          start = Number(startText);
+          end = endText ? Math.min(Number(endText), info.size - 1) : info.size - 1;
+          if (info.size === 0 || start > end || start >= info.size) {
+            invalidRange = true;
+          }
+        }
+
+        if (invalidRange) {
           res.writeHead(416, { "Content-Range": `bytes */${info.size}` });
           res.end();
           return;
