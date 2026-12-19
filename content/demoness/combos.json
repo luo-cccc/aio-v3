@@ -1,5 +1,5 @@
 {
-  "notice": "S2 魔女「杀机（近战）」与「灾厄（远程）」一键连招码将在实测木桩与团本循环后上线，届时按流派标签归档于以下分支。",
+  "notice": "S2 魔女实测一键连招码持续更新中：已上线远程「灾厄」GVG 方案（PVP-远手动鞭），近战杀机与 PVE 团本方案将在实测完成后陆续补充。",
   "branches": [
     {
       "id": "demoness-gvg",
@@ -12,5 +12,19 @@
       "description": "开服实测后更新，条目将标注「近战杀机（贴身爆发）」或「远程灾厄（团本稳轴）」标签，支持一键复制导入。"
     }
   ],
-  "combos": []
+  "combos": [
+    {
+      "id": "demoness-gvg-ranged-manual-whip",
+      "branch": "demoness-gvg",
+      "title": "魔女 GVG 远程连招码｜暴鲤龙方案（PVP-远手动鞭）",
+      "tags": ["GVG", "远程灾厄"],
+      "status": "最新发布",
+      "scenario": "一键辅助：镜像绞杀、人脉技能、秘偶技能、蛊惑、蛛丝、黑焰、痛苦鞭挞等（建议勾选「继续上次进度」）。",
+      "version": "S2 渎神者｜序列 7 女巫｜远程灾厄",
+      "updated": "2026年12月20日发布｜12月20日实测",
+      "code": "[[3catgN0000002OKbLB1LBl3J2Dothl1k9YMH1oikri1T9Uz51LOa9w22XN4N22TVQ3000000]]",
+      "note": "复制该消息，在一键辅助界面右下角点击【导入】，一键使用来自【暴鲤龙】的方案。",
+      "guideId": "demoness-s2-gvg-12-20"
+    }
+  ]
 }
