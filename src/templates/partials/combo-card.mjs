@@ -22,18 +22,39 @@ function resolveComboTags(combo) {
   return inferred;
 }
 
+function resolveTagToneClass(tag) {
+  const t = String(tag || "").trim();
+  if (t === "GVG" || t === "PVP") return "tag-chip tag-chip--gvg";
+  if (t === "PVE") return "tag-chip tag-chip--pve";
+  if (t.includes("远程") || t.includes("灾厄")) return "tag-chip tag-chip--ranged";
+  if (t.includes("近战") || t.includes("杀机")) return "tag-chip tag-chip--melee";
+  return "tag-chip";
+}
+
 /**
- * High-efficiency compact ledger row for one-click combo import strings.
+ * High-efficiency compact recessed-well ledger row for one-click combo import strings.
  * Preserves verbatim `combo.code` and legacy `id="combo-${id}"` anchor.
+ * Zero hover row displacement so copy button stays rock-steady under cursor.
  */
-export function renderComboCard(combo, { theme = "demoness", guideMap = null, index = 0, headingTag = "h3" } = {}) {
+export function renderComboCard(
+  combo,
+  { theme = "demoness", guideMap = null, guidesByComboId = null, index = 0, headingTag = "h3" } = {},
+) {
   const id = combo.id;
   const codeId = `combo-code-${id}`;
   const safeHeadingTag = headingTag === "h4" ? "h4" : "h3";
   const isSinger = theme === "singer";
   const hasCode = Boolean(String(combo.code || "").trim());
   const rowCls = isSinger ? "combo-row combo-row--gold" : "combo-row";
-  const linkedGuide = combo.guideId && guideMap ? guideMap.get(combo.guideId) : null;
+
+  let linkedGuide = combo.guideId && guideMap ? guideMap.get(combo.guideId) : null;
+  if (!linkedGuide && guidesByComboId instanceof Map) {
+    const graphGuides = guidesByComboId.get(id);
+    if (Array.isArray(graphGuides) && graphGuides.length) {
+      linkedGuide = graphGuides[0];
+    }
+  }
+
   const summary = combo.scenario || combo.summary || "";
   const note = combo.note || combo.notes || "";
   const metaParts = [combo.version, combo.updated].filter(Boolean);
@@ -44,10 +65,10 @@ export function renderComboCard(combo, { theme = "demoness", guideMap = null, in
 
   const explicitTags = asArray(combo.tags).map((t) => String(t).trim()).filter(Boolean);
   const tagChipsHtml = explicitTags.length
-    ? `<ul class="tag-list" role="list" aria-label="流派标签">${explicitTags.map((t) => `<li class="tag-chip">${escapeHtml(t)}</li>`).join("")}</ul>`
+    ? `<ul class="tag-list" role="list" aria-label="流派标签">${explicitTags.map((t) => `<li class="${resolveTagToneClass(t)}">${escapeHtml(t)}</li>`).join("")}</ul>`
     : "";
 
-  return `<article class="${rowCls}" id="combo-${escapeAttr(id)}" data-filter-item data-tags="${escapeAttr(tagData)}" data-sheen data-reveal${staggerAttr}>
+  return `<article class="${rowCls}" id="combo-${escapeAttr(id)}" data-filter-item data-tags="${escapeAttr(tagData)}" data-sheen${staggerAttr}>
   <div class="combo-row__info">
     <div class="combo-row__head">
       <${safeHeadingTag} class="combo-row__title">${escapeHtml(combo.title)}</${safeHeadingTag}>

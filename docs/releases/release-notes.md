@@ -2,6 +2,18 @@
 
 ### 2026-12-20
 
+- **全站升级为「曜石战殿 · Obsidian War-Codex」架构与视觉排版体系（收职业、强攻略）**：
+  - **信息架构与四大模式美学分治**：
+    - 新增独立 **《魔女途径沉浸档案》（`mechanics.html`）**，将 16:9 官方主视觉光圈、双实机视频剧场、序列 IX→VII 完整天赋树、2×2 PvX 矩阵与 20 项技能倍率筛选表整体沉淀至参考圣殿；
+    - 重构首页 `index.html` 为五幕实战战殿（`100svh` 电影首屏与精选情报条 → Act II 精选战报双阶段对阵 + `100vw` 四翼风琴帘墙〔GVG / PVE / 一键连招 / S2 计算器〕→ Act III 战术军械舱〔当季连招原位秒抄 + 计算器四大模式入口〕→ Act IV ~1 屏双生镜廊速览〔无损保留 `#sequence-grimoire` / `#pvx-matrix` / `#skill-ledger` 锚点〕→ Act V 歌颂者暖金典藏殿堂），首页 HTML 体积由 `108.6 KB` 瘦身至 `~55.5 KB`（0 `<video>`）；
+    - `gvg.html` / `pve.html` 改为攻略置顶布局（`#section-guides` 位于可折叠 `#dual-compare` 之前，PVE 暂未出实测篇时提供 3 出口观察台）；`calculator.html` 与全部 `guide-*.html` 实现严格 AAA 隔离（物理移除 `<canvas data-hero-atmosphere>` 与 `.cursor-halo`，清退 7 项旧视觉噪声）。
+  - **Markdown v2 战典编排与「攻略 ↔ 连招 ↔ 计算器」双向联动**：
+    - 新增 Frontmatter v2（`verdict`、`highlights`、`playstyle`、`patch`、`difficulty`、`heroImage`、`tocDepth`、`stageCompare`、`calcPreset`）与 7 类 `:::` 战典语义块（`verdict`/`tip`/`warn`/`pending`、`stage-compare`、`chain`、`loadout`、`combo`、`calc-link`），支持正文 2K 实机图自动破框（`.article-figure--breakout` / `.figure-grid--multi`）与 `图 01` 编号、按列数自动分流的响应式表格，以及单页规范连招代码 ID（`combo-code-<id>`）自动去重；
+    - 全面升级 2 篇魔女 GVG 标杆攻略（`demoness-s2-gvg-12-20.md` 与 `demoness-s2-melee-gvg.md`），启用 30 秒作战结论指挥台、双阶段对阵卡、封印物装配卡、技能循环链、正文原位一键抄码与计算器 `?mode=&pathway=&target=&from=` 视图深链（严格遵守 `#v2=`/`#v1=` > `?mode=` > `localStorage` 优先级，仅切换观察视角、绝不覆写玩家已保存面板数值）。
+  - **静态全站秒搜、SEO 与前后端零依赖分包重构**：
+    - 构建期自动输出指纹化全站搜索索引 `static/search-index.<hash>.json`（覆盖攻略、连招、技能、副本四类 38 项，逐字节保留歌颂者原样连招码）、懒加载搜索器 `static/search.<hash>.js`（`Ctrl K` 唤起、NFKC 中文多词匹配、弹窗内一键直抄）、`public/sitemap.xml`（15 个可索引页，排除兼容跳转页）、OpenGraph 与防注入 JSON-LD；
+    - 彻底拆分原单体 JS/CSS：8 层 `@layer` `static/core.<hash>.css` + 6 份按页 CSS（零 `:root` 跨层污染，`minifyCss` 支持 `@layer`/`@media` 嵌套后代伪类选择器）；零依赖 ESM 打包器 `scripts/lib/js-bundler.mjs` 输出 `static/core.<hash>.js` + 4 份隔离按页 JS + 懒加载 `search` / `calc-importer` / `calc-ocr-ref`（计算器主脚本由 340 KB 降至 278 KB raw / 69 KB gz）；
+    - 解耦 `scripts/lib/` 为 11 个模块并完善 8 套共 68 项单元测试与全量门禁（34 处歌颂者锚点、5 条原样连招码、Strict CSP、0 境外请求、懒加载隔离、包体预算红线与 AAA 隔离）。
 - 新增 S2「渎神者」魔女 GVG 远近天赋玩法实测攻略与首个魔女一键连招码：
   - **新增攻略**：`content/demoness/gvg/demoness-s2-gvg-12-20.md`（生成 `guide-demoness-s2-gvg-12-20.html`，GVG 栏目置顶），结合 S2 第 3 天实机与官方线下直播试玩复盘，拆解现阶段纯远程「灾厄」技能装配（大团 `蛊惑` vs 12v12 小规模 `疾病`）、普攻 `暗刃` 频繁切目标叠疫病细节、`公证书 / 幸运草` 封印物过渡与弃用新版 `黄昏面具` 原因、第 3 周专属封印物【血之花】与【腐烂的流星】实机面板参数，以及完全体「远程技能组 + 近战杀机天赋」高上限混搭思路。
   - **8 张去字幕水印实机配图**：提取自 2K 原片并裁除字幕与左下账号 ID（`demoness-gvg-1220-*.webp`，均附带曜石角标与淡底斜向水印），覆盖技能装配、暗刃联动、一键辅助配置、三件套总览、血之花/腐烂的流星与远近双天赋树。

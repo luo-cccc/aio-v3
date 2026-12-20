@@ -1,168 +1,297 @@
 import { icon } from "../icons.mjs";
-import { asArray, escapeAttr, escapeHtml } from "../escape.mjs";
+import { asArray, escapeAttr, escapeHtml, safeHref } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
-import { renderShowcasePlate } from "../partials/cinema-plate.mjs";
 import { renderGuideLedger } from "../partials/guide-ledger.mjs";
+import { buildCalculatorHref } from "../../../scripts/lib/markdown.mjs";
+import { buildSeoHeadMeta } from "../../../scripts/lib/search-seo.mjs";
 
-function findShowcase(siteModel, id, fallbackIndex = 0) {
-  const map = siteModel?.byId?.showcases;
-  if (map instanceof Map && map.has(id)) return map.get(id);
-  const list = asArray(siteModel?.site?.activeClass?.showcases);
-  return list.find((item) => item.id === id) || list[fallbackIndex] || null;
+function pickDims(imageDimensions, src, fallbackW = 1280, fallbackH = 720) {
+  const dims = imageDimensions?.get?.(src) ?? imageDimensions?.[src];
+  return {
+    width: Number(dims?.width) > 0 ? Number(dims.width) : fallbackW,
+    height: Number(dims?.height) > 0 ? Number(dims.height) : fallbackH,
+  };
 }
 
+/**
+ * Guide-First Combat Section Page (`gvg.html` & `pve.html`).
+ * 1. Compact Cinema Header (keeps first guide visible above fold on 1440x900)
+ * 2. `#section-guides` FIRST: Featured War-Dossier + deduplicated ledger (or PVE 3-exit Observatory)
+ * 3. Collapsible `#dual-compare` & scenario mechanics reference BELOW guides (GVG collapsed, PVE open)
+ */
 export function renderCombatSectionPage(siteModel, buildMeta, mode) {
-  const { site, demoness } = siteModel;
+  const { site, demoness, graph } = siteModel;
   const bucket = mode === "gvg" ? demoness?.gvg : demoness?.pve;
   const section = bucket?.section || {};
   const guides = asArray(bucket?.guides);
+  const imageDimensions = buildMeta?.imageDimensions;
 
   const isGvg = mode === "gvg";
   const pageTitle = section.title || (isGvg ? "魔女 GVG" : "魔女 PVE");
   const subtitle =
     section.subtitle ||
     (isGvg
-      ? "潜行切入、魅惑乱阵、疫病蔓延——先摸清魔女的团战底牌，开服实测构筑随后就位。"
-      : "从双匕爆发到长鞭疫病扩散，看懂魔女的副本输出链路，新团本打法开服即更。");
-  const badge = section.badge || "S2「渎神者」· 实测整理中";
-  const showcase = findShowcase(
-    siteModel,
-    section.showcaseId || (isGvg ? "seq7-witch" : "seq9-assassin"),
-    isGvg ? 1 : 0,
-  );
+      ? "S2 魔女 GVG 实战攻略、远近天赋切换与一键连招码直达。"
+      : "S2 魔女 PVE 团本攻略筹备中，可先用 S2 属性计算器测算 8 副本收益与对怪机制。");
+  const badge = section.badge || (guides.length ? "S2「渎神者」· 实测持续更新" : "S2「渎神者」· 开荒核验中");
   const heroArt = isGvg ? "assets/demoness/portal-gvg-art.webp" : "assets/demoness/portal-pve-art.webp";
+  const heroArtDims = pickDims(imageDimensions, heroArt, 1280, 720);
   const playstylePoints = asArray(section.playstylePoints);
 
   const emptyTitle =
-    section.emptyTitle || (isGvg ? "第一手 GVG 实战构筑开服即更" : "新团本实战攻略开服实测后上线");
+    section.emptyTitle || (isGvg ? "魔女 GVG 实战攻略持续更新" : "魔女 PVE 攻略实测中");
   const emptyText =
     section.emptyText ||
     (isGvg
-      ? "12 月 17 日开服完成实战测试后，属性阈值、装备搭配与团战打法将第一时间上线。"
-      : "S2「扭曲童话」「救赎圣典」12 月 17 日开启，开荒实测后的配装与输出循环将第一时间同步。");
+      ? "完成实战测试后，属性阈值、装备搭配与团战打法将第一时间上线。"
+      : "实测完再更，不云配装；S2「扭曲童话」「救赎圣典」打完实测后第一时间把图文和连招码发出来。");
 
+  // Guide-First Block (#section-guides)
+  let guideBlockHtml = "";
+  if (guides.length) {
+    const featured = guides.find((g) => g.featured) || guides[0];
+    const remaining = guides.filter((g) => g.id !== featured.id);
+    const firstFig = asArray(featured.sections).flatMap((s) => asArray(s.figures))[0] || null;
+    const featImg = safeHref(featured.heroImage || firstFig?.src || heroArt);
+    const featDims = pickDims(imageDimensions, featImg, 1280, 720);
+    const featCombos = graph?.combosByGuideId?.get(featured.id) || [];
+    const featCombo = featCombos[0] || null;
+    const featCalcHref = featured.calcPreset
+      ? buildCalculatorHref(featured.calcPreset, featured.id)
+      : buildCalculatorHref(
+          { mode: isGvg ? "pvp-offense" : "pve", pathway: "demoness", target: isGvg ? "balanced" : "sanctum-2-150" },
+          featured.id,
+        );
+
+    const featuredCardHtml = `<article class="section-featured-dossier" id="guide-${escapeAttr(featured.id)}" data-sheen>
+      <div class="section-featured-dossier__media" data-brackets>
+        <img
+          class="section-featured-dossier__img"
+          src="${escapeAttr(featImg)}"
+          alt="${escapeAttr(firstFig?.alt || featured.title)}"
+          width="${featDims.width}"
+          height="${featDims.height}"
+          decoding="async"
+        />
+      </div>
+      <div class="section-featured-dossier__body">
+        <h3 class="section-featured-dossier__title">
+          <a class="section-featured-dossier__link" href="${escapeAttr(safeHref(featured.url))}">${escapeHtml(featured.title)}</a>
+        </h3>
+        <div class="section-featured-dossier__meta">
+          ${featured.status ? `<span class="meta-tag meta-tag--crimson"><span class="meta-dot" aria-hidden="true"></span><span>${escapeHtml(featured.status)}</span></span>` : ""}
+          ${featured.updated ? `<span>${escapeHtml(featured.updated)}</span>` : ""}
+          ${featured.readingMinutes ? `<span class="tabular-nums">约 ${featured.readingMinutes} 分钟阅读</span>` : ""}
+        </div>
+        <p class="section-featured-dossier__summary">${escapeHtml(featured.verdict || featured.summary)}</p>
+        ${
+          asArray(featured.tags).length
+            ? `<ul class="tag-list" role="list" aria-label="内容标签">${asArray(featured.tags)
+                .map((t) => `<li class="tag-chip">${escapeHtml(t)}</li>`)
+                .join("")}</ul>`
+            : ""
+        }
+        <div class="section-featured-dossier__actions">
+          <a class="btn-primary btn-primary--sm" href="${escapeAttr(safeHref(featured.url))}">
+            <span>看完整攻略</span>
+            ${icon("arrowRight", "btn-icon")}
+          </a>
+          ${
+            featCombo
+              ? `<a class="btn-outline btn-outline--sm" href="combos.html#combo-${escapeAttr(featCombo.id)}">
+                  ${icon("code", "btn-icon")}
+                  <span>复制对应连招码</span>
+                </a>`
+              : ""
+          }
+          <a class="btn-outline btn-outline--sm" href="${escapeAttr(featCalcHref)}">
+            ${icon("sliders", "btn-icon")}
+            <span>带入计算器验算</span>
+          </a>
+        </div>
+      </div>
+    </article>`;
+
+    guideBlockHtml = `${featuredCardHtml}${remaining.length ? renderGuideLedger(remaining, { theme: "demoness", graph }) : ""}`;
+  } else {
+    // Obsidian War-Room Observatory empty state (zero fabricated stats, 3 sculpted action exits)
+    guideBlockHtml = `<div class="pve-observatory" data-brackets>
+      <div class="pve-observatory__head">
+        <div class="pve-observatory__title-row">
+          <h3 class="pve-observatory__title">${escapeHtml(emptyTitle)}</h3>
+          <span class="meta-tag meta-tag--amber">
+            <span>实测完再更 · 不云配装</span>
+          </span>
+        </div>
+        <p class="pve-observatory__text">${escapeHtml(emptyText)}</p>
+      </div>
+      <div class="pve-observatory__exits" aria-label="当前可用实战工具与参考入口">
+        <a class="observatory-exit" data-sheen href="calculator.html?mode=pve">
+          <span class="observatory-exit__head">
+            ${icon("sliders", "observatory-exit__icon")}
+            <span class="observatory-exit__title">S2 计算器 · PVE 8 副本模式</span>
+            ${icon("arrowRight", "observatory-exit__arrow")}
+          </span>
+          <span class="observatory-exit__desc">内置普通童话至圣典下卷 152 级实装防御数据，直接求解破防/穿刺/暴击收益</span>
+        </a>
+        <a class="observatory-exit" data-sheen href="combos.html">
+          <span class="observatory-exit__head">
+            ${icon("code", "observatory-exit__icon")}
+            <span class="observatory-exit__title">一键连招库与导入指南</span>
+            ${icon("arrowRight", "observatory-exit__arrow")}
+          </span>
+          <span class="observatory-exit__desc">查看魔女已实测连招码及歌颂者 5 套经典 PVE / PVP 一键辅助方案</span>
+        </a>
+        <a class="observatory-exit" data-sheen href="#dual-compare">
+          <span class="observatory-exit__head">
+            ${icon("book", "observatory-exit__icon")}
+            <span class="observatory-exit__title">核对下方对怪双流派机制对照</span>
+            ${icon("arrowRight", "observatory-exit__arrow")}
+          </span>
+          <span class="observatory-exit__desc">先摸清近战黑焰对怪翻倍 409.4% 与远程 15 米鞭挞 547.5% 的底层差异</span>
+        </a>
+      </div>
+    </div>`;
+  }
+
+  // Secondary Collapsible Mechanics Reference (BELOW guides; GVG collapsed by default, PVE open)
   const pointsHtml = playstylePoints
     .map((pt, idx) => {
       const stagger = Math.min(idx, 5);
       if (typeof pt === "string") {
-        return `<li class="tactical-item" data-sheen data-reveal style="--stagger:${stagger}"><p class="tactical-item__text">${escapeHtml(pt)}</p></li>`;
+        return `<li class="tactical-item" data-sheen style="--stagger:${stagger}"><p class="tactical-item__text">${escapeHtml(pt)}</p></li>`;
       }
       const title = pt.title || pt.name || "";
       const seq = pt.sequence || pt.tag || "";
       const text = pt.text || pt.description || "";
-      return `<li class="tactical-item" data-sheen data-reveal style="--stagger:${stagger}">
-        ${seq ? `<span class="tactical-item__seq"><span class="meta-dot" aria-hidden="true"></span><span>${escapeHtml(seq)}</span></span>` : ""}
-        ${title ? `<h3 class="tactical-item__title">${escapeHtml(title)}</h3>` : ""}
+      // Zero Eyebrow: title FIRST, sequence/tag pill AFTER
+      return `<li class="tactical-item" data-sheen style="--stagger:${stagger}">
+        <div class="tactical-item__head">
+          ${title ? `<h3 class="tactical-item__title">${escapeHtml(title)}</h3>` : ""}
+          ${seq ? `<span class="tactical-item__seq">${escapeHtml(seq)}</span>` : ""}
+        </div>
         ${text ? `<p class="tactical-item__text">${escapeHtml(text)}</p>` : ""}
       </li>`;
     })
     .join("");
 
-  const guideBlockHtml = guides.length
-    ? renderGuideLedger(guides, { theme: "demoness" })
-    : `<div class="dispatch-strip" data-sheen data-reveal>
-        <div class="dispatch-strip__main">
-          <span class="meta-tag meta-tag--crimson">
-            <span class="meta-dot" aria-hidden="true"></span>
-            <span>S2 实测整理中</span>
-          </span>
-          <div class="dispatch-strip__copy">
-            <h3 class="dispatch-strip__title">${escapeHtml(emptyTitle)}</h3>
-            <p class="dispatch-strip__text">${escapeHtml(emptyText)}</p>
-          </div>
-        </div>
-        <a class="btn-primary btn-primary--sm" data-magnetic href="index.html#channels">
-          <span>关注实测更新</span>
-          ${icon("arrowRight", "btn-icon")}
-        </a>
-      </div>`;
-
   const dualCompare = section.dualCompare || null;
   const targetDiffs = asArray(section.targetDiffs);
-  const dualCompareHtml =
-    dualCompare && dualCompare.melee && dualCompare.ranged
-      ? `<section class="stage-band stage-band--elevated" id="dual-compare" aria-labelledby="dual-compare-heading">
+  const drawerOpenAttr = guides.length === 0 ? " open" : "";
+
+  const mechReferenceHtml = `<section class="stage-band stage-band--elevated" id="dual-compare" aria-labelledby="dual-compare-heading">
   <div class="container">
-    <div class="band-head band-head--split">
-      <div>
-        <h2 class="band-title" id="dual-compare-heading">${escapeHtml(section.dualCompareTitle || (isGvg ? "对人双流派分工对照" : "对怪双流派对照"))}</h2>
-        ${section.dualCompareLead ? `<p class="band-lead">${escapeHtml(section.dualCompareLead)}</p>` : ""}
-      </div>
-      <div class="band-actions-inline">
-        <a class="btn-outline btn-outline--sm" href="index.html#sequence-grimoire">
-          <span>双流派天赋树</span>
-          ${icon("arrowRight", "btn-icon")}
-        </a>
-        <a class="btn-outline btn-outline--sm" href="index.html#skill-ledger">
-          <span>核对完整倍率表</span>
-          ${icon("arrowRight", "btn-icon")}
-        </a>
-      </div>
-    </div>
+    <details class="mech-drawer"${drawerOpenAttr}>
+      <summary class="mech-drawer__summary">
+        <div class="mech-drawer__head">
+          <h2 class="mech-drawer__title" id="dual-compare-heading">${escapeHtml(section.dualCompareTitle || (isGvg ? "对人双流派与底层机制参考" : "对怪双流派与底层机制参考"))}</h2>
+          <p class="mech-drawer__sub">${escapeHtml(section.dualCompareLead || (isGvg ? "按需展开核对对人双流派倍率分工与 4 项环境机制；完整技能表请看技能与机制速查页。" : "展开核对对怪双流派倍率分工、4 项团本机制与底层提醒。"))}</p>
+        </div>
+        <span class="mech-drawer__toggle">
+          <span>${guides.length ? "展开 / 收起机制参考" : "收起 / 展开机制参考"}</span>
+          ${icon("chevronDown", "mech-drawer__chevron")}
+        </span>
+      </summary>
 
-    <div class="dual-compare-grid">
-      ${[
-        { item: dualCompare.melee, isMelee: true },
-        { item: dualCompare.ranged, isMelee: false },
-      ]
-        .map(
-          ({ item, isMelee }) => `<article class="dual-compare-col ${isMelee ? "dual-compare-col--melee" : "dual-compare-col--ranged"}" data-reveal>
-            <div class="dual-compare-col__head">
-              <h3 class="dual-compare-col__title">${escapeHtml(item.name || "")}</h3>
-              <span class="meta-tag ${isMelee ? "meta-tag--crimson" : ""}">
-                ${isMelee ? '<span class="meta-dot" aria-hidden="true"></span>' : ""}
-                <span>${escapeHtml(item.verdict || "")}</span>
-              </span>
-            </div>
-            ${item.role ? `<p class="dual-compare-col__role">${escapeHtml(item.role)}</p>` : ""}
-            <dl class="dual-compare-dl">
-              <div class="dual-compare-dl__row">
-                <dt>关键倍率</dt>
-                <dd class="tabular-nums">${escapeHtml(item.peakNote || "")}</dd>
-              </div>
-              <div class="dual-compare-dl__row">
-                <dt>核心优势</dt>
-                <dd>${escapeHtml(item.strengths || "")}</dd>
-              </div>
-              <div class="dual-compare-dl__row">
-                <dt>注意点</dt>
-                <dd>${escapeHtml(item.caution || "")}</dd>
-              </div>
-              <div class="dual-compare-dl__row">
-                <dt>推荐天赋</dt>
-                <dd>${escapeHtml(item.talents || "")}</dd>
-              </div>
-            </dl>
-          </article>`,
-        )
-        .join("")}
-    </div>
+      <div class="mech-drawer__body">
+        ${
+          dualCompare && dualCompare.melee && dualCompare.ranged
+            ? `<div class="dual-compare-grid">
+                ${[
+                  { item: dualCompare.melee, isMelee: true },
+                  { item: dualCompare.ranged, isMelee: false },
+                ]
+                  .map(
+                    ({ item, isMelee }) => `<article class="dual-compare-col ${isMelee ? "dual-compare-col--melee" : "dual-compare-col--ranged"}">
+                      <div class="dual-compare-col__head">
+                        <h3 class="dual-compare-col__title">${escapeHtml(item.name || "")}</h3>
+                        <span class="meta-tag ${isMelee ? "meta-tag--crimson" : ""}">
+                          ${isMelee ? '<span class="meta-dot" aria-hidden="true"></span>' : ""}
+                          <span>${escapeHtml(item.verdict || "")}</span>
+                        </span>
+                      </div>
+                      ${item.role ? `<p class="dual-compare-col__role">${escapeHtml(item.role)}</p>` : ""}
+                      <dl class="dual-compare-dl">
+                        <div class="dual-compare-dl__row">
+                          <dt>关键倍率</dt>
+                          <dd class="tabular-nums">${escapeHtml(item.peakNote || "")}</dd>
+                        </div>
+                        <div class="dual-compare-dl__row">
+                          <dt>核心优势</dt>
+                          <dd>${escapeHtml(item.strengths || "")}</dd>
+                        </div>
+                        <div class="dual-compare-dl__row">
+                          <dt>注意点</dt>
+                          <dd>${escapeHtml(item.caution || "")}</dd>
+                        </div>
+                        <div class="dual-compare-dl__row">
+                          <dt>推荐天赋</dt>
+                          <dd>${escapeHtml(item.talents || "")}</dd>
+                        </div>
+                      </dl>
+                    </article>`,
+                  )
+                  .join("")}
+              </div>`
+            : ""
+        }
 
-    ${
-      targetDiffs.length
-        ? `<div class="target-diffs-block" data-reveal>
-            <h3 class="subsection-heading">${escapeHtml(section.targetDiffTitle || (isGvg ? "对人环境实战提醒" : "对怪环境实战提醒"))}</h3>
-            <ul class="target-diffs-grid" role="list">
-              ${targetDiffs
-                .map(
-                  (d) => `<li class="target-diff-item">
-                    <h4 class="target-diff-item__label">${escapeHtml(d.label || "")}</h4>
-                    <p class="target-diff-item__text">${escapeHtml(d.text || "")}</p>
-                  </li>`,
-                )
-                .join("")}
-            </ul>
-          </div>`
-        : ""
-    }
+        ${
+          pointsHtml
+            ? `<div class="tactical-mechanics-block" id="tactical-mechanics">
+                <h3 class="subsection-heading">${escapeHtml(section.playstyleTitle || (isGvg ? "对人核心机制速览" : "对怪机制解析与循环优先级"))}</h3>
+                <ul class="tactical-list tactical-list--grid" role="list">${pointsHtml}</ul>
+              </div>`
+            : ""
+        }
+
+        ${
+          targetDiffs.length
+            ? `<div class="target-diffs-block">
+                <h3 class="subsection-heading">${escapeHtml(section.targetDiffTitle || (isGvg ? "对人环境实战提醒" : "对怪环境实战提醒"))}</h3>
+                <ul class="target-diffs-grid" role="list">
+                  ${targetDiffs
+                    .map(
+                      (d) => `<li class="target-diff-item">
+                        <h4 class="target-diff-item__label">${escapeHtml(d.label || "")}</h4>
+                        <p class="target-diff-item__text">${escapeHtml(d.text || "")}</p>
+                      </li>`,
+                    )
+                    .join("")}
+                </ul>
+              </div>`
+            : ""
+        }
+
+        <div class="mech-drawer__foot">
+          <a class="btn-outline btn-outline--sm" href="mechanics.html#sequence-grimoire">
+            <span>查看完整双流派天赋树</span>
+            ${icon("arrowRight", "btn-icon")}
+          </a>
+          <a class="btn-outline btn-outline--sm" href="mechanics.html#skill-ledger">
+            <span>核对 20 技能完整倍率表</span>
+            ${icon("arrowRight", "btn-icon")}
+          </a>
+        </div>
+      </div>
+    </details>
   </div>
-</section>`
-      : "";
+</section>`;
+
+  const seo = buildSeoHeadMeta({
+    siteUrl: site?.siteUrl,
+    pagePath: `${mode}.html`,
+    title: `${pageTitle}｜${site?.profile?.name || "老洛MMO"}`,
+    description: subtitle,
+    type: "website",
+    siteName: site?.profile?.name || "老洛MMO",
+    image: heroArt,
+  });
 
   const mainHtml = `
-<section class="section-cinema-hero" aria-labelledby="section-hero-title">
+<section class="section-cinema-hero section-cinema-hero--compact" data-scroll-hero aria-labelledby="section-hero-title">
   <div class="section-cinema-hero__bg" aria-hidden="true">
-    <img class="section-cinema-hero__img" src="${escapeAttr(heroArt)}" alt="" width="1280" height="720" fetchpriority="high" decoding="async" />
+    <img class="section-cinema-hero__img" src="${escapeAttr(heroArt)}" alt="" width="${heroArtDims.width}" height="${heroArtDims.height}" fetchpriority="high" decoding="async" />
   </div>
   <div class="section-cinema-hero__scrim" aria-hidden="true"></div>
   <canvas class="hero-atmosphere hero-atmosphere--inner" data-hero-atmosphere data-atmosphere-theme="crimson" aria-hidden="true"></canvas>
@@ -174,59 +303,36 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
         <span class="meta-dot" aria-hidden="true"></span>
         <span>${escapeHtml(badge)}</span>
       </span>
-      <span class="section-hero-count tabular-nums">${guides.length ? `已收录 ${guides.length} 篇实战攻略` : "实装双流派机制已整理 · 配装待实测"}</span>
+      <span class="section-hero-count tabular-nums">${guides.length ? `已收录 ${guides.length} 篇实战攻略` : "实装双流派机制已整理 · 团本配装实测中"}</span>
     </div>
     <div class="section-hero-actions">
-      ${
-        guides.length
-          ? `<a class="btn-primary" data-magnetic href="#section-guides">
-              <span>阅读实战攻略</span>
-              ${icon("arrowRight", "btn-icon")}
-            </a>
-            <a class="btn-outline" data-magnetic href="#dual-compare">
-              <span>看双流派对照</span>
-            </a>`
-          : `<a class="btn-primary" data-magnetic href="#dual-compare">
-              <span>${isGvg ? "看对人流派对照" : "看对怪流派对照"}</span>
-              ${icon("arrowRight", "btn-icon")}
-            </a>`
-      }
-      <a class="btn-outline" data-magnetic href="combos.html">
+      <a class="btn-outline btn-outline--sm" href="combos.html">
         ${icon("code", "btn-icon")}
         <span>一键连招码</span>
       </a>
-      <a class="btn-outline" data-magnetic href="calculator.html">
+      <a class="btn-outline btn-outline--sm" href="calculator.html?mode=${isGvg ? "pvp-offense" : "pve"}">
         ${icon("sliders", "btn-icon")}
-        <span>属性计算器</span>
+        <span>${isGvg ? "PVP 属性测算" : "PVE 8 副本测算"}</span>
+      </a>
+      <a class="btn-outline btn-outline--sm" href="mechanics.html">
+        ${icon("book", "btn-icon")}
+        <span>技能与机制速查</span>
       </a>
     </div>
   </div>
 </section>
 
-<section class="stage-band" id="tactical-mechanics" aria-labelledby="mechanics-heading">
-  <div class="container">
-    <div class="band-head">
-      <h2 class="band-title" id="mechanics-heading">${escapeHtml(section.playstyleTitle || (isGvg ? "对人核心机制速览" : "对怪机制解析与循环优先级"))}</h2>
-      <p class="band-lead">${escapeHtml(section.playstyleLead || (isGvg ? "围绕双流派装配规则、对人脱战循环与减疗致盲拆解魔女对人底层机制。" : "围绕暗影掌控对怪翻倍红利、15 米无损疫变与首领战脱战差异拆解魔女对怪底层机制。"))}</p>
-    </div>
-    <div class="tactical-split">
-      <div class="tactical-split__media">${renderShowcasePlate(showcase, { headingTag: "h3" })}</div>
-      <ul class="tactical-list" role="list">${pointsHtml}</ul>
-    </div>
-  </div>
-</section>
-
-${dualCompareHtml}
-
-<section class="stage-band" id="section-guides" aria-labelledby="section-guides-heading">
+<section class="stage-band stage-band--guides-top" id="section-guides" aria-labelledby="section-guides-heading">
   <div class="container">
     <div class="band-head">
       <h2 class="band-title" id="section-guides-heading">${escapeHtml(pageTitle)} 实战攻略</h2>
-      <p class="band-lead">${guides.length ? "按最新更新时间排列，点击阅读完整图文。" : "坚持不编造未实测阈值与云配装，开荒与 12v12 实测图文将随后发布。"}</p>
+      <p class="band-lead">${guides.length ? "最新实测攻略排在最前，点开直接看打法、封印物选择和一键连招。" : "PVE 攻略实测整理中，可以先用下面的 S2 计算器和对怪机制对照备战。"}</p>
     </div>
     ${guideBlockHtml}
   </div>
 </section>
+
+${mechReferenceHtml}
 `;
 
   return {
@@ -239,6 +345,8 @@ ${dualCompareHtml}
       activeNav: mode,
       theme: "demoness",
       overlayHeader: true,
+      canonicalHref: seo.canonicalHref,
+      headExtra: seo.headHtml,
       mainHtml,
       ...buildMeta,
     }),

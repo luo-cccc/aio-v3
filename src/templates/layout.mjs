@@ -9,6 +9,13 @@ export const PRIMARY_NAV = [
   { id: "calculator", label: "计算器", href: "calculator.html" },
 ];
 
+export const MECHANICS_NAV = {
+  id: "mechanics",
+  label: "途径机制",
+  fullLabel: "魔女技能与机制速查",
+  href: "mechanics.html",
+};
+
 export const ARCHIVE_NAV = {
   id: "singer",
   label: "歌颂者",
@@ -36,12 +43,23 @@ function renderHeader(site, activeNav, { theme = "demoness", overlayHeader = fal
     <span>${escapeHtml(ARCHIVE_NAV.label)}</span>
   </a>`;
 
+  const searchTrigger = `<button type="button" class="nav-search-btn" data-search-open hidden aria-label="全站搜索攻略、连招与技能" aria-keyshortcuts="Control+K Meta+K">
+    ${icon("search", "nav-search-btn__icon")}
+    <span class="nav-search-btn__label">搜索</span>
+    <kbd class="nav-search-btn__kbd" aria-hidden="true">Ctrl K</kbd>
+  </button>`;
+
+  const mechanicsCurrent = activeNav === MECHANICS_NAV.id ? ' aria-current="page"' : "";
   const mobileLinks = [
     ...PRIMARY_NAV.map((item) => {
       const current = activeNav === item.id ? ' aria-current="page"' : "";
       const fullClass = item.id === "calculator" ? " drawer-link--full" : "";
       return `<a class="drawer-link${fullClass}" href="${item.href}"${current}><span>${escapeHtml(item.label)}</span></a>`;
     }),
+    `<a class="drawer-link drawer-link--full drawer-link--secondary" href="${MECHANICS_NAV.href}"${mechanicsCurrent}>
+      <span>${escapeHtml(MECHANICS_NAV.fullLabel)}</span>
+      ${icon("arrowRight", "btn-icon")}
+    </a>`,
     `<a class="drawer-link drawer-link--archive" href="${ARCHIVE_NAV.href}"${archiveCurrent}>
       <span>${escapeHtml(ARCHIVE_NAV.archiveLabel)}</span>
       ${icon("arrowRight", "btn-icon")}
@@ -58,6 +76,7 @@ function renderHeader(site, activeNav, { theme = "demoness", overlayHeader = fal
       ${navLinks}
     </nav>
     <div class="nav-utility">
+      ${searchTrigger}
       ${archiveLink}
       <button type="button" class="menu-toggle" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="展开导航菜单">
         ${icon("menu", "menu-toggle__icon menu-toggle__icon--open")}
@@ -103,6 +122,7 @@ function renderFooter(site, buildDate, { theme = "demoness" } = {}) {
 
   const quickLinks = [
     ...PRIMARY_NAV.map((item) => `<li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`),
+    `<li><a href="${MECHANICS_NAV.href}">${escapeHtml(MECHANICS_NAV.fullLabel)}</a></li>`,
     `<li><a href="${ARCHIVE_NAV.href}">${escapeHtml(ARCHIVE_NAV.archiveLabel)}</a></li>`,
   ].join("");
 
@@ -169,12 +189,20 @@ export function renderDocument({
   jsHref = "static/site.js",
   extraCss = [],
   extraJs = [],
+  searchIndexHref = "",
+  searchJsHref = "",
   buildDate = "",
+  canonicalHref = "",
+  robots = "",
   headExtra = "",
   mainHtml = "",
+  bodyExtra = "",
   includeLightbox = false,
+  includeSearchDialog = true,
 }) {
   const themeAttr = theme === "singer" ? ' data-theme="singer"' : "";
+  const searchIndexAttr = searchIndexHref ? ` data-search-index="${escapeAttr(searchIndexHref)}"` : "";
+  const searchJsAttr = searchJsHref ? ` data-search-js="${escapeAttr(searchJsHref)}"` : "";
   const themeColor = theme === "singer" ? "#0d0c0a" : "#07080c";
   const faviconSvg =
     theme === "singer"
@@ -196,30 +224,73 @@ export function renderDocument({
 </dialog>`
     : "";
 
-  return `<!doctype html>
+  const searchDialogHtml = includeSearchDialog
+    ? `<dialog class="search-dialog" id="site-search-dialog" aria-label="全站搜索" closedby="any"></dialog>`
+    : "";
+
+  const robotsMeta = robots ? `\n  <meta name="robots" content="${escapeAttr(robots)}" />` : "";
+  const canonicalLink = canonicalHref
+    ? `\n  <link rel="canonical" href="${escapeAttr(safeHref(canonicalHref))}" />`
+    : "";
+  const searchMetaLines = [
+    searchIndexHref ? `<meta name="laoluo-search-index" content="${escapeAttr(searchIndexHref)}" />` : "",
+    searchJsHref ? `<meta name="laoluo-search-chunk" content="${escapeAttr(searchJsHref)}" />` : "",
+  ]
+    .filter(Boolean)
+    .join("\n  ");
+
+  const cssList = [cssHref, ...asArray(extraCss)].filter(Boolean);
+  const jsList = [jsHref, ...asArray(extraJs)].filter(Boolean);
+
+  const rawHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="${themeColor}" />
-  <meta name="description" content="${escapeAttr(description)}" />
-  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeAttr(description)}" />${robotsMeta}
+  <title>${escapeHtml(title)}</title>${canonicalLink}
   <link rel="icon" type="image/svg+xml" href="${faviconHref}" />
-  <link rel="stylesheet" href="${escapeAttr(cssHref)}" />
-  ${extraCss.map((href) => `<link rel="stylesheet" href="${escapeAttr(href)}" />`).join("\n  ")}
+  ${searchMetaLines}
+  ${cssList.map((href) => `<link rel="stylesheet" href="${escapeAttr(href)}" />`).join("\n  ")}
   ${headExtra}
-  <script defer src="${escapeAttr(jsHref)}"></script>
-  ${extraJs.map((href) => `<script defer src="${escapeAttr(href)}"></script>`).join("\n  ")}
+  ${jsList.map((href) => `<script defer src="${escapeAttr(href)}"></script>`).join("\n  ")}
 </head>
-<body data-page="${escapeAttr(pageId)}"${themeAttr}>
+<body data-page="${escapeAttr(pageId)}"${themeAttr}${searchIndexAttr}${searchJsAttr}>
   <a class="skip-link" href="#main-content">跳至主要内容</a>
   ${renderHeader(site, activeNav, { theme, overlayHeader })}
   <main id="main-content" tabindex="-1">
     ${mainHtml}
   </main>
   ${renderFooter(site, buildDate, { theme })}
+  ${bodyExtra}
   ${lightboxHtml}
+  ${searchDialogHtml}
 </body>
 </html>`;
+
+  return compactHtmlWhitespace(rawHtml);
+}
+
+/**
+ * Strip template-literal leading indentation and empty lines outside `<pre>`, `<code>`,
+ * `<textarea>`, and `<script>` blocks so rendered HTML stays lean with zero DOM changes.
+ */
+function compactHtmlWhitespace(html) {
+  const stashed = [];
+  const protectedHtml = html.replace(
+    /<(pre|code|textarea|script)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    (match) => {
+      const idx = stashed.length;
+      stashed.push(match);
+      return `\u0000RAW${idx}\u0000`;
+    },
+  );
+  const compacted = protectedHtml
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
+  return compacted.replace(/\u0000RAW(\d+)\u0000/g, (_, idx) => stashed[Number(idx)]) + "\n";
 }

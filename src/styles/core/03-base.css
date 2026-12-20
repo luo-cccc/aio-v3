@@ -1,0 +1,88 @@
+/* ==========================================================================
+   core/03-base.css — Obsidian Ground, Scoped Font-Truth, Accessibility & MPA VT
+   ========================================================================== */
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--bg-void);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    scroll-padding-top: calc(var(--header-h) + 24px);
+    scrollbar-color: rgba(207, 213, 226, 0.32) var(--bg-void);
+    scrollbar-width: thin;
+  }
+
+  html:has(> body[data-theme="singer"]) {
+    background: var(--bg-singer);
+    scrollbar-color: rgba(216, 180, 110, 0.4) var(--bg-singer);
+  }
+
+  body {
+    min-width: 320px;
+    min-height: 100vh;
+    overflow-x: clip;
+    background: var(--bg-void);
+    color: var(--ink-secondary);
+    font: 400 var(--t-body)/1.72 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body[data-theme="singer"] { background: var(--bg-singer); }
+
+  h1, h2, h3 { text-wrap: pretty; }
+
+  :where(.wordmark, .footer-wordmark, .band-title, .band-head h2, .hero-display, .section-hero-title, .article-title, .article-section__title, .article-prose h3, .curtain-panel__title, .loadout-item__name) {
+    font-synthesis-weight: none;
+  }
+
+  ::selection { background: var(--crimson); color: var(--ink-primary); }
+  [data-theme="singer"] *::selection, .archive-scope *::selection, .stage-band--archive *::selection { background: var(--gold); color: var(--ink-dark); }
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+  .skip-link {
+    position: fixed;
+    z-index: 120;
+    top: 12px;
+    left: 16px;
+    padding: 9px 18px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-ctrl);
+    background: var(--bg-elevated);
+    color: var(--ink-primary);
+    font: 500 var(--t-label)/1.2 var(--font-sans);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-160%);
+  }
+
+  .skip-link:focus, .skip-link:focus-visible { opacity: 1; pointer-events: auto; transform: none; }
+  [inert] { opacity: 0.36; pointer-events: none; user-select: none; }
+  #main-content { position: relative; min-height: calc(100vh - var(--header-h) - 220px); }
+  #main-content:focus { outline: none; }
+
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    .cursor-halo { display: none !important; }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  }
+
+  @media (forced-colors: active) {
+    .nav-link[aria-current="page"], .nav-archive-link[aria-current="page"], .grimoire-tab[aria-selected="true"], .filter-btn[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: 2px; }
+    .site-header, .btn-primary, .btn-outline, .btn-gold, .btn-gold--outline, .btn-copy, .menu-toggle, .nav-search-btn, .meta-tag { border: 1px solid ButtonText; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root) { animation: vt-o 260ms var(--ease-expo) both; }
+  ::view-transition-new(root) { animation: vt-i 260ms var(--ease-expo) both; }
+  ::view-transition-group(site-header) { z-index: 10; }
+  ::view-transition-old(site-header), ::view-transition-new(site-header) { animation: none; }
+  ::view-transition-old(site-header) { opacity: 0; }
+}
+
+@keyframes vt-o { to { opacity: 0; } }
+@keyframes vt-i { from { opacity: 0; } }

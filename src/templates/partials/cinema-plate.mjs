@@ -75,7 +75,7 @@ export function renderShowcasePlate(showcase, { headingTag = "h3", extraClass = 
 
 /**
  * Full-width 16:9 cinema theater with top dual-clip switcher bar (`[data-clip-theater]`).
- * Preserves native `<video preload="none" poster="...">` and play/pause controls in both panels.
+ * Strictly scoped to `mechanics.html` (homepage carries zero video theater markup/JS).
  */
 export function renderClipTheater(showcases, { reveal = false } = {}) {
   const list = asArray(showcases).filter(Boolean);
@@ -96,8 +96,8 @@ export function renderClipTheater(showcases, { reveal = false } = {}) {
         tabindex="${selected ? "0" : "-1"}"
         data-clip-tab="${idx}"
       >
-        <span class="clip-tab__meta">${escapeHtml(seqLabel)}</span>
         <span class="clip-tab__title">${escapeHtml(title)}</span>
+        <span class="clip-tab__meta">${escapeHtml(seqLabel)}</span>
       </button>`;
     })
     .join("");
@@ -119,7 +119,7 @@ export function renderClipTheater(showcases, { reveal = false } = {}) {
     })
     .join("");
 
-  return `<div class="clip-theater"${reveal ? " data-reveal" : ""} data-clip-theater aria-label="官方实机演示剧场">
+  return `<div class="clip-theater"${reveal ? " data-reveal" : ""} data-clip-theater aria-label="官方实机演示">
   <div class="clip-theater__bar" role="tablist" aria-label="切换实机演示片段">
     ${tabsHtml}
   </div>
@@ -130,7 +130,7 @@ export function renderClipTheater(showcases, { reveal = false } = {}) {
 }
 
 /**
- * Uncropped zoomable image plate for official keyart or article reference screenshots.
+ * Uncropped zoomable image plate for official keyart or War-Codex 2K reference screenshots.
  * Keeps zoom button in the dedicated bar BELOW the artwork (zero overlays on art).
  * Intentionally omits `loading="lazy"` so keyart and guide figures decode eagerly.
  */
@@ -141,6 +141,8 @@ export function renderFigurePlate({
   meta = "",
   desc = "",
   caption = "",
+  indexLabel = "",
+  breakout = false,
   width,
   height,
   imageDimensions = null,
@@ -152,7 +154,7 @@ export function renderFigurePlate({
   const measured = imageDimensions?.get?.(safeSrc) ?? imageDimensions?.[safeSrc];
   const resolvedWidth = Number(width) || Number(measured?.width) || 1280;
   const resolvedHeight = Number(height) || Number(measured?.height) || 720;
-  const resolvedAlt = alt || caption || title || "实机参考图版";
+  const resolvedAlt = alt || caption || title || "实机截图";
   const resolvedCaption = caption || title || resolvedAlt;
 
   const zoomBtnHtml = `<button
@@ -168,7 +170,10 @@ export function renderFigurePlate({
     </button>`;
 
   if (variant === "article") {
-    return `<figure class="article-figure${extraClass ? ` ${escapeAttr(extraClass)}` : ""}">
+    const classes = ["article-figure"];
+    if (breakout) classes.push("article-figure--breakout");
+    if (extraClass) classes.push(extraClass);
+    return `<figure class="${escapeAttr(classes.join(" "))}" data-brackets>
   <div class="article-figure__frame">
     <img
       class="article-figure__img"
@@ -180,7 +185,8 @@ export function renderFigurePlate({
     />
   </div>
   <figcaption class="article-figure__bar">
-    ${caption ? `<span class="article-figure__caption">${escapeHtml(caption)}</span>` : "<span></span>"}
+    ${indexLabel ? `<span class="article-figure__index tabular-nums">${escapeHtml(indexLabel)}</span>` : ""}
+    ${caption ? `<span class="article-figure__caption">${escapeHtml(caption)}</span>` : '<span class="article-figure__caption"></span>'}
     ${zoomBtnHtml}
   </figcaption>
 </figure>`;

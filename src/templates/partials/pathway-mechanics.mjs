@@ -1,7 +1,7 @@
 import { icon } from "../icons.mjs";
 import { asArray, escapeAttr, escapeHtml } from "../escape.mjs";
 
-const BRANCH_GLYPH_SVG = {
+export const BRANCH_GLYPH_SVG = {
   melee: `<svg class="grimoire-glyph" data-parallax-roman viewBox="0 0 180 96" aria-hidden="true" focusable="false">
     <line pathLength="100" x1="36" y1="84" x2="128" y2="12"></line>
     <line pathLength="100" x1="144" y1="84" x2="52" y2="12"></line>
@@ -30,8 +30,100 @@ const SCENARIO_GLYPH_SVG = {
 };
 
 /**
+ * Compact ~1-screen Dual-Mirror Interactive Reference Stage for Homepage Act IV (`#pathway-ref`).
+ * Strictly client-verified mechanics only (ZERO guide-level terms, ZERO `<video>` elements).
+ * Preserves laser slider (`[data-sequence-stage]` + `[data-tab-slider]`), SVG geometric emblem,
+ * `hidden="until-found"` (with `@media (scripting: none)` No-JS expansion), and 3 legacy anchor links.
+ */
+export function renderHomeDualMirrorPreview(branches, slotRule = "") {
+  const list = asArray(branches);
+  if (!list.length) return "";
+
+  const tabsHtml = list
+    .map((branch, idx) => {
+      const selected = idx === 0;
+      const tabId = `mirror-tab-${branch.id || idx}`;
+      const panelId = `mirror-panel-${branch.id || idx}`;
+      const shortTag = branch.id === "melee" ? "近战" : "远程";
+
+      return `<button
+        type="button"
+        class="grimoire-tab"
+        role="tab"
+        id="${escapeAttr(tabId)}"
+        aria-controls="${escapeAttr(panelId)}"
+        aria-selected="${selected ? "true" : "false"}"
+        tabindex="${selected ? "0" : "-1"}"
+        data-sequence-tab="${idx}"
+      >
+        <span class="grimoire-tab__roman" aria-hidden="true">${escapeHtml(shortTag)}</span>
+        <span class="grimoire-tab__info">
+          <span class="grimoire-tab__name">${escapeHtml(branch.name || "")} · ${escapeHtml(branch.role || "")}</span>
+          <span class="grimoire-tab__seq">${escapeHtml(branch.tagline || "")}</span>
+        </span>
+      </button>`;
+    })
+    .join("");
+
+  const panelsHtml = list
+    .map((branch, idx) => {
+      const selected = idx === 0;
+      const tabId = `mirror-tab-${branch.id || idx}`;
+      const panelId = `mirror-panel-${branch.id || idx}`;
+      const hiddenAttr = selected ? "" : ' hidden="until-found"';
+      const glyphSvg = BRANCH_GLYPH_SVG[branch.id] || "";
+
+      return `<section
+        class="grimoire-panel mirror-preview-panel"
+        role="tabpanel"
+        id="${escapeAttr(panelId)}"
+        aria-labelledby="${escapeAttr(tabId)}"
+        data-sequence-panel="${idx}"${hiddenAttr}
+      >
+        <div class="mirror-preview__head">
+          <div class="mirror-preview__copy">
+            <div class="mirror-preview__title-row">
+              <h3 class="mirror-preview__title">${escapeHtml(branch.name || "")} · ${escapeHtml(branch.role || "")}</h3>
+              ${branch.tagline ? `<span class="meta-tag meta-tag--crimson"><span class="meta-dot" aria-hidden="true"></span><span>${escapeHtml(branch.tagline)}</span></span>` : ""}
+            </div>
+            ${branch.summary ? `<p class="mirror-preview__summary">${escapeHtml(branch.summary)}</p>` : ""}
+          </div>
+          <div class="mirror-preview__glyph" aria-hidden="true">${glyphSvg}</div>
+        </div>
+
+        <dl class="mirror-preview__pillars">
+          <div class="mirror-pillar">
+            <dt class="mirror-pillar__label">对怪 PVE 实装定位</dt>
+            <dd class="mirror-pillar__val tabular-nums">${escapeHtml(branch.pveHeadline || "")}</dd>
+          </div>
+          <div class="mirror-pillar">
+            <dt class="mirror-pillar__label">对人 PVP / GVG 定位</dt>
+            <dd class="mirror-pillar__val tabular-nums">${escapeHtml(branch.pvpHeadline || "")}</dd>
+          </div>
+          <div class="mirror-pillar">
+            <dt class="mirror-pillar__label">免装配镜像绞杀</dt>
+            <dd class="mirror-pillar__val tabular-nums">${escapeHtml(branch.mirrorRole || "")}</dd>
+          </div>
+        </dl>
+      </section>`;
+    })
+    .join("");
+
+  return `<div class="grimoire-stage mirror-preview-stage" data-sequence-stage>
+  <div class="grimoire-track grimoire-track--dual" role="tablist" aria-label="切换魔女双生流派速查">
+    <span class="grimoire-track__slider" data-tab-slider aria-hidden="true"></span>
+    ${tabsHtml}
+  </div>
+  <div class="grimoire-panels">
+    ${panelsHtml}
+  </div>
+  ${slotRule ? `<p class="mirror-preview__slot-rule">${escapeHtml(slotRule)}</p>` : ""}
+</div>`;
+}
+
+/**
  * Concise 3-step Sequence IX -> VIII -> VII progression strip + 4-slot rule banner.
- * Clarifies normal 8-choose-4 skills vs 8 free special skills vs 30s roleplay skills.
+ * Zero Eyebrow: name on top, sequence + weapon badge directly after.
  */
 export function renderProgressionStrip(progression, slotRule = "", roleplayNote = "") {
   const list = asArray(progression);
@@ -39,12 +131,14 @@ export function renderProgressionStrip(progression, slotRule = "", roleplayNote 
 
   const colsHtml = list
     .map(
-      (item, idx) => `<div class="progression-step" data-reveal style="--stagger:${Math.min(idx, 3)}">
+      (item, idx) => `<div class="progression-step" style="--stagger:${Math.min(idx, 3)}">
         <div class="progression-step__head">
-          <span class="progression-step__seq">${escapeHtml(item.sequence || "")}</span>
-          <span class="progression-step__weapon">${escapeHtml(item.weapon || "")}</span>
+          <h3 class="progression-step__name">${escapeHtml(item.name || "")}</h3>
+          <span class="progression-step__meta">
+            <span class="progression-step__seq">${escapeHtml(item.sequence || "")}</span>
+            <span class="progression-step__weapon">${escapeHtml(item.weapon || "")}</span>
+          </span>
         </div>
-        <h3 class="progression-step__name">${escapeHtml(item.name || "")}</h3>
         ${item.unlock ? `<p class="progression-step__unlock">${escapeHtml(item.unlock)}</p>` : ""}
         ${item.summary ? `<p class="progression-step__desc">${escapeHtml(item.summary)}</p>` : ""}
       </div>`,
@@ -56,11 +150,11 @@ export function renderProgressionStrip(progression, slotRule = "", roleplayNote 
   ${
     slotRule
       ? `<div class="slot-rule-bar" role="note">
+          <p class="slot-rule-bar__text">${escapeHtml(slotRule)}</p>
           <span class="meta-tag meta-tag--crimson">
             <span class="meta-dot" aria-hidden="true"></span>
             <span>装配规则</span>
           </span>
-          <p class="slot-rule-bar__text">${escapeHtml(slotRule)}</p>
         </div>`
       : ""
   }
@@ -69,8 +163,8 @@ export function renderProgressionStrip(progression, slotRule = "", roleplayNote 
 }
 
 /**
- * Interactive Dual-Pathway Grimoire (`杀机 · 近身作战` vs `灾厄 · 远程作战`).
- * Reuses `[data-sequence-stage]` + `[data-tab-slider]` + `hidden="until-found"` from `initSequenceTabs()`.
+ * Full Interactive Dual-Pathway Grimoire (`杀机 · 近身作战` vs `灾厄 · 远程作战`) for `mechanics.html`.
+ * Zero `data-cipher`; uses `[data-sequence-stage]` + `[data-tab-slider]` + `hidden="until-found"`.
  */
 export function renderDualPathwayGrimoire(branches) {
   const list = asArray(branches);
@@ -95,8 +189,8 @@ export function renderDualPathwayGrimoire(branches) {
       >
         <span class="grimoire-tab__roman" aria-hidden="true">${escapeHtml(shortTag)}</span>
         <span class="grimoire-tab__info">
-          <span class="grimoire-tab__seq">${escapeHtml(branch.role || "")}</span>
           <span class="grimoire-tab__name">${escapeHtml(branch.name || "")}分支</span>
+          <span class="grimoire-tab__seq">${escapeHtml(branch.role || "")}</span>
         </span>
       </button>`;
     })
@@ -178,7 +272,7 @@ export function renderDualPathwayGrimoire(branches) {
         <div class="grimoire-layout">
           <div class="grimoire-profile">
             ${glyphSvg}
-            <h3 class="grimoire-name" data-cipher>${escapeHtml(branch.name || "")} · ${escapeHtml(branch.role || "")}</h3>
+            <h3 class="grimoire-name">${escapeHtml(branch.name || "")} · ${escapeHtml(branch.role || "")}</h3>
             <div class="grimoire-meta">
               ${branch.tagline ? `<span class="meta-tag meta-tag--crimson"><span class="meta-dot" aria-hidden="true"></span><span>${escapeHtml(branch.tagline)}</span></span>` : ""}
             </div>
@@ -242,7 +336,7 @@ export function renderDualPathwayGrimoire(branches) {
     })
     .join("");
 
-  return `<div class="grimoire-stage" data-sequence-stage data-reveal>
+  return `<div class="grimoire-stage" data-sequence-stage>
   <div class="grimoire-track grimoire-track--dual" role="tablist" aria-label="魔女途径双天赋分支">
     <span class="grimoire-track__slider" data-tab-slider aria-hidden="true"></span>
     ${tabsHtml}
@@ -282,8 +376,8 @@ export function renderPvxMatrix(scenarios, pvxDiffs, resources, keyStates) {
       >
         <span class="grimoire-tab__roman" aria-hidden="true">${escapeHtml(codeLabel)}</span>
         <span class="grimoire-tab__info">
-          <span class="grimoire-tab__seq">${escapeHtml(subLabel)}</span>
           <span class="grimoire-tab__name">${escapeHtml(sc.title || "")}</span>
+          <span class="grimoire-tab__seq">${escapeHtml(subLabel)}</span>
         </span>
       </button>`;
     })
@@ -350,7 +444,7 @@ export function renderPvxMatrix(scenarios, pvxDiffs, resources, keyStates) {
     .join("");
 
   const diffsHtml = diffList.length
-    ? `<div class="pvx-diffs-block" data-reveal>
+    ? `<div class="pvx-diffs-block">
         <h3 class="subsection-heading">对怪与对人的 6 项核心区别</h3>
         <div class="pvx-diff-list">
           ${diffList
@@ -374,7 +468,7 @@ export function renderPvxMatrix(scenarios, pvxDiffs, resources, keyStates) {
     : "";
 
   const resourcesHtml = resourceList.length
-    ? `<div class="resource-block" data-reveal>
+    ? `<div class="resource-block">
         <h3 class="subsection-heading">四项核心资源与状态说明</h3>
         <dl class="resource-ledger">
           ${resourceList
@@ -412,7 +506,7 @@ export function renderPvxMatrix(scenarios, pvxDiffs, resources, keyStates) {
   <div class="container">
     <div class="band-head band-head--split">
       <div>
-        <h2 class="band-title" id="pvx-heading" data-cipher>对怪与对人 · 两种打法对照</h2>
+        <h2 class="band-title" id="pvx-heading">对怪与对人 · 两种打法对照</h2>
         <p class="band-lead">所有技能等级项均按「攻击倍率 × 1.2 × Lv」成长——同面板下，近战「杀机」与远程「灾厄」在打怪和打人时定位完全不同。</p>
       </div>
       <div class="band-actions-inline">
@@ -427,7 +521,7 @@ export function renderPvxMatrix(scenarios, pvxDiffs, resources, keyStates) {
       </div>
     </div>
 
-    <div class="grimoire-stage" data-sequence-stage data-reveal>
+    <div class="grimoire-stage" data-sequence-stage>
       <div class="grimoire-track grimoire-track--dual" role="tablist" aria-label="切换对怪与对人场景对比">
         <span class="grimoire-track__slider" data-tab-slider aria-hidden="true"></span>
         ${tabsHtml}
@@ -444,7 +538,8 @@ export function renderPvxMatrix(scenarios, pvxDiffs, resources, keyStates) {
 }
 
 /**
- * Filterable Skill Multiplier & CD Ledger (`data-filter-scope` + `initFiltersAndSearch()`).
+ * Filterable Skill Multiplier & CD Ledger (`data-filter-scope`).
+ * Zero `data-cipher`; every skill row carries `id="${sk.id}"` for direct search-index linking.
  */
 export function renderSkillLedger(skills, pendingTests) {
   const list = asArray(skills);
@@ -488,13 +583,12 @@ export function renderSkillLedger(skills, pendingTests) {
     .join("");
 
   const pendingHtml = pending.length
-    ? `<div class="pending-strip" data-reveal>
+    ? `<div class="pending-strip">
         <div class="pending-strip__head">
-            <span class="meta-tag meta-tag--crimson">
-              <span class="meta-dot" aria-hidden="true"></span>
-              <span>实测待核验项</span>
-            </span>
           <p class="pending-strip__note">以下细节会影响配装与连招微调，实测验证后会同步更新到攻略和连招码：</p>
+          <span class="meta-tag meta-tag--amber">
+            <span>实测待核验项</span>
+          </span>
         </div>
         <ol class="pending-list">
           ${pending.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
@@ -506,8 +600,8 @@ export function renderSkillLedger(skills, pendingTests) {
   <div class="container">
     <div class="band-head band-head--split">
       <div>
-        <h2 class="band-title" id="skill-ledger-heading" data-cipher>技能倍率与冷却速查</h2>
-        <p class="band-lead">收录常规战斗与扮演技能倍率（已区分普通 8 选 4 与特殊免装配）；暗影突袭与暗影之刃共享 2 秒公共冷却，红字标注对怪 / 对人数值差异。</p>
+        <h2 class="band-title" id="skill-ledger-heading">技能倍率与冷却速查</h2>
+        <p class="band-lead">收录常规战斗与扮演技能倍率（已区分普通 8 选 4 与特殊免装配）；暗影突袭与暗影之刃共享 2 秒公共冷却，绯红标注对怪 / 对人数值差异。</p>
       </div>
       <div class="filter-toolbar">
         <div class="filter-bar" role="group" aria-label="按流派筛选技能倍率" data-filter-group>

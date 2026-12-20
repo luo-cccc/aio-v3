@@ -1,100 +1,146 @@
 # 仓库维护指南
 
-## 当前架构
+## 一、总体架构（曜石战殿 · Obsidian War-Codex）
 
-本站是零第三方运行时依赖的静态站生成项目（SSG），使用 Node.js 20 或以上在构建时将 `content/`（Markdown 与 JSON）和 `src/`（模板、样式、渐进增强脚本）编译为纯静态 `public/` 发布包，无需 `npm install`，无后端与数据库；正式站点托管于 Cloudflare Workers Static Assets。
+本站是**零第三方运行时依赖**的原生 Node.js 20+ 静态站生成项目（SSG）：无需 `npm install`，无后端与数据库，**0 境外第三方请求**；构建时将 `content/`（Markdown v2 与 JSON）与 `src/`（模板、8 层 CSS、模块化 ESM 前端源码、边缘头配置）编译为确定性的纯静态 `public/` 发布包，托管于 Cloudflare Workers Static Assets（`aio-v3`）。
 
-所有 HTML 页面均在构建时完整生成，**不再维护双份 `<noscript>` 静态副本**，也**不再需要手工维护 `site-content.js` 或 `publish-manifest.json`**，并已移除外部图标 CDN（所有界面图标采用内联 SVG）。
+关键工程原则：
+1. **攻略优先（Guide-First）**：首页聚焦实战攻略、一键连招与 S2 计算器，重型职业背景/双视频/完整天赋树/20 项技能表沉淀至独立《魔女途径沉浸档案》（`mechanics.html`）。
+2. **四大模式美学分治（AAA Mode Isolation）**：全屏电影 Canvas 粒子（`data-hero-atmosphere`）与桌面精度光标环（`.cursor-halo`）仅允许存在于首页（`index.html`）与机制档案页（`mechanics.html`）；`calculator.html` 与全部 `guide-*.html` 在模板、CSS、JS 三层实现物理隔离。
+3. **严格安全与离线可用**：全站执行 Strict CSP（`script-src 'self'`、零内联可执行 `<script>`、零内联 `<style>`、零 `on*=` 事件属性、JS 零 `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`eval`/`new Function`）；所有静态路径保持相对路径，支持 `file://` 本地直接打开且在禁用 JavaScript（No-JS）时完整可读。
 
 ```text
-content/                       唯一内容源
-  site.json                    创作者资料、魔女 S2 前瞻与序列资料、平台链接、页脚
+content/                           唯一事实内容源
+  site.json                        创作者资料、siteUrl（无尾斜杠）、魔女概览、平台链接与页脚
+  calculator/s2-data.json          S2 属性计算器 8 副本、7 途径与 PVP 攻防预设参数
   demoness/
-    mechanics.json             魔女杀机（近战）/ 灾厄（远程）双流派、对人/对怪差异、四类资源与 20 项技能倍率数据源
-    gvg/_section.json + *.md   魔女 GVG 栏目配置（含对人双流派对照）与实战攻略 Markdown
-    pve/_section.json + *.md   魔女 PVE 栏目配置（含对怪双流派对照）与实战攻略 Markdown
-    combos.json                魔女一键连招分支与条目
+    mechanics.json                 杀机（近战）/ 灾厄（远程）双流派、对人/对怪差异与 20 项技能倍率
+    gvg/_section.json + *.md       魔女 GVG 栏目配置与 Frontmatter v2 实战攻略
+    pve/_section.json + *.md       魔女 PVE 栏目配置与实战攻略
+    combos.json                    魔女一键连招分支与条目
   archive/singer/
-    _section.json              歌颂者历史栏目配置
-    guides/*.md                6 篇歌颂者历史攻略（保留全部原 URL 与章节锚点）
-    combos.json                5 个歌颂者连招分支与 5 条原始连招码
-src/                           前端源码（曜石幕墙 · Obsidian Cinema Flagship）
-  templates/                   escape / icons / layout / pages.mjs
-    partials/                  creator-sigil / cinema-plate / pathway-mechanics / combo-card / guide-ledger / channels
-    pages/                     home / combat-section / combos / singer-archive / article / compat
-  styles/                      00-fonts / 00-tokens / 01-base / 02-layout / 03-primitives / 04-home / 05-sections / 06-article
-  js/site.js                   渐进增强交互（20 项默认常驻模块：镜中丝裂画布与波纹、Hero 2.5D 视差、桌面精度光标环、按键波纹、顶栏滚动与视窗进度、符文破译、3D 铭牌倾角、磁吸按钮、表面光泽、滚动编排、序列与双实机剧场、三幕帘墙景深、无障碍抽屉、复制回退、视口视频控制、原生灯箱、筛选检索、#combo 高亮与目录联动）
-  static/                      _headers / _redirects / robots.txt
-assets/                        头像、魔女优化素材（assets/demoness/）、歌颂者配图与自托管字体分片（assets/fonts/noto-serif-sc/）
-scripts/                       构建、校验、单元测试、本地预览与内容脚手架
-  build-public.{mjs,ps1}       静态站发布包构建脚本（含 Windows PowerShell 封装）
-  check.mjs / dev.mjs          只读全库校验入口 / 零依赖本地静态预览服务器
-  new-content.mjs              Markdown 攻略与连招 JSON 脚手架
-  lib/                         image-dimensions.mjs / markdown.mjs / content.mjs / bundler.mjs / repository.mjs
-  tests/                       markdown.test.mjs / repository.test.mjs
-wrangler.jsonc                 Workers 部署配置，静态目录固定为 ./public
-docs/                          内容录入指南、维护指南与更新记录
-public/                        自动生成的发布包；不纳入 Git
-.tmp/ / .wrangler/ / .impeccable/  本地构建缓存与设计评审工作目录；不纳入 Git
-local-source/                  本机历史 Word、原始 PNG 与早期方案；不纳入 Git
-PRODUCT.md / DESIGN.md         本机产品与设计规范；不纳入 Git
+    _section.json                  歌颂者典藏馆配置
+    guides/*.md                    6 篇歌颂者历史攻略（无损保留全部原 URL 与 34 处锚点）
+    combos.json                    5 个分支与 5 条原样 [[...]] 连招码
+src/                               前端源码
+  templates/                       escape.mjs / icons.mjs / layout.mjs / pages.mjs
+    partials/                      channels / cinema-plate / combo-card / creator-sigil / guide-ledger / pathway-mechanics
+    pages/                         home / mechanics / combat-section / combos / calculator / singer-archive / article / compat
+  styles/                          8 层 @layer（reset, tokens, base, layout, primitives, components, pages, utilities）
+    core/                          00-fonts ~ 06-components → static/core.<hash>.css
+    pages/                         home / sections / article / mechanics / calculator / compat → static/page-*.<hash>.css
+  js/                              零依赖 ESM 源码（由 scripts/lib/js-bundler.mjs 拓扑编译为 Classic IIFE）
+    core/                          dom / header / copy / lightbox / filters / search-launcher / index.entry → static/core.<hash>.js
+    search/                        matcher / index.entry → 懒加载 static/search.<hash>.js
+    effects/                       atmosphere / cinema-motion / curtain / media / mouse-parallax / scroll-sheen / tabs
+    pages/                         home / sections / article / mechanics → 4 份隔离 static/page-*.<hash>.js
+    calculator/
+      engine/                      math / combat / solver / curves / compare / insights / index
+      state/                       schema / field-specs / codec / store / preset-query（?mode= 深链）
+      ui/                          dom / banners / toolbar / inputs / result-{kpi,table,ab,sim} / mobile-bar / importer-loader / app
+      importer/                    constants / text-parser / ocr-core / dialog / index / index.entry → 懒加载 static/calc-importer.<hash>.js
+      index.entry.mjs              计算器主入口 → static/calculator.<hash>.js
+      ocr-ref.js                   本地 OCR 字模库 → 懒加载 static/calc-ocr-ref.<hash>.js
+  static/                          _headers / _redirects / robots.txt
+assets/                            黑白手绘头像（256×256）、魔女素材（assets/demoness/）、歌颂者配图与思源宋体 39 片 .woff2
+scripts/                           零依赖构建、校验、单元测试、预览与工具链
+  build-public.{mjs,ps1}           发布包构建入口（含 Windows PowerShell 封装）
+  check.mjs / dev.mjs              只读全量校验入口 / 零依赖本地静态服务器（支持 .xml、Range 与自动重建）
+  new-content.mjs                  Frontmatter v2 攻略与连招脚手架
+  tools/build-ocr-ref.mjs          OCR 参考字模重生成脚本（直接复用 src/js/calculator/importer/ocr-core.mjs）
+  lib/                             11 个解耦核心模块（见下文模块职责表）
+  tests/                           8 套单元测试（共 68 项，全量覆盖构建/解析/计算器/前端交互）
+wrangler.jsonc                     Cloudflare Workers 配置（name: aio-v3，assets.directory: ./public）
+public/                            构建生成的静态发布包（不入 Git）
+.tmp/ / .wrangler/ / .impeccable/  本地临时发布、预览与设计审校目录（不入 Git）
 ```
 
-## 常用命令
+---
 
-无需 `npm install`，无第三方 npm 依赖。
+## 二、`scripts/lib/` 构建与校验模块拆分
+
+| 模块 | 核心职责 |
+| --- | --- |
+| `config.mjs` | 全站路径常量、核心/按页 CSS & JS 入口映射、34 处歌颂者锚点白名单、全量字节预算（`BUDGETS`）、禁用词/噪声明单（`BANNED_TERMS`）与门禁开关（`DEFAULT_PHASE_GATES`） |
+| `image-dimensions.mjs` | 零依赖二进制头解析（PNG / JPEG / WebP），为全站 `<img>` 自动回填真实 `width`/`height` 并支撑 2K 破框判定 |
+| `markdown.mjs` | Frontmatter v2 解析器（1 级平铺对象 + 严格拒斥 ≥2 级嵌套与重复键）、7 类 `:::` 战典语义块渲染、`图 01` 连续编号、2K 破框与按列数路由的响应式表格 |
+| `content.mjs` | 全站内容加载、Frontmatter v2 校验、双向内容图谱 `siteModel.graph`（纯 `Map`，100% 可 `structuredClone`）与正文连招去重工具 |
+| `css-bundler.mjs` | 8 层核心 CSS + 6 份按页 CSS 分包打包；禁用 `pages/*.css` 内的 `:root`；安全 `minifyCss()` 通过 `blockStack` + `parenStack` 准确区分 `@layer`/`@media`/`@supports`/`@container`/`@scope`/`@starting-style` 容器块与声明块，保护后代伪类选择器空格与 `calc()` 运算空格 |
+| `js-bundler.mjs` | 零第三方依赖原生 ESM → Classic IIFE 拓扑打包器（零 `eval`、保留源码行、按 `import` 依赖图拓扑排序、自动校验 `new Function(code)` 语法与 Strict CSP 禁用 DOM Sink） |
+| `bundler.mjs` | 资源聚合门面：编排 CSS/JS 分包、计算器与懒加载块（`search`、`calc-importer`、`calc-ocr-ref`）、静态搜索索引、`assets/` 媒体校验与边缘静态文件读取 |
+| `search-seo.mjs` | 构建静态全站检索索引 `static/search-index.<hash>.json`（4 类实体、保留原样连招码）、`public/sitemap.xml`（排除 `noindex` 与兼容跳转页）、OpenGraph 与防注入 JSON-LD 序列化 |
+| `validators.mjs` | 内容模型校验、渲染产物全量门禁（链接/锚点/34 歌颂者锚点/唯一 ID/单 canonical/Strict CSP/零 lazy 图/零境外请求/懒加载隔离/计算器预设合法性/AAA 模式隔离/7 项旧噪声禁令/包体预算红线） |
+| `build.mjs` | 确定性原子构建器（按 `resolveDeterministicBuildDate()` 消除构建时间戳漂移，先全量校验再原子替换输出目录，拒绝符号链接/联接与受保护目录） |
+| `repository.mjs` | 轻量兼容门面，统一 re-export `config` / `validators` / `build` 接口 |
+
+---
+
+## 三、常用命令与测试体系
+
+无需 `npm install`，直接运行：
 
 ```powershell
-npm run check   # 校验全部内容、Markdown 解析、模板渲染、资产引用与链接锚点（只读）
-npm test        # 运行 Node 内置单元测试（Markdown 解析、校验边界、路径与符号链接防护）
+npm run check   # 只读全量静态门禁（18 页 + 95 资产 + 预算 + 安全 + 锚点）
+npm test        # 运行 8 套共 68 项 Node 原生单元测试
 npm run build   # 构建并校验 public/ 发布包（支持 --output .tmp/releases/<name>）
-npm run dev     # 启动本地预览服务器 http://127.0.0.1:4173/（支持 PORT 环境变量及 --host/--port/--build）
-npm run new     # 一键创建新魔女攻略 Markdown 或新连招 JSON 条目
+npm run dev     # 本地静态预览 http://127.0.0.1:4173/（支持 PORT 与 --host/--port/--build）
+npm run new     # 新建 Frontmatter v2 攻略或连招 JSON 条目
 ```
 
-Windows 也可通过 `powershell -ExecutionPolicy Bypass -File .\scripts\build-public.ps1 [-OutputDirectory ...]` 触发构建。
+Windows 兼容封装：`powershell -ExecutionPolicy Bypass -File .\scripts\build-public.ps1 [-OutputDirectory ...]`。
 
-## 内容更新位置
+### 8 套单元测试覆盖矩阵（`scripts/tests/`）
 
-日常新增攻略或连招码的详细教程请直接查看 [内容录入指南](content-authoring.md)。
+1. `markdown.test.mjs`：Frontmatter v2、7 类 `:::` 语义块、连续多图/2K 破框、按列数表格路由、`tocDepth` 门控与双向图谱去重。
+2. `repository.test.mjs`：`wrangler.jsonc`、内容模型、资产路径防穿越、`minifyCss` `@layer` 容器栈、34 歌颂者锚点与全部安全/预算/AAA 隔离门禁、临时发布目录端到端构建。
+3. `js-bundler.test.mjs`：零依赖 ESM 拓扑打包、重复/循环依赖、Strict CSP 禁令拦截与按页隔离构建校验。
+4. `search-seo.test.mjs`：4 类实体搜索索引体积预算、歌颂者原样连招码逐字节比对、NFKC 中文多词打分、`sitemap.xml` 排除规则与 JSON-LD 转义。
+5. `calculator.test.mjs`：S2 伤害与防御公式、三档期望、Shapley 换装归因、盲区/上限求解与词条建议无回归。
+6. `importer.test.mjs`：文本面板解析、OCR 裁剪与核心识别管线、禁用样式与隐私卫生校验。
+7. `calc-preset.test.mjs`：启动优先级铁律（`#v2=`/`#v1=` > `?mode=` > `localStorage`）、只切视角不改用户面板数值、非法参数防御与 `open=import` 懒加载。
+8. `frontend.test.mjs`：核心拷贝/选中回退、灯箱、移动端抽屉与文章目录弹窗互斥、搜索弹窗键盘导航、离屏暂停画布、双生镜廊与 AAA 物理隔离。
 
-| 要修改的内容 | 文件位置 | 说明 |
+---
+
+## 四、自动化门禁与包体预算红线
+
+`npm run check` 与 `npm run build` 强制执行以下门禁（任一越线立即阻断构建）：
+
+### 安全、兼容与架构门禁
+- **Wrangler 配置**：锁定 `name: "aio-v3"`、`assets.directory: "./public"`。
+- **歌颂者无损承诺**：6 篇 `guide-singer-*.html`、精确 34 处章节锚点、5 条原样 `[[...]]` 连招码（在 `combos.html`、`singer.html` 与 `search-index.<hash>.json` 中逐字节一致）。
+- **Strict HTML & JS CSP**：禁止任意可执行内联 `<script>`（仅允许 `JSON.parse` 合法的 `application/ld+json`）、禁止内联 `<style>`、禁止 `on*=` 内联事件；禁止打包 JS 出现 `innerHTML` / `outerHTML` / `insertAdjacentHTML` / `document.write` / `eval(` / `new Function`。
+- **零境外请求与离线友好**：禁止外部脚本/样式/图片/字体资源（仅允许导航 `<a href>` 与 `<link rel="canonical">`）；禁止根绝对路径 `/...` 与可见 `<img>` 上的 `loading="lazy"`；禁止 `C:\Users\`、`/Users/`、`file://` 本机路径泄漏。
+- **懒加载 chunk 隔离**：`search.<hash>.js`、`calc-importer.<hash>.js`、`calc-ocr-ref.<hash>.js` 严禁以 `<script src>` 同步预加载在任意 HTML 中。
+- **AAA 模式隔离与旧噪声禁令**：`calculator.html` 与所有 `guide-*.html` 严禁出现 `<canvas data-hero-atmosphere>` 或 `.cursor-halo`；全站严禁回流 `data-cipher`、`btn-ripple`、`initCipherDecode`、`hero-cinema-breath` 等已清退噪声。
+- **边缘头策略**：`src/static/_headers` 通过 `/*` + `! Cache-Control` 覆盖根路径与 Clean URL，下发 `Content-Security-Policy`、`X-Content-Type-Options`、`Referrer-Policy` 等响应头，指纹化 `/static/*` 与自托管字体享 1 年 `immutable` 缓存。
+
+### 资产与包体预算（`scripts/lib/config.mjs`）
+
+| 产物类别 | Raw 上限 | Gzip 上限 |
 | --- | --- | --- |
-| 创作者资料、微信号、平台主页 | `content/site.json` | 修改后自动同步首页、全站页脚与兼容跳转页 |
-| 魔女 S2 前瞻资料与演示片段 | `content/site.json` (`activeClass`) | 保持仅收录官方已公开信息或本人实测结论 |
-| 魔女 S2 双流派与技能倍率 | `content/demoness/mechanics.json` | 含杀机（近战） / 灾厄（远程）天赋树、对人对怪差异、4 类资源与 20 项倍率 |
-| 魔女 GVG / PVE 栏目说明 | `content/demoness/{gvg,pve}/_section.json` | 含栏目徽章、场景专属机制要点、双流派对照与空态文案 |
-| 新增 / 修改魔女图文攻略 | `content/demoness/{gvg,pve}/*.md` | 1 个文件 = 1 篇独立攻略，自动生成目录与列表卡片 |
-| 新增 / 修改魔女一键连招码 | `content/demoness/combos.json` | 校验器自动检查 `[[A-Za-z0-9]+]` 格式与关联 ID |
-| 歌颂者历史攻略与连招码 | `content/archive/singer/` | 保留全部 6 个原 `guide-singer-*.html` 与 5 个 `#combo-*` 锚点 |
-| 页面结构与视觉样式 | `src/templates/`、`src/styles/`、`src/js/site.js` | 构建时自动拼接、压缩 CSS（`minifyCss`）并生成内容哈希文件名 `static/site.<hash>.{css,js}` |
+| `index.html` | ≤ 58 KB | ≤ 16 KB |
+| `mechanics.html` | ≤ 85 KB | — |
+| 内页 HTML（`gvg`/`pve`/`combos`/`calculator`/`singer`） | ≤ 48 KB | — |
+| `static/core.<hash>.css` | ≤ 98 KB | ≤ 21 KB |
+| `static/page-*.<hash>.css`（`compat` ≤ 4 KB） | ≤ 48 KB | — |
+| `static/core.<hash>.js` | ≤ 24 KB | ≤ 7.5 KB |
+| `static/search.<hash>.js`（懒加载） | ≤ 15 KB | — |
+| `static/page-{home,mechanics}.<hash>.js` | ≤ 52 KB | ≤ 15 KB |
+| `static/page-sections.<hash>.js` | ≤ 30 KB | ≤ 9 KB |
+| `static/page-article.<hash>.js` | ≤ 16 KB | ≤ 5.5 KB |
+| `static/calculator.<hash>.js` | ≤ 290 KB | ≤ 72 KB |
+| `static/calc-importer.<hash>.js`（懒加载） | ≤ 95 KB | ≤ 26 KB |
+| `static/calc-ocr-ref.<hash>.js`（懒加载） | ≤ 120 KB | — |
+| `static/search-index.<hash>.json`（懒加载） | ≤ 35 KB | ≤ 12 KB |
+| 首屏桌面 / 移动 Hero 图 | ≤ 180 KB / ≤ 60 KB | — |
 
-### 内容与关联约束
+---
 
-- 所有攻略 ID、URL、连招分支 ID、连招 ID 全局唯一。
-- 攻略通过 `comboIds` 关联连招，连招通过 `guideId` 关联攻略；外链平台统一读取 `content/site.json` 的 `platforms`，不再维护单期视频链接。
-- 未实测的数据不得提前编造；S2 魔女构筑与数值以 2026 年 12 月 17 日上线实测为准。
+## 五、日常维护与发布边界
 
-## 自动校验覆盖范围
-
-`npm run check` 与 `npm run build` 自动检查：
-1. `wrangler.jsonc` 保持 `name: "aio-v3"` 与 `assets.directory: "./public"`。
-2. 所有 JSON 合法性、Markdown frontmatter 与章节 ID 唯一性、HTTPS 外链与无 `javascript:` 协议。
-3. 全部 6 个歌颂者历史 URL（`guide-singer-*.html`）、5 条歌颂者原始连招码与 `#combo-*` 锚点完整无缺。
-4. 全部构建页面内的相对 `href`、`src`、`poster`、`srcset` 与跨页 `#anchor` 全部可解析至真实产物文件或元素 ID。
-5. 被引用的 `assets/` 媒体文件均存在、扩展名合法、无路径穿越、且单个文件 `< 20 MiB`（Cloudflare 单文件上限为 25 MiB）；构建时自动解析 PNG / JPEG / WebP 真实宽高写入 `<img>` 属性，并对打包 CSS 执行安全去注释压缩（`minifyCss`）。
-6. 生成的 `public/` 产物内无 JavaScript 语法错误、无 `C:\Users\` / `/Users/` 或 `file://` 本机路径泄漏，且 `src/static/_headers` 通过 `/*` + `! Cache-Control` 覆盖 `/` 与无后缀 Clean URL 路由并下发严格 CSP（`script-src 'self'`，无内联脚本）。
-
-注：自动校验不替代浏览器对复制按钮、视频播放、灯箱交互和手机端视觉排版的实测。
-
-## 日常维护流程
-
-1. 编辑 `content/` 内容或使用 `npm run new` 生成新条目，将优化后的配图放入 `assets/demoness/`。
-2. 执行 `npm run check`（改过脚本或模板时同步执行 `npm test`）。
-3. 执行 `npm run build` 并运行 `npm run dev` 在桌面与手机宽度验收。
-4. 用户可见变更合并记录到 `docs/releases/release-notes.md` 当天条目，同步更新 `README.md` 最新更新。
-5. 提交源码并推送到 `master`，核对 Cloudflare Workers Builds 日志与线上站点（详见 [Cloudflare 发布说明](../DEPLOYMENT.md)）。
-
-## 构建输出边界
-
-默认输出为 `public/`；临时预览构建仅允许 `--output .tmp/releases/<name>`（名称仅限字母、数字、`_`、`-`）。构建器拒绝将仓库根目录、源码目录、上级目录或符号链接/目录联接作为输出目标，并在替换前完成全部源码与渲染校验。
+1. 编辑 `content/` 或 `src/`，新增媒体放入 `assets/demoness/`（单文件 `< 20 MiB`）。
+2. 按序执行 `npm run check`、`npm test`、`npm run build`，并用 `npm run dev` 在桌面（`1440px` / `1280px`）与手机（`390px`）视口实机验收复制、搜索、计算器深链、灯箱与 No-JS 可读性。
+3. 用户可见变更合并写入 `docs/releases/release-notes.md` 当天条目并同步 `README.md`。
+4. **输出目录红线**：默认输出为 `public/`；临时预览仅允许 `--output .tmp/releases/<name>`（名称仅限 `[A-Za-z0-9_-]`），构建器拒绝仓库根目录、源码目录、上级目录以及任何符号链接或目录联接。
+5. 提交源码并推送至 `master`，核对 Cloudflare Workers Builds 日志与线上站点（详见 [Cloudflare 发布说明](../DEPLOYMENT.md)）。

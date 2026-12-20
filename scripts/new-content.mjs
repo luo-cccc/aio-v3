@@ -1,9 +1,10 @@
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { ALLOWED_DIFFICULTIES, ALLOWED_PLAYSTYLES } from "./lib/content.mjs";
 import { projectRoot } from "./lib/repository.mjs";
 
 const USAGE = `Usage:
-  npm run new -- guide --section gvg|pve --slug <slug> --title "<title>" [--tags "GVG,S2"] [--status "最新发布"] [--applicability "S2 渎神者｜GVG"]
+  npm run new -- guide --section gvg|pve --slug <slug> --title "<title>" [--tags "GVG,S2"] [--status "最新发布"] [--applicability "S2 渎神者｜GVG"] [--playstyle "双流派"] [--patch "S2 第1周"] [--difficulty "中等"] [--verdict "<一句话结论>"] [--hero-image "assets/demoness/..."] [--calc-mode pve|pvp-offense|pvp-defense] [--calc-pathway demoness] [--calc-target balanced]
   npm run new -- combo --branch demoness-gvg|demoness-pve --id <id> --title "<title>" [--tags "GVG,远程灾厄"] [--code "[[...]]"] [--scenario "<desc>"] [--version "S2 渎神者"] [--note "<note>"] [--guide-id "<guideId>"]
 `;
 
@@ -45,6 +46,21 @@ async function createGuide(flags) {
     throw new Error("--title is required.");
   }
 
+  const playstyle = String(flags.playstyle || "").trim();
+  if (playstyle && !ALLOWED_PLAYSTYLES.has(playstyle)) {
+    throw new Error(`--playstyle must be one of: ${[...ALLOWED_PLAYSTYLES].join(" | ")}`);
+  }
+
+  const difficulty = String(flags.difficulty || "").trim();
+  if (difficulty && !ALLOWED_DIFFICULTIES.has(difficulty)) {
+    throw new Error(`--difficulty must be one of: ${[...ALLOWED_DIFFICULTIES].join(" | ")}`);
+  }
+
+  const calcMode = String(flags["calc-mode"] || "").trim();
+  if (calcMode && !["pve", "pvp-offense", "pvp-defense"].includes(calcMode)) {
+    throw new Error(`--calc-mode must be pve, pvp-offense, or pvp-defense, got '${calcMode}'.`);
+  }
+
   const targetDir = join(projectRoot, "content/demoness", section);
   await mkdir(targetDir, { recursive: true });
   const targetPath = join(targetDir, `${slug}.md`);
@@ -67,6 +83,44 @@ async function createGuide(flags) {
     : [defaultTag, "魔女"];
   const status = String(flags.status || "最新发布").trim();
   const applicability = String(flags.applicability || `S2 渎神者｜${defaultTag}`).trim();
+  const patch = String(flags.patch || "").trim();
+  const verdict = String(flags.verdict || "").trim();
+  const heroImage = String(flags["hero-image"] || "").trim();
+  const calcPathway = String(flags["calc-pathway"] || "demoness").trim();
+  const calcTarget = String(flags["calc-target"] || "").trim();
+  const calcLabel = String(flags["calc-label"] || "").trim();
+
+  const optionalLines = [];
+  optionalLines.push(verdict ? `verdict: ${JSON.stringify(verdict)}` : `# verdict: "一句话实战结论，置顶展示在攻略顶部结论区"`);
+  optionalLines.push(`# highlights:`);
+  optionalLines.push(`#   - "推荐流派｜远程灾厄 / 近战杀机"`);
+  optionalLines.push(`#   - "适用版本｜S2 第1周"`);
+  optionalLines.push(playstyle ? `playstyle: ${JSON.stringify(playstyle)}` : `# playstyle: "双流派" # 可选: 远程灾厄 | 近战杀机 | 远近混搭 | 双流派 | 通用`);
+  optionalLines.push(patch ? `patch: ${JSON.stringify(patch)}` : `# patch: "S2 第1周"`);
+  optionalLines.push(difficulty ? `difficulty: ${JSON.stringify(difficulty)}` : `# difficulty: "中等" # 可选: 易上手 | 中等 | 偏高`);
+  optionalLines.push(heroImage ? `heroImage: ${JSON.stringify(heroImage)}` : `# heroImage: "assets/demoness/portal-${section}-art.webp"`);
+  optionalLines.push(`# tocDepth: 2 # 默认 2（仅 H2）；设为 3 时同步收录 H3 进目录`);
+  optionalLines.push(`# stageCompare:`);
+  optionalLines.push(`#   leftTitle: "过渡期方案"`);
+  optionalLines.push(`#   leftMeta: "阶段一"`);
+  optionalLines.push(`#   leftBody: "补充前期过渡核心思路与装配说明"`);
+  optionalLines.push(`#   rightTitle: "成型期方案"`);
+  optionalLines.push(`#   rightMeta: "完全体"`);
+  optionalLines.push(`#   rightBody: "补充关键封印物/天赋到位后的上限打法"`);
+
+  if (calcMode) {
+    optionalLines.push(`calcPreset:`);
+    optionalLines.push(`  mode: ${JSON.stringify(calcMode)}`);
+    if (calcPathway) optionalLines.push(`  pathway: ${JSON.stringify(calcPathway)}`);
+    if (calcTarget) optionalLines.push(`  target: ${JSON.stringify(calcTarget)}`);
+    if (calcLabel) optionalLines.push(`  label: ${JSON.stringify(calcLabel)}`);
+  } else {
+    optionalLines.push(`# calcPreset:`);
+    optionalLines.push(`#   mode: "${section === "pve" ? "pve" : "pvp-offense"}"`);
+    optionalLines.push(`#   pathway: "demoness"`);
+    optionalLines.push(`#   target: "${section === "pve" ? "sanctum-2-150" : "balanced"}"`);
+    optionalLines.push(`#   label: "用 S2 计算器核验本篇面板词条收益"`);
+  }
 
   const template = `---
 id: ${slug}
@@ -81,6 +135,7 @@ applicability: ${JSON.stringify(applicability)}
 featured: false
 order: ${nextOrder}
 comboIds: []
+${optionalLines.join("\n")}
 ---
 在这里填写开篇导语：说明这篇魔女 ${defaultTag} 攻略适用的场景、阶段与核心判断思路。
 
@@ -88,7 +143,7 @@ comboIds: []
 > 可选章节导语（单行引用），用于概括这一节最核心的结论。
 
 ### 实战要点
-在这里填写正文内容，支持 **加粗**、列表与表格；如需插图，将图片放入 \`assets/demoness/\` 后按 \`![图片说明](assets/demoness/你的图片.webp "图注文字")\` 写入即可。
+在这里填写正文内容，支持 **加粗**、列表、表格（2–4 列自动移动端卡片堆叠，≥5 列自动横向滚动）与战典语义块（\`:::verdict\` / \`:::tip\` / \`:::warn\` / \`:::pending\` / \`:::stage-compare\` / \`:::loadout\` / \`:::chain\` / \`:::combo <id>\` / \`:::calc-link\`）；如需插图，将图片放入 \`assets/demoness/\` 后按 \`![图片说明](assets/demoness/你的图片.webp "图注文字")\` 写入即可，连续两行配图将自动合成双图破框对比板。
 `;
 
   await writeFile(targetPath, template, "utf8");

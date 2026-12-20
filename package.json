@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node scripts/build-public.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node --test scripts/tests/markdown.test.mjs scripts/tests/repository.test.mjs scripts/tests/calculator.test.mjs scripts/tests/importer.test.mjs",
+    "test": "node --test scripts/tests/markdown.test.mjs scripts/tests/repository.test.mjs scripts/tests/calculator.test.mjs scripts/tests/importer.test.mjs scripts/tests/js-bundler.test.mjs scripts/tests/search-seo.test.mjs scripts/tests/calc-preset.test.mjs scripts/tests/frontend.test.mjs",
     "dev": "node scripts/dev.mjs",
     "new": "node scripts/new-content.mjs"
   }

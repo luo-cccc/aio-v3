@@ -14,10 +14,14 @@ import {
 import { LEGACY_SINGER_COMBO_IDS, LEGACY_SINGER_GUIDE_URLS, loadSiteModel } from "../lib/content.mjs";
 import { collectAssetImageDimensions } from "../lib/image-dimensions.mjs";
 import {
+  BUILT_ALLOWED_EXTENSIONS,
+  BUILT_SPECIAL_FILES,
+  LEGACY_SINGER_GUIDE_ANCHORS,
   buildSite,
   checkRepository,
   checkWranglerConfig,
   projectRoot,
+  resolveDeterministicBuildDate,
   resolveOutputDirectory,
   stripJsonComments,
   validateRenderedArtifacts,
@@ -111,6 +115,18 @@ test("validateSiteModel rejects duplicate IDs, broken cross-links, bad combo cod
   const missingBranch = structuredClone(model);
   missingBranch.demoness.mechanics.branches = missingBranch.demoness.mechanics.branches.slice(0, 1);
   assert.throws(() => validateSiteModel(missingBranch), /at least 2 pathway branches/);
+
+  const badGuideCalcPreset = structuredClone(model);
+  badGuideCalcPreset.allGuides[0].calcPreset = { mode: "pve", pathway: "demoness", target: "no-such-dungeon" };
+  assert.throws(() => validateSiteModel(badGuideCalcPreset), /unknown pve target/);
+
+  const badGuideCalcLink = structuredClone(model);
+  badGuideCalcLink.allGuides[0].calcLinks = [{ mode: "pvp-offense", pathway: "unknown-pw", target: "balanced" }];
+  assert.throws(() => validateSiteModel(badGuideCalcLink), /unknown calculator pathway/);
+
+  const badInlineCombo = structuredClone(model);
+  badInlineCombo.allGuides[0].inlineComboIds = ["missing-inline-combo"];
+  assert.throws(() => validateSiteModel(badInlineCombo), /:::combo references missing combos id/);
 });
 
 test("asset validator blocks traversal, archived images, disallowed extensions and extracts srcset/poster/CSS refs", () => {
@@ -160,6 +176,44 @@ test("minifyCss strips comments and collapses whitespace while preserving calc/m
   assert.ok(output.includes('.sticky>.inner+.note~.tail{'), "Should collapse combinator and brace whitespace");
   assert.ok(output.includes('content:"keep /* spaces */ here"'), "Should preserve string literals verbatim");
   assert.ok(output.includes("url(../assets/demoness/hero.webp)"), "Should preserve unquoted url()");
+
+  const layeredInput = `
+    @layer reset, pages;
+    @layer pages {
+      .card :focus-visible { outline : 1px solid red; }
+      .card:focus-visible { outline: 2px solid gold; }
+      @media (min-width : 640px) {
+        .prose :is(h2, h3) { color : red; }
+        .list :has(.item :focus-visible) { border-color: gold; }
+      }
+      @supports (display : grid) {
+        .grid :not(.disabled) { display: grid; }
+      }
+      @container card (min-width : 400px) {
+        .inner ::before { content: ""; }
+      }
+      @scope (.prose) to (.aside) {
+        .body :where(a, button) { color: inherit; }
+      }
+      @starting-style {
+        .dialog :focus-visible { opacity: 0; }
+      }
+      @font-face {
+        font-family : "Test";
+        src : url(../assets/font.woff2);
+      }
+    }
+  `;
+  const layeredOutput = minifyCss(layeredInput);
+  assert.ok(layeredOutput.includes(".card :focus-visible{outline:1px solid red;}"), "Must preserve descendant space before :focus-visible inside @layer while collapsing declaration colon");
+  assert.ok(layeredOutput.includes(".card:focus-visible{outline:2px solid gold;}"), "Must keep direct pseudo-class compact");
+  assert.ok(layeredOutput.includes("@media (min-width:640px){.prose :is(h2,h3){color:red;}"), "Must preserve descendant space before :is() inside @layer + @media");
+  assert.ok(layeredOutput.includes(".list :has(.item :focus-visible){border-color:gold;}"), "Must preserve descendant space inside :has()");
+  assert.ok(layeredOutput.includes("@supports (display:grid){.grid :not(.disabled){display:grid;}}"), "Must preserve descendant space inside @supports");
+  assert.ok(layeredOutput.includes('@container card (min-width:400px){.inner ::before{content:"";}}'), "Must preserve descendant space before ::before inside @container");
+  assert.ok(layeredOutput.includes("@scope (.prose) to (.aside){.body :where(a,button){color:inherit;}}"), "Must preserve descendant space inside @scope");
+  assert.ok(layeredOutput.includes("@starting-style{.dialog :focus-visible{opacity:0;}}"), "Must preserve descendant space inside @starting-style");
+  assert.ok(layeredOutput.includes('@font-face{font-family:"Test";src:url(../assets/font.woff2);}'), "Must still collapse descriptor colons inside @font-face");
 });
 
 test("collectAssetImageDimensions parses real asset dimensions and _headers configures CSP and cache detach", async () => {
@@ -225,6 +279,201 @@ test("validateRenderedArtifacts rejects broken links, missing anchors and root-a
   );
 });
 
+test("Phase 0 gates enforce 34 Singer anchors, unique IDs, single canonical, Strict HTML CSP, no lazy img, zero external resources, lazy chunk isolation, and forward AAA/noise gates", async () => {
+  const model = await loadSiteModel(projectRoot);
+  const { pages, bundle, assets, staticFiles } = await checkRepository({ root: projectRoot });
+
+  // 1. Exact count of whitelisted Singer anchors = 34 (7+6+4+4+8+5)
+  const totalSingerAnchors = Object.values(LEGACY_SINGER_GUIDE_ANCHORS).reduce((n, list) => n + list.length, 0);
+  assert.equal(totalSingerAnchors, 34);
+
+  // Removing any single legacy Singer anchor (even when TOC links are updated too) fails validation
+  const missingSingerAnchor = pages.map((p) =>
+    p.path === "guide-singer-pve.html" ? { ...p, html: p.html.replaceAll("thresholds", "renamed-thresholds") } : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: missingSingerAnchor, bundle, assets, staticFiles, siteModel: model }),
+    /missing required anchor id="thresholds"/
+  );
+
+  // 2. Single-page duplicate HTML id fails validation
+  const dupIdPages = pages.map((p) =>
+    p.path === "gvg.html" ? { ...p, html: `${p.html}<div id="dup-x"></div><div id="dup-x"></div>` } : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: dupIdPages, bundle, assets, staticFiles, siteModel: model }),
+    /duplicate HTML id\(s\): dup-x/
+  );
+
+  // 3. Multiple <link rel="canonical"> fails validation
+  const dupCanonicalPages = pages.map((p) =>
+    p.path === "about.html"
+      ? { ...p, html: p.html.replace("</head>", '<link rel="canonical" href="https://zephyr-eyes.com/about.html" /></head>') }
+      : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: dupCanonicalPages, bundle, assets, staticFiles, siteModel: model }),
+    /2 <link rel="canonical"> tags/
+  );
+
+  // 4. Strict HTML CSP: rejects inline <script>, inline <style>, inline onclick=, bad JSON-LD; allows valid JSON-LD
+  const inlineScriptPages = pages.map((p) =>
+    p.path === "pve.html" ? { ...p, html: p.html.replace("</body>", "<script>alert(1)</script></body>") } : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: inlineScriptPages, bundle, assets, staticFiles, siteModel: model }),
+    /disallowed inline <script>/
+  );
+
+  const inlineStylePages = pages.map((p) =>
+    p.path === "pve.html" ? { ...p, html: p.html.replace("</head>", "<style>body{color:red}</style></head>") } : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: inlineStylePages, bundle, assets, staticFiles, siteModel: model }),
+    /disallowed inline <style>/
+  );
+
+  const inlineEventPages = pages.map((p) =>
+    p.path === "pve.html" ? { ...p, html: p.html.replace("</body>", '<button onclick="x()">x</button></body>') } : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: inlineEventPages, bundle, assets, staticFiles, siteModel: model }),
+    /disallowed inline event attribute 'onclick'/
+  );
+
+  const validJsonLdPages = pages.map((p) =>
+    p.path === "pve.html"
+      ? { ...p, html: p.html.replace("</head>", '<script type="application/ld+json">{"@context":"https://schema.org"}</script></head>') }
+      : p
+  );
+  assert.doesNotThrow(() =>
+    validateRenderedArtifacts({ pages: validJsonLdPages, bundle, assets, staticFiles, siteModel: model })
+  );
+
+  // 5. No loading="lazy" on visible <img>
+  const lazyImgPages = pages.map((p) =>
+    p.path === "gvg.html" ? { ...p, html: p.html.replace("<img ", '<img loading="lazy" ') } : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: lazyImgPages, bundle, assets, staticFiles, siteModel: model }),
+    /disallowed loading="lazy"/
+  );
+
+  // 6. Zero external resources (while allowing external canonical and <a href>)
+  const externalImgPages = pages.map((p) =>
+    p.path === "gvg.html" ? { ...p, html: `${p.html}<img src="https://cdn.example.com/a.webp" alt="x" />` } : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: externalImgPages, bundle, assets, staticFiles, siteModel: model }),
+    /disallowed external img\[src\]/
+  );
+
+  // 7. Lazy chunk isolation: eager <script src="static/calc-ocr-ref|calc-importer|search..."> must fail
+  for (const lazyFile of [bundle.calcOcrRefFile, bundle.calcImporterFile, bundle.searchJsFile].filter(Boolean)) {
+    const eagerPages = pages.map((p) =>
+      p.path === "calculator.html"
+        ? { ...p, html: p.html.replace("</head>", `<script defer src="${lazyFile}"></script></head>`) }
+        : p
+    );
+    assert.throws(
+      () => validateRenderedArtifacts({ pages: eagerPages, bundle, assets, staticFiles, siteModel: model }),
+      /eagerly loads lazy chunk/,
+    );
+  }
+
+  // 8. Phase 2 active gates: missing mechanics.html, AAA mode isolation violation, and legacy noise all rejected
+  const withoutMechanics = pages.filter((p) => p.path !== "mechanics.html");
+  assert.throws(
+    () =>
+      validateRenderedArtifacts({
+        pages: withoutMechanics,
+        bundle,
+        assets,
+        staticFiles,
+        siteModel: model,
+      }),
+    /Missing required generated page: mechanics\.html/,
+  );
+
+  const calcWithCanvas = pages.map((p) =>
+    p.path === "calculator.html"
+      ? { ...p, html: p.html.replace("</main>", '<canvas data-hero-atmosphere></canvas></main>') }
+      : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: calcWithCanvas, bundle, assets, staticFiles, siteModel: model }),
+    /calculator\.html must not contain <canvas data-hero-atmosphere>/,
+  );
+
+  const guideWithCanvas = pages.map((p) =>
+    p.path === "guide-demoness-s2-gvg-12-20.html"
+      ? { ...p, html: p.html.replace("</main>", '<canvas data-hero-atmosphere></canvas></main>') }
+      : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: guideWithCanvas, bundle, assets, staticFiles, siteModel: model }),
+    /must not contain <canvas data-hero-atmosphere>/,
+  );
+
+  const noisyHtmlPages = pages.map((p) =>
+    p.path === "index.html"
+      ? { ...p, html: p.html.replace("</h1>", "</h1><span data-cipher></span>") }
+      : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: noisyHtmlPages, bundle, assets, staticFiles, siteModel: model }),
+    /banned legacy noise/,
+  );
+
+  // 9. XML extension & sitemap.xml whitelisted, compat stubs use external page-compat CSS + noindex + single canonical
+  assert.ok(BUILT_ALLOWED_EXTENSIONS.has(".xml"), "BUILT_ALLOWED_EXTENSIONS must allow .xml");
+  assert.ok(BUILT_SPECIAL_FILES.has("sitemap.xml"), "BUILT_SPECIAL_FILES must allow sitemap.xml");
+  assert.ok(bundle.compatCssFile?.startsWith("static/page-compat."), "Expected static/page-compat.<hash>.css bundle");
+  for (const stub of ["videos.html", "about.html", "guides.html"]) {
+    const html = pages.find((p) => p.path === stub)?.html || "";
+    assert.ok(!/<style\b/i.test(html), `${stub} must have zero inline <style>`);
+    assert.ok(html.includes(bundle.compatCssHref), `${stub} must link ${bundle.compatCssHref}`);
+    assert.ok(html.includes('<meta name="robots" content="noindex, follow" />'), `${stub} must set noindex, follow`);
+    assert.equal([...html.matchAll(/<link\b[^>]*\brel="canonical"/gi)].length, 1, `${stub} must emit exactly 1 canonical`);
+  }
+
+  // 10. Deterministic buildDate does not drift with wall clock
+  assert.match(resolveDeterministicBuildDate(model), /^\d{4}-\d{2}-\d{2}$/);
+
+  // 11. Phase 1 gates: calculator query link validation, search-index verbatim combo code, sitemap exclusion
+  const badCalcHrefPages = pages.map((p) =>
+    p.path === "gvg.html"
+      ? { ...p, html: `${p.html}<a href="calculator.html?mode=pvp-offense&amp;target=no-such-preset">x</a>` }
+      : p
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages: badCalcHrefPages, bundle, assets, staticFiles, siteModel: model }),
+    /unknown pvp-offense target/,
+  );
+
+  const tamperedSearchBundle = {
+    ...bundle,
+    searchIndexContent: bundle.searchIndexContent.replace(
+      model.singer.combos.items[0].code,
+      "[[TAMPERED000]]",
+    ),
+  };
+  assert.throws(
+    () => validateRenderedArtifacts({ pages, bundle: tamperedSearchBundle, assets, staticFiles, siteModel: model }),
+    /altered verbatim Singer combo code/,
+  );
+
+  const leakySitemapFiles = staticFiles.map((f) =>
+    f.relPath === "sitemap.xml"
+      ? { ...f, content: f.content.replace("</urlset>", "<url><loc>https://zephyr-eyes.com/videos.html</loc></url></urlset>") }
+      : f
+  );
+  assert.throws(
+    () => validateRenderedArtifacts({ pages, bundle, assets, staticFiles: leakySitemapFiles, siteModel: model }),
+    /must exclude compat redirect page: videos\.html/,
+  );
+});
+
 test("build output is limited to disposable directories", async () => {
   assert.equal(await resolveOutputDirectory(), join(projectRoot, "public"));
   assert.equal(await resolveOutputDirectory(".tmp/releases/preview"), join(projectRoot, ".tmp/releases/preview"));
@@ -254,7 +503,7 @@ test("end-to-end buildSite generates validated static site into a disposable rel
   const releaseAbs = join(projectRoot, releaseRel);
   try {
     const result = await buildSite({ root: projectRoot, requestedOutput: releaseRel });
-    assert.ok(result.pageCount >= 15, `Expected at least 15 pages, got ${result.pageCount}`);
+    assert.ok(result.pageCount >= 18, `Expected at least 18 pages (including mechanics.html), got ${result.pageCount}`);
     assert.ok(result.assetCount >= 35, `Expected at least 35 referenced assets, got ${result.assetCount}`);
     const emitted = new Set(result.files.map((f) => f.relPath));
     const gvgGuides = result.siteModel.demoness.gvg.guides;
@@ -262,6 +511,7 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     const demonessGuides = [...gvgGuides, ...pveGuides];
     for (const file of [
       "index.html",
+      "mechanics.html",
       "gvg.html",
       "pve.html",
       "combos.html",
@@ -273,19 +523,32 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       "_headers",
       "_redirects",
       "robots.txt",
+      "sitemap.xml",
       ...LEGACY_SINGER_GUIDE_URLS,
       ...demonessGuides.map((g) => g.url),
     ]) {
       assert.ok(emitted.has(file), `Expected built file missing: ${file}`);
     }
+    assert.ok(result.bundle.cssFile.startsWith("static/core."), "Expected core.<hash>.css");
+    assert.ok(result.bundle.jsFile.startsWith("static/core."), "Expected core.<hash>.js");
     assert.ok(emitted.has(result.bundle.cssFile));
     assert.ok(emitted.has(result.bundle.jsFile));
+    assert.ok(emitted.has(result.bundle.searchJsFile));
     assert.ok(emitted.has(result.bundle.calcCssFile));
     assert.ok(emitted.has(result.bundle.calcJsFile));
+    assert.ok(emitted.has(result.bundle.compatCssFile));
+    assert.ok(emitted.has(result.bundle.searchIndexFile));
+    for (const href of Object.values(result.bundle.pageCssMap || {})) {
+      assert.ok(emitted.has(href), `Missing emitted page CSS bundle: ${href}`);
+    }
+    for (const href of Object.values(result.bundle.pageJsMap || {})) {
+      assert.ok(emitted.has(href), `Missing emitted page JS bundle: ${href}`);
+    }
 
     const { readFile } = await import("node:fs/promises");
-    const [indexHtml, gvgHtml, pveHtml, calcHtml, calcJs, dims] = await Promise.all([
+    const [indexHtml, mechanicsHtml, gvgHtml, pveHtml, calcHtml, calcJs, dims] = await Promise.all([
       readFile(join(releaseAbs, "index.html"), "utf8"),
+      readFile(join(releaseAbs, "mechanics.html"), "utf8"),
       readFile(join(releaseAbs, "gvg.html"), "utf8"),
       readFile(join(releaseAbs, "pve.html"), "utf8"),
       readFile(join(releaseAbs, "calculator.html"), "utf8"),
@@ -299,11 +562,19 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       }))
     );
 
-    for (const marker of ['id="sequence-grimoire"', 'id="pvx-matrix"', 'id="skill-ledger"', "杀机", "灾厄", "特殊技能"]) {
+    for (const marker of ['id="guide-hub"', 'id="tactical-desk"', 'id="pathway-ref"', 'id="sequence-grimoire"', 'id="pvx-matrix"', 'id="skill-ledger"', "杀机", "灾厄", "特殊技能"]) {
       assert.ok(indexHtml.includes(marker), `index.html missing ${marker}`);
     }
-    assert.ok(gvgHtml.includes('id="dual-compare"'), "gvg.html missing #dual-compare");
+    assert.ok(!indexHtml.includes("<video"), "index.html must not embed dual video theater (belongs to mechanics.html)");
+    for (const marker of ['id="keyart-theater"', 'id="sequence-grimoire"', 'id="clip-theater"', 'id="pvx-matrix"', 'id="skill-ledger"', "<video"]) {
+      assert.ok(mechanicsHtml.includes(marker), `mechanics.html missing ${marker}`);
+    }
     assert.ok(gvgHtml.includes('id="section-guides"'), "gvg.html missing #section-guides");
+    assert.ok(gvgHtml.includes('id="dual-compare"'), "gvg.html missing #dual-compare");
+    assert.ok(
+      gvgHtml.indexOf('id="section-guides"') < gvgHtml.indexOf('id="dual-compare"'),
+      "gvg.html must place #section-guides ABOVE #dual-compare (Guide-First layout)",
+    );
     for (const guide of gvgGuides) {
       assert.ok(gvgHtml.includes(guide.url), `gvg.html missing link to ${guide.url}`);
     }
@@ -329,19 +600,31 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       }
     }
 
-    const gvgShellHtml = gvgHtml.split('id="section-guides"')[0];
+    // Scoped mechanics isolation: guide-level terms must NEVER leak into mechanics shells,
+    // mechanics.html, homepage Act IV #pathway-ref, gvg.html #dual-compare, or 0-guide pve.html,
+    // while published guides are legitimately showcased on index.html #guide-hub and gvg.html #section-guides.
+    const pathwayRefStart = indexHtml.indexOf('id="pathway-ref"');
+    const singerPortalStart = indexHtml.indexOf('id="singer-portal"');
+    const indexPathwayRefHtml =
+      pathwayRefStart !== -1 && singerPortalStart > pathwayRefStart
+        ? indexHtml.slice(pathwayRefStart, singerPortalStart)
+        : "";
+    assert.ok(indexPathwayRefHtml.length > 200, "Failed to extract index.html #pathway-ref section");
+    const gvgMechDrawerHtml = gvgHtml.slice(gvgHtml.indexOf('id="dual-compare"'));
     const mechanicsJson = JSON.stringify(result.siteModel.demoness.mechanics);
     const gvgSectionJson = JSON.stringify(result.siteModel.demoness.gvg.section);
     for (const leaked of ["血之花", "拉扯脱战套", "连突抢伤套", "中高战", "小号友好", "低面板小号", "侧翼搅局"]) {
-      assert.ok(!indexHtml.includes(leaked), `index.html must not leak ${leaked}`);
+      assert.ok(!indexPathwayRefHtml.includes(leaked), `index.html #pathway-ref must not leak ${leaked}`);
+      assert.ok(!mechanicsHtml.includes(leaked), `mechanics.html must not leak ${leaked}`);
       assert.ok(!pveHtml.includes(leaked), `pve.html must not leak ${leaked}`);
-      assert.ok(!gvgShellHtml.includes(leaked), `gvg.html shell must not leak ${leaked}`);
+      assert.ok(!gvgMechDrawerHtml.includes(leaked), `gvg.html #dual-compare must not leak ${leaked}`);
       assert.ok(!mechanicsJson.includes(leaked), `demoness.mechanics must not leak ${leaked}`);
       assert.ok(!gvgSectionJson.includes(leaked), `demoness.gvg.section must not leak ${leaked}`);
     }
 
     for (const forbidden of ["白沐", "敛息藏锋", "镜面召唤", "80111", "80211", "断层第一", "贴身核爆", "801 杀机"]) {
       assert.ok(!indexHtml.includes(forbidden), `index.html must not contain ${forbidden}`);
+      assert.ok(!mechanicsHtml.includes(forbidden), `mechanics.html must not contain ${forbidden}`);
       assert.ok(!gvgHtml.includes(forbidden), `gvg.html must not contain ${forbidden}`);
       assert.ok(!pveHtml.includes(forbidden), `pve.html must not contain ${forbidden}`);
       assert.ok(!calcHtml.includes(forbidden), `calculator.html must not contain ${forbidden}`);
@@ -359,15 +642,49 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     const calcRawBytes = Buffer.byteLength(calcJs, "utf8");
     const calcGzipBytes = gzipSync(calcJs).length;
     assert.ok(
-      calcRawBytes <= 340 * 1024,
-      `${result.bundle.calcJsFile} exceeds 340 KB raw budget (${calcRawBytes} bytes)`,
+      calcRawBytes <= 290 * 1024,
+      `${result.bundle.calcJsFile} exceeds 290 KB raw budget (${calcRawBytes} bytes)`,
     );
     assert.ok(
-      calcGzipBytes <= 96 * 1024,
-      `${result.bundle.calcJsFile} exceeds 96 KB gzip budget (${calcGzipBytes} bytes)`,
+      calcGzipBytes <= 72 * 1024,
+      `${result.bundle.calcJsFile} exceeds 72 KB gzip budget (${calcGzipBytes} bytes)`,
     );
+    assert.ok(!calcJs.includes("parsePanelText"), `${result.bundle.calcJsFile} must not bundle lazy importer parser`);
+    assert.ok(!calcJs.includes("calc-import-dialog"), `${result.bundle.calcJsFile} must not bundle lazy import dialog`);
+
+    // Lazy calc-importer bundle assertions
+    assert.ok(result.bundle.calcImporterFile, "Expected fingerprinted lazy calc-importer bundle");
+    assert.ok(emitted.has(result.bundle.calcImporterFile), "Missing emitted calc-importer bundle");
+    const siteJs = await readFile(join(releaseAbs, result.bundle.jsFile), "utf8");
+    const calcImporterJs = await readFile(join(releaseAbs, result.bundle.calcImporterFile), "utf8");
+    const importerRawBytes = Buffer.byteLength(calcImporterJs, "utf8");
+    const importerGzipBytes = gzipSync(calcImporterJs).length;
+    assert.ok(
+      importerRawBytes <= 95 * 1024,
+      `${result.bundle.calcImporterFile} exceeds 95 KB raw budget (${importerRawBytes} bytes)`,
+    );
+    assert.ok(
+      importerGzipBytes <= 26 * 1024,
+      `${result.bundle.calcImporterFile} exceeds 26 KB gzip budget (${importerGzipBytes} bytes)`,
+    );
+    for (const banned of ["白沐", "baimu", "500 评分", "抖音白沐"]) {
+      assert.ok(!calcImporterJs.includes(banned), `${result.bundle.calcImporterFile} must not contain ${banned}`);
+    }
+    assert.ok(!/\bocrRef\b/.test(calcImporterJs), `${result.bundle.calcImporterFile} must not contain standalone ocrRef`);
+    for (const [label, text] of [
+      ["calculator.html", calcHtml],
+      ["index.html", indexHtml],
+      ["gvg.html", gvgHtml],
+      ["pve.html", pveHtml],
+      [result.bundle.jsFile, siteJs],
+    ]) {
+      assert.ok(
+        !text.includes(result.bundle.calcImporterFile),
+        `${label} must not eagerly reference lazy calc-importer chunk`,
+      );
+    }
+
     if (result.bundle.calcOcrRefFile) {
-      const siteJs = await readFile(join(releaseAbs, result.bundle.jsFile), "utf8");
       const ocrRefJs = await readFile(join(releaseAbs, result.bundle.calcOcrRefFile), "utf8");
       assert.ok(emitted.has(result.bundle.calcOcrRefFile));
       assert.ok(
@@ -380,6 +697,7 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       assert.ok(!/\bocrRef\b/.test(ocrRefJs), `${result.bundle.calcOcrRefFile} must not contain standalone ocrRef`);
       assert.ok(!/(?:[A-Za-z]:\\Users\\|file:\/\/)/i.test(ocrRefJs) && !/(?<![:/\w])\/Users\//.test(ocrRefJs));
       for (const [label, text] of [
+        ["calculator.html", calcHtml],
         ["index.html", indexHtml],
         ["gvg.html", gvgHtml],
         ["pve.html", pveHtml],

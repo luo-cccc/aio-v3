@@ -2,19 +2,21 @@ import { icon } from "../icons.mjs";
 import { asArray, escapeAttr, escapeHtml, getComboItems } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
 import { renderComboCard } from "../partials/combo-card.mjs";
+import { buildSeoHeadMeta } from "../../../scripts/lib/search-seo.mjs";
 
 const COMBO_FILTER_TAGS = ["全部", "PVP", "PVE", "GVG"];
 const DEMONESS_FILTER_TAGS = ["全部", "GVG", "PVE", "近战杀机", "远程灾厄"];
 
 export function renderCombosPage(siteModel, buildMeta) {
-  const { site, demoness, singer, byId } = siteModel;
+  const { site, demoness, singer, byId, graph } = siteModel;
   const guideMap =
     byId?.guides instanceof Map
       ? byId.guides
       : new Map(asArray(siteModel.allGuides).map((g) => [g.id, g]));
+  const guidesByComboId = graph?.guidesByComboId || null;
 
   const demonessNotice =
-    demoness?.combos?.notice || "S2 魔女实测完成后，第一批魔女 GVG / PVE 一键辅助连招码将同步更新。";
+    demoness?.combos?.notice || "S2 魔女实测一键连招码持续更新，点击直接复制导入游戏。";
   const demonessBranches = asArray(demoness?.combos?.branches);
   const demonessItems = getComboItems(demoness?.combos);
 
@@ -35,7 +37,7 @@ export function renderCombosPage(siteModel, buildMeta) {
           <h3 class="combo-branch__title" id="branch-title-${escapeAttr(branch.id)}">${escapeHtml(branch.title)}</h3>
           ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
         </div>
-        <div class="combo-ledger">${items.map((c, idx) => renderComboCard(c, { theme: "demoness", guideMap, index: idx, headingTag: "h4" })).join("")}</div>
+        <div class="combo-ledger">${items.map((c, idx) => renderComboCard(c, { theme: "demoness", guideMap, guidesByComboId, index: idx, headingTag: "h4" })).join("")}</div>
       </div>`;
     })
     .join("");
@@ -46,7 +48,7 @@ export function renderCombosPage(siteModel, buildMeta) {
           <div class="band-head band-head--split">
             <div>
               <h2 class="band-title" id="demoness-combos-heading">魔女一键连招库</h2>
-              <p class="band-lead">当前已收录 ${demonessItems.length} 套魔女实测连招码，支持按玩法或「近战杀机 / 远程灾厄」流派快速筛选。</p>
+              <p class="band-lead">当前已收录 ${demonessItems.length} 套魔女实测连招码，支持按玩法或「近战杀机 / 远程灾厄」流派快速筛选，点击直接复制。</p>
             </div>
             <div class="filter-toolbar">
               <div class="filter-bar" role="group" aria-label="按玩法或流派筛选魔女连招码" data-filter-group>
@@ -72,23 +74,18 @@ export function renderCombosPage(siteModel, buildMeta) {
           </div>
         </div>
       </section>`
-    : `<section class="combo-queue-band" id="demoness-combos" aria-label="S2 魔女实测队列与导入说明">
+    : `<section class="combo-queue-band" id="demoness-combos" aria-label="S2 魔女实测队列">
         <div class="container">
           <div class="combo-dispatch-bar">
             <div class="combo-dispatch-bar__queue">
+              <p class="combo-dispatch-bar__text">
+                <strong>魔女「近战杀机 / 远程灾厄」连招实测中</strong>：完成后按流派标签归档于 GVG / PVE 分支；可先核对 <a class="combo-dispatch-bar__link" href="mechanics.html#sequence-grimoire">双流派天赋树</a> 与 <a class="combo-dispatch-bar__link" href="mechanics.html#skill-ledger">技能倍率速查</a>。
+              </p>
               <span class="meta-tag meta-tag--crimson">
                 <span class="meta-dot" aria-hidden="true"></span>
                 <span>S2 实测队列</span>
               </span>
-              <p class="combo-dispatch-bar__text">
-                <strong>魔女「近战杀机 / 远程灾厄」连招实测中</strong>：完成后按流派标签归档于 GVG / PVE 分支；可先核对 <a class="combo-dispatch-bar__link" href="index.html#sequence-grimoire">双流派天赋树</a> 与 <a class="combo-dispatch-bar__link" href="index.html#skill-ledger">技能倍率速查</a>。
-              </p>
             </div>
-            <ol class="combo-steps" aria-label="3 步导入速览">
-              <li class="combo-steps__item"><span class="combo-steps__num tabular-nums">1</span><span>复制连招码</span></li>
-              <li class="combo-steps__item"><span class="combo-steps__num tabular-nums">2</span><span>打开一键辅助</span></li>
-              <li class="combo-steps__item"><span class="combo-steps__num tabular-nums">3</span><span>右下角导入生效</span></li>
-            </ol>
           </div>
         </div>
       </section>`;
@@ -108,14 +105,24 @@ export function renderCombosPage(siteModel, buildMeta) {
           ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
         </div>
         <div class="combo-ledger">
-          ${items.map((c, idx) => renderComboCard(c, { theme: "singer", guideMap, index: idx, headingTag: "h4" })).join("")}
+          ${items.map((c, idx) => renderComboCard(c, { theme: "singer", guideMap, guidesByComboId, index: idx, headingTag: "h4" })).join("")}
         </div>
       </div>`;
     })
     .join("");
 
+  const seo = buildSeoHeadMeta({
+    siteUrl: site?.siteUrl,
+    pagePath: "combos.html",
+    title: `一键连招码｜${site?.profile?.name || "老洛MMO"}`,
+    description: `${demonessNotice} 另完整收纳过往歌颂者 ${singerItems.length} 套一键连招码。`,
+    type: "website",
+    siteName: site?.profile?.name || "老洛MMO",
+    image: "assets/demoness/portal-combo-art.webp",
+  });
+
   const mainHtml = `
-<section class="section-cinema-hero section-cinema-hero--compact-ops" aria-labelledby="combos-hero-title">
+<section class="section-cinema-hero section-cinema-hero--compact-ops" data-scroll-hero aria-labelledby="combos-hero-title">
   <div class="section-cinema-hero__bg" aria-hidden="true">
     <img class="section-cinema-hero__img" src="assets/demoness/portal-combo-art.webp" alt="" width="1280" height="720" fetchpriority="high" decoding="async" />
   </div>
@@ -129,8 +136,13 @@ export function renderCombosPage(siteModel, buildMeta) {
         <span class="meta-dot" aria-hidden="true"></span>
         <span>${demonessItems.length ? `已上线 ${demonessItems.length} 套魔女连招` : "S2 魔女实测同步"}</span>
       </span>
-      <span class="section-hero-count tabular-nums">已收录 ${singerItems.length} 套歌颂者即用连招</span>
-      <a class="section-hero-inline-link" data-magnetic href="index.html#sequence-grimoire">查看双流派与倍率 →</a>
+      <span class="section-hero-count tabular-nums">另含歌颂者 ${singerItems.length} 套经典连招</span>
+      <ol class="combo-steps combo-steps--inline" aria-label="3 步导入速览">
+        <li class="combo-steps__item"><span class="combo-steps__num tabular-nums">1</span><span>复制连招码</span></li>
+        <li class="combo-steps__item"><span class="combo-steps__num tabular-nums">2</span><span>打开一键辅助</span></li>
+        <li class="combo-steps__item"><span class="combo-steps__num tabular-nums">3</span><span>右下角导入生效</span></li>
+      </ol>
+      <a class="section-hero-inline-link" href="mechanics.html#skill-ledger">查看途径技能倍率 →</a>
     </div>
   </div>
 </section>
@@ -180,6 +192,8 @@ ${demonessSectionHtml}
       activeNav: "combos",
       theme: "demoness",
       overlayHeader: true,
+      canonicalHref: seo.canonicalHref,
+      headExtra: seo.headHtml,
       mainHtml,
       ...buildMeta,
     }),

@@ -1,12 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { projectRoot } from "../lib/repository.mjs";
-
-const require = createRequire(import.meta.url);
-const E = require("../../src/js/calculator/engine.js");
+import * as E from "../../src/js/calculator/engine/index.mjs";
 
 async function loadData() {
   const raw = await readFile(join(projectRoot, "content/calculator/s2-data.json"), "utf8");
@@ -448,7 +445,12 @@ test("analyzeStatRow, segment shares, armor penalty severity, survival alerts, a
 
 test("Track 1 safe fixes: parseDivinity guards, armorHCap 3 branches, lastResistCap, monsterResist, PVP overcaps, hygiene scan", async () => {
   const data = await loadData();
-  const engineSrc = await readFile(join(projectRoot, "src/js/calculator/engine.js"), "utf8");
+  const engineDir = join(projectRoot, "src/js/calculator/engine");
+  const engineFiles = (await readdir(engineDir)).filter((f) => f.endsWith(".mjs")).sort();
+  assert.ok(engineFiles.length >= 5, "Expected modular ESM files in src/js/calculator/engine/");
+  const engineSrc = (
+    await Promise.all(engineFiles.map((f) => readFile(join(engineDir, f), "utf8")))
+  ).join("\n");
   const dataSrc = await readFile(join(projectRoot, "content/calculator/s2-data.json"), "utf8");
 
   // 1. parseDivinity invalid-input guards on BOTH attacker & defender

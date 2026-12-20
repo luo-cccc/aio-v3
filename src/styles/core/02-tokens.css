@@ -1,0 +1,130 @@
+/* ==========================================================================
+   core/02-tokens.css — Obsidian War-Codex v2.0 Single Source of Truth Tokens
+   ========================================================================== */
+
+@layer tokens {
+  :root {
+    color-scheme: dark;
+
+    /* 6-Step Obsidian Depth Ladder */
+    --bg-recess: #050609;
+    --bg-void: #07080c;
+    --bg-stage: #0e1017;
+    --bg-panel: #121520;
+    --bg-elevated: #151823;
+    --bg-hover: #1b1f2e;
+    --header-scrolled: rgba(7, 8, 12, 0.90);
+
+    /* Machined Bevels & 3-Tier Silver Hairlines */
+    --bevel-top: rgba(246, 244, 239, 0.08);
+    --bevel-gold: rgba(242, 214, 153, 0.14);
+    --line-hair: rgba(220, 228, 244, 0.12);
+    --line-mid: rgba(220, 228, 244, 0.24);
+    --line-strong: rgba(235, 241, 252, 0.48);
+
+    /* Inks & Warm Archive Inks */
+    --ink-primary: #f6f4ef;
+    --ink-secondary: #d4dae6;
+    --ink-muted: #98a0b3;
+    --ink-dark: #0d0c0a;
+    --ink-secondary-warm: #ddd6c8;
+    --ink-muted-warm: #ada596;
+
+    /* Semantic Signal Palette */
+    --crimson: #b51c39;
+    --crimson-hover: #cc2444;
+    --crimson-soft: rgba(181, 28, 57, 0.14);
+    --crimson-line: rgba(217, 56, 86, 0.48);
+    --crimson-text: #f26d85;
+
+    --jade: #38c996;
+    --jade-soft: rgba(56, 201, 150, 0.14);
+    --jade-line: rgba(56, 201, 150, 0.38);
+
+    --amber-warn: #e09f56;
+    --amber-soft: rgba(224, 159, 86, 0.12);
+    --amber-line: rgba(224, 159, 86, 0.42);
+
+    /* Scoped Singer Champagne Gold */
+    --gold: #d8b46e;
+    --gold-bright: #f2d699;
+    --gold-soft: rgba(216, 180, 110, 0.12);
+    --gold-line: rgba(216, 180, 110, 0.34);
+    --bg-singer: #0d0c0a;
+    --bg-singer-stage: #14120f;
+    --bg-singer-elevated: #1c1914;
+
+    /* Single-Layer Specular Sheen */
+    --sheen-silver: rgba(246, 244, 239, 0.09);
+    --sheen-gold: rgba(242, 214, 153, 0.11);
+    --sheen-surface: var(--sheen-silver);
+
+    /* Semantic Theme Mapping */
+    --accent: var(--crimson);
+    --accent-hover: var(--crimson-hover);
+    --accent-soft: var(--crimson-soft);
+    --accent-line: var(--crimson-line);
+    --bevel-surface: var(--bevel-top);
+    --focus-ring: var(--ink-primary);
+
+    /* 5-Stop Radii & Elevation */
+    --r-none: 0px;
+    --r-sharp: 2px;
+    --r-ctrl: 4px;
+    --r-media: 8px;
+    --r-pill: 999px;
+    --shadow-header: 0 12px 32px -12px rgba(0, 0, 0, 0.72);
+    --shadow-dialog: 0 28px 72px -16px rgba(0, 0, 0, 0.88);
+
+    /* Layout & Motion */
+    --header-h: 56px;
+    --header-h-scrolled: 52px;
+    --max-w: 1360px;
+    --article-max-w: 1180px;
+    --gutter: clamp(16px, 4vw, 56px);
+    --band-space: clamp(56px, 7vw, 100px);
+    --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    --t-fast: 160ms;
+    --t-mid: 320ms;
+    --t-slow: 520ms;
+
+    /* Typography Stacks & Dual-Track Type Scale */
+    --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
+    --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    --font-mono: Consolas, "SFMono-Regular", monospace;
+
+    --t-display: clamp(2.5rem, 5.2vw, 4.75rem);
+    --t-page-title: clamp(1.85rem, 3.6vw, 2.85rem);
+    --t-article-h1: clamp(1.75rem, 2.85vw, 2.45rem);
+    --t-band-h2: clamp(1.45rem, 2.3vw, 2.05rem);
+    --t-article-h3: 1.25rem;
+    --t-lead: 1.0625rem;
+    --t-body: 1rem;
+    --t-ui-h2: 1.25rem;
+    --t-ui-kpi-lg: 1.875rem;
+    --t-ui-kpi-sm: 1.375rem;
+    --t-label: 0.875rem;
+    --t-caption: 0.8125rem;
+    --t-micro: 0.75rem;
+    --t-code: 0.8125rem;
+  }
+
+  [data-theme="singer"],
+  .archive-scope,
+  .stage-band--archive {
+    --accent: var(--gold);
+    --accent-hover: var(--gold-bright);
+    --accent-soft: var(--gold-soft);
+    --accent-line: var(--gold-line);
+    --bevel-surface: var(--bevel-gold);
+    --focus-ring: var(--gold-bright);
+    --ink-secondary: var(--ink-secondary-warm);
+    --ink-muted: var(--ink-muted-warm);
+    --sheen-surface: var(--sheen-gold);
+  }
+
+  [data-theme="singer"] {
+    --header-scrolled: rgba(13, 12, 10, 0.92);
+  }
+}

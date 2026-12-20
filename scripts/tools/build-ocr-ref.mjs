@@ -3,7 +3,7 @@
    build-ocr-ref.mjs — Offline Clean-Room Glyph Template Calibration Builder
    Reads user-supplied panel screenshots + a JSON manifest via CLI args,
    decodes images to RGBA via local Python Pillow (no third-party npm deps),
-   extracts normalized glyph vectors using importer.js's exact scanBands/glyph
+   extracts normalized glyph vectors using ocr-core.mjs's exact scanBands/glyph
    pipeline, and emits src/js/calculator/ocr-ref.js (window.__LAOLUO_CALC_OCR_REF__).
 
    Usage:
@@ -11,12 +11,16 @@
    ========================================================================== */
 import { readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-
-const require = createRequire(import.meta.url);
-const IMP = require("../../src/js/calculator/importer.js");
+import {
+  MAX_SAMPLE_HEIGHT,
+  MAX_SAMPLE_WIDTH,
+  affinity,
+  glyph,
+  runs,
+  scanBands,
+} from "../../src/js/calculator/importer/ocr-core.mjs";
 
 function parseArgs(argv) {
   let manifestPath = "";
@@ -29,7 +33,7 @@ function parseArgs(argv) {
   return { manifestPath: resolve(manifestPath), outPath: resolve(outPath) };
 }
 
-function decodeRgba(filePath, maxW = IMP.MAX_SAMPLE_WIDTH || 1700, maxH = IMP.MAX_SAMPLE_HEIGHT || 3500) {
+function decodeRgba(filePath, maxW = MAX_SAMPLE_WIDTH || 1700, maxH = MAX_SAMPLE_HEIGHT || 3500) {
   const py = [
     "import sys",
     "from PIL import Image",
@@ -54,7 +58,7 @@ function decodeRgba(filePath, maxW = IMP.MAX_SAMPLE_WIDTH || 1700, maxH = IMP.MA
 }
 
 function buildMaskForCell(imageData, th = 108) {
-  return IMP.scanBands(imageData, th, "auto");
+  return scanBands(imageData, th, "auto");
 }
 
 function extractColRow(scan, x0, x1, y0, y1, minRowPx = 6) {
@@ -66,12 +70,12 @@ function extractColRow(scan, x0, x1, y0, y1, minRowPx = 6) {
     for (let x = x0; x < x1; x += 1) if (A[rb + x] > 0) c += 1;
     cnt[y - y0] = c;
   }
-  const r = IMP.runs(0, y1 - y0, (i) => cnt[i] >= minRowPx, 1)
+  const r = runs(0, y1 - y0, (i) => cnt[i] >= minRowPx, 1)
     .filter(([a, b]) => b - a >= 12)
     .sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
   if (!r) return null;
   const y = y0 + r[0], b = y0 + r[1];
-  const spans = IMP.runs(x0, x1, (x) => {
+  const spans = runs(x0, x1, (x) => {
     for (let z = y; z < b; z += 1) if (A[z * W + x] > 0) return true;
     return false;
   });
@@ -128,7 +132,7 @@ function selectDiverse(tpls, maxKeep = 2) {
       let a = 0, b = 1, worst = 2;
       for (let i = 0; i < grp.length; i += 1) {
         for (let j = i + 1; j < grp.length; j += 1) {
-          const s = IMP.affinity(grp[i], grp[j]);
+          const s = affinity(grp[i], grp[j]);
           if (s < worst) { worst = s; a = i; b = j; }
         }
       }
@@ -137,7 +141,7 @@ function selectDiverse(tpls, maxKeep = 2) {
       } else {
         const cA = [], cB = [];
         for (const t of grp) {
-          if (IMP.affinity(t, grp[a]) >= IMP.affinity(t, grp[b])) cA.push(t);
+          if (affinity(t, grp[a]) >= affinity(t, grp[b])) cA.push(t);
           else cB.push(t);
         }
         out.push(roundTpl(averageTemplates(cA)));
@@ -187,7 +191,7 @@ function buildRefFromManifest(manifest, onlyImages = null) {
       const valBlk = cell.blocks[valIdx];
       if (!row.skipLabel) {
         const chars = row.chars;
-        const g = IMP.glyph(scan, cell, lblBlk, chars * 10, 13);
+        const g = glyph(scan, cell, lblBlk, chars * 10, 13);
         addWord(row.key, g);
       }
       if (row.tokens && row.tokens.length) {
@@ -199,7 +203,7 @@ function buildRefFromManifest(manifest, onlyImages = null) {
         for (let i = 0; i < parts.length; i += 1) {
           const ch = row.tokens[i];
           if (ch === "." || ch === "-") continue;
-          const g = IMP.glyph(scan, cell, parts[i], 12, 16);
+          const g = glyph(scan, cell, parts[i], 12, 16);
           addNum(ch, g);
         }
       }

@@ -1,14 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import vm from "node:vm";
 import { gzipSync } from "node:zlib";
-import { bundleStaticCode } from "../lib/bundler.mjs";
+import { bundleSiteCss } from "../lib/css-bundler.mjs";
+import { assertJsCspSafe, bundleJsEntry } from "../lib/js-bundler.mjs";
 import { projectRoot } from "../lib/repository.mjs";
-
-const require = createRequire(import.meta.url);
-const I = require("../../src/js/calculator/importer.js");
+import * as I from "../../src/js/calculator/importer/index.mjs";
+import * as OCR_CORE from "../../src/js/calculator/importer/ocr-core.mjs";
 
 function byKey(result) {
   return Object.fromEntries(result.items.map((it) => [it.key, it]));
@@ -591,15 +592,24 @@ test("rail-aligned OCR & local quantile binarization handle dark, low-contrast, 
   assert.equal(tcMap.armorBreak, "79", `Expected armorBreak=79 in 2-col panel, got ${JSON.stringify(tcMap)}`);
 });
 
-test("importer.js & bundle meet CSP, zero-DOM, IP, legacy wording, and bundle-size gates", async () => {
-  const importerSrc = await readFile(join(projectRoot, "src/js/calculator/importer.js"), "utf8");
+test("modular importer, build-ocr-ref.mjs, and split ESM bundles meet CSP, zero-DOM, IP, legacy wording, and budget gates", async () => {
+  const pureRelPaths = [
+    "src/js/calculator/state/field-specs.mjs",
+    "src/js/calculator/importer/constants.mjs",
+    "src/js/calculator/importer/text-parser.mjs",
+    "src/js/calculator/importer/ocr-core.mjs",
+    "src/js/calculator/importer/index.mjs",
+  ];
+  const pureSrc = (
+    await Promise.all(pureRelPaths.map((rel) => readFile(join(projectRoot, rel), "utf8")))
+  ).join("\n");
   const headers = await readFile(join(projectRoot, "src/static/_headers"), "utf8");
 
   // CSP stays locked down (no blob:)
   assert.ok(headers.includes("img-src 'self' data:"));
   assert.ok(headers.includes("script-src 'self'"));
 
-  // Zero dangerous APIs, DOM refs, network calls, or forbidden identifiers in importer.js
+  // Zero dangerous APIs, DOM refs, network calls, or forbidden identifiers in pure importer modules
   for (const forbidden of [
     "innerHTML",
     "outerHTML",
@@ -620,7 +630,7 @@ test("importer.js & bundle meet CSP, zero-DOM, IP, legacy wording, and bundle-si
     "抖音白沐",
     "ocrRef",
   ]) {
-    assert.ok(!importerSrc.includes(forbidden), `importer.js must not contain ${forbidden}`);
+    assert.ok(!pureSrc.includes(forbidden), `pure importer modules must not contain ${forbidden}`);
   }
 
   // Zero legacy wording in ANY emitted output label, warning, reason, or skipped note
@@ -640,22 +650,103 @@ test("importer.js & bundle meet CSP, zero-DOM, IP, legacy wording, and bundle-si
     assert.ok(!outSamples.includes(oldTerm), `Output text must not emit legacy term '${oldTerm}'`);
   }
 
-  // Bundle check: importer <= 36 KB raw / 12 KB gzip; calculator.js <= 340 KB raw / 96 KB gzip; site.js untouched
-  const importerRawBytes = Buffer.byteLength(importerSrc, "utf8");
-  const importerGzipBytes = gzipSync(importerSrc).length;
-  assert.ok(importerRawBytes <= 36 * 1024, `importer.js exceeds 36 KB raw (${importerRawBytes} bytes)`);
-  assert.ok(importerGzipBytes <= 12 * 1024, `importer.js exceeds 12 KB gzip (${importerGzipBytes} bytes)`);
+  // Verify ocr-core.mjs export contract & migrated build-ocr-ref.mjs CLI tool
+  for (const sym of ["scanBands", "runs", "glyph", "affinity", "MAX_SAMPLE_WIDTH", "MAX_SAMPLE_HEIGHT"]) {
+    assert.ok(sym in OCR_CORE, `ocr-core.mjs must export ${sym}`);
+  }
+  const ocrToolPath = join(projectRoot, "scripts/tools/build-ocr-ref.mjs");
+  const toolCheck = spawnSync(process.execPath, ["--check", ocrToolPath], { encoding: "utf8" });
+  assert.equal(toolCheck.status, 0, `build-ocr-ref.mjs syntax check failed: ${toolCheck.stderr}`);
+  const ocrToolMod = await import("../tools/build-ocr-ref.mjs");
+  assert.equal(typeof ocrToolMod.buildRefFromManifest, "function");
+  assert.equal(typeof ocrToolMod.encodeRefCompact, "function");
 
-  const bundle = await bundleStaticCode(projectRoot);
-  assert.ok(bundle.calcJsContent.includes("CALC_IMPORTER"));
-  assert.ok(bundle.calcJsContent.includes("ocrRefHref"));
-  assert.ok(!bundle.jsContent.includes("CALC_IMPORTER"), "site.js must carry zero importer bytes");
-  assert.ok(bundle.calcCssContent.includes(".calc-import-paste[hidden],.calc-import-ocr[hidden]{display:none;}"));
-  assert.ok(bundle.calcCssContent.includes(".calc-import-file-btn:has(:focus-visible)"));
-  assert.ok(bundle.calcCssContent.includes("body:has(.calc-import-dialog[open]) .calc-mobile-bar"));
-  assert.ok(bundle.cssContent.includes(".mobile-drawer{") && bundle.cssContent.includes("background:var(--bg-void);"));
-  const calcRawBytes = Buffer.byteLength(bundle.calcJsContent, "utf8");
-  const calcGzipBytes = gzipSync(bundle.calcJsContent).length;
-  assert.ok(calcRawBytes <= 340 * 1024, `calculator.js exceeds 340 KB raw (${calcRawBytes} bytes)`);
-  assert.ok(calcGzipBytes <= 96 * 1024, `calculator.js exceeds 96 KB gzip (${calcGzipBytes} bytes)`);
+  // Bundle both split ESM entries with js-bundler.mjs and verify budgets, CSP, isolation & Classic IIFE syntax
+  const s2DataObj = JSON.parse(await readFile(join(projectRoot, "content/calculator/s2-data.json"), "utf8"));
+  const [mainEntry, importerEntry, cssBundle] = await Promise.all([
+    bundleJsEntry({
+      entryPath: "src/js/calculator/index.entry.mjs",
+      root: projectRoot,
+      outputPrefix: "calculator",
+    }),
+    bundleJsEntry({
+      entryPath: "src/js/calculator/importer/index.entry.mjs",
+      root: projectRoot,
+      outputPrefix: "calc-importer",
+      globalAssign: "__LAOLUO_CALC_IMPORTER__",
+    }),
+    bundleSiteCss(projectRoot),
+  ]);
+
+  const calcJsWithBootstrap = `(function () {\n"use strict";\nwindow.__LAOLUO_CALC_BOOTSTRAP__ = { data: ${JSON.stringify(s2DataObj)}, importerHref: ${JSON.stringify(importerEntry.href)}, ocrRefHref: "static/calc-ocr-ref.00000000.js" };\n${mainEntry.code}\n})();\n`;
+  assertJsCspSafe(calcJsWithBootstrap, "static/calculator.js");
+  assertJsCspSafe(importerEntry.code, "static/calc-importer.js");
+
+  // Main bundle must NOT eagerly bundle importer algorithm or import dialog
+  assert.ok(!mainEntry.code.includes("parsePanelText"), "calculator.js must not bundle parsePanelText");
+  assert.ok(!mainEntry.code.includes("readPanel"), "calculator.js must not bundle readPanel");
+  assert.ok(!mainEntry.code.includes("calc-import-dialog"), "calculator.js must not bundle import dialog");
+  assert.ok(mainEntry.code.includes("importerHref"), "calculator.js must consume bootstrap.importerHref");
+  assert.ok(mainEntry.code.includes("ocrRefHref"), "calculator.js must consume bootstrap.ocrRefHref");
+  assert.ok(mainEntry.code.includes("__LAOLUO_CALC_IMPORTER__"), "calculator.js must load window.__LAOLUO_CALC_IMPORTER__");
+
+  // Importer bundle must execute cleanly in Classic VM and register window.__LAOLUO_CALC_IMPORTER__
+  const sandbox = { window: {} };
+  vm.runInNewContext(importerEntry.code, sandbox);
+  const lazyApi = sandbox.window.__LAOLUO_CALC_IMPORTER__;
+  assert.equal(typeof lazyApi?.parsePanelText, "function");
+  assert.equal(typeof lazyApi?.readPanel, "function");
+  assert.equal(typeof lazyApi?.openImportDialog, "function");
+  assert.equal(typeof lazyApi?.handlePasteImage, "function");
+
+  // Classic script `node --check` on both emitted bundles
+  await mkdir(join(projectRoot, ".tmp"), { recursive: true });
+  const tmpDir = await mkdtemp(join(projectRoot, ".tmp/calc-bundle-check-"));
+  try {
+    const mainTmp = join(tmpDir, "calculator.js");
+    const impTmp = join(tmpDir, "calc-importer.js");
+    await writeFile(mainTmp, calcJsWithBootstrap, "utf8");
+    await writeFile(impTmp, importerEntry.code, "utf8");
+    assert.equal(spawnSync(process.execPath, ["--check", mainTmp], { encoding: "utf8" }).status, 0);
+    assert.equal(spawnSync(process.execPath, ["--check", impTmp], { encoding: "utf8" }).status, 0);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+    await rmdir(join(projectRoot, ".tmp")).catch(() => {});
+  }
+
+  // Zero forbidden identifiers in either emitted bundle
+  for (const [label, text] of [
+    ["calculator.js", calcJsWithBootstrap],
+    ["calc-importer.js", importerEntry.code],
+  ]) {
+    assert.ok(!/\bocrRef\b/.test(text), `${label} must not contain standalone ocrRef`);
+    for (const bad of ["URL.createObjectURL", "blob:", "fetch(", "白沐", "baimu", "500 评分", "抖音白沐"]) {
+      assert.ok(!text.includes(bad), `${label} must not contain ${bad}`);
+    }
+  }
+
+  // Phase 1 strict size budgets:
+  // - pure importer core (readable multi-line ESM) <= 44 KB raw / 14 KB gzip
+  // - lazy calc-importer.js <= 95 KB raw / 26 KB gzip
+  // - main calculator.js (with s2-data bootstrap) <= 290 KB raw / 72 KB gzip
+  const pureRawBytes = Buffer.byteLength(pureSrc, "utf8");
+  const pureGzipBytes = gzipSync(pureSrc).length;
+  assert.ok(pureRawBytes <= 44 * 1024, `pure importer modules exceed 44 KB raw (${pureRawBytes} bytes)`);
+  assert.ok(pureGzipBytes <= 14 * 1024, `pure importer modules exceed 14 KB gzip (${pureGzipBytes} bytes)`);
+
+  const impRawBytes = Buffer.byteLength(importerEntry.code, "utf8");
+  const impGzipBytes = gzipSync(importerEntry.code).length;
+  assert.ok(impRawBytes <= 95 * 1024, `calc-importer.js exceeds 95 KB raw (${impRawBytes} bytes)`);
+  assert.ok(impGzipBytes <= 26 * 1024, `calc-importer.js exceeds 26 KB gzip (${impGzipBytes} bytes)`);
+
+  const calcRawBytes = Buffer.byteLength(calcJsWithBootstrap, "utf8");
+  const calcGzipBytes = gzipSync(calcJsWithBootstrap).length;
+  assert.ok(calcRawBytes <= 290 * 1024, `calculator.js exceeds 290 KB raw (${calcRawBytes} bytes)`);
+  assert.ok(calcGzipBytes <= 72 * 1024, `calculator.js exceeds 72 KB gzip (${calcGzipBytes} bytes)`);
+
+  // CSS contracts remain intact
+  assert.ok(cssBundle.calcCssContent.includes(".calc-import-paste[hidden],.calc-import-ocr[hidden]{display:none;}"));
+  assert.ok(cssBundle.calcCssContent.includes(".calc-import-file-btn:has(:focus-visible)"));
+  assert.ok(cssBundle.calcCssContent.includes("body:has(.calc-import-dialog[open]) .calc-mobile-bar"));
+  assert.ok(cssBundle.cssContent.includes(".mobile-drawer{") && cssBundle.cssContent.includes("background:var(--bg-void);"));
 });

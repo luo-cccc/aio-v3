@@ -2,14 +2,29 @@ import { icon } from "../icons.mjs";
 import { asArray, escapeAttr, escapeHtml, safeHref } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
 
-function renderCompatStub({ site, title, targetHref, targetLabel, lead, bodyHtml, cssHref, jsHref, buildDate }) {
+function renderCompatStub({
+  site,
+  title,
+  targetHref,
+  targetLabel,
+  lead,
+  bodyHtml,
+  cssHref,
+  jsHref,
+  extraCss = [],
+  extraJs = [],
+  compatCssHref = "",
+  searchIndexHref = "",
+  searchJsHref = "",
+  buildDate,
+}) {
   const safeTarget = safeHref(targetHref, "index.html");
-  const headExtra = `<meta http-equiv="refresh" content="0; url=${escapeAttr(safeTarget)}" />
-  <link rel="canonical" href="${escapeAttr(safeTarget)}" />
-  <style>@view-transition{navigation:none;}</style>`;
+  const siteUrl = String(site?.siteUrl || "https://zephyr-eyes.com").replace(/\/+$/, "");
+  const headExtra = `<meta http-equiv="refresh" content="0; url=${escapeAttr(safeTarget)}" />`;
+  const mergedCss = extraCss.length ? extraCss : compatCssHref ? [compatCssHref] : [];
 
   const mainHtml = `<section class="compat-stage" aria-labelledby="compat-heading">
-    <div class="compat-panel">
+    <div class="compat-panel" data-brackets>
       <h1 class="compat-panel__title" id="compat-heading">${escapeHtml(title)}</h1>
       <div class="compat-panel__meta">
         <span class="meta-tag meta-tag--crimson">
@@ -38,7 +53,13 @@ function renderCompatStub({ site, title, targetHref, targetLabel, lead, bodyHtml
     overlayHeader: false,
     cssHref,
     jsHref,
+    extraCss: mergedCss,
+    extraJs,
+    searchIndexHref,
+    searchJsHref,
     buildDate,
+    canonicalHref: `${siteUrl}/index.html`,
+    robots: "noindex, follow",
     headExtra,
     mainHtml,
   });

@@ -2,7 +2,8 @@ import { escapeAttr, escapeHtml, safeHref } from "../escape.mjs";
 
 /**
  * Obsidian hairline-silver creator signature plaque anchored in the Hero stage.
- * Renders crisp 88x88 laoluo-avatar.jpg without bulky white mat or duplicate WeChat bar.
+ * Renders crisp original monochrome ink laoluo-avatar.jpg (72x72 Desktop / 56x56 Mobile)
+ * with subtle damped 3D tilt (<= ±4°) and etched silver corner brackets.
  */
 export function renderCreatorSigil(profile, activeClass) {
   const avatarSrc = safeHref(profile?.avatar || "assets/laoluo-avatar.jpg");
@@ -16,13 +17,13 @@ export function renderCreatorSigil(profile, activeClass) {
       class="creator-sigil__img"
       src="${escapeAttr(avatarSrc)}"
       alt="${escapeAttr(name)} 黑白手绘头像"
-      width="80"
-      height="80"
+      width="72"
+      height="72"
       decoding="async"
     />
   </div>
   <div class="creator-sigil__info">
-    <p class="creator-sigil__name">${escapeHtml(name)}<span class="creator-sigil__role"> · 实战主理</span></p>
+    <p class="creator-sigil__name">${escapeHtml(name)}</p>
     <p class="creator-sigil__season">${escapeHtml(season)}</p>
     <p class="creator-sigil__specialty">${escapeHtml(specialty)}</p>
   </div>

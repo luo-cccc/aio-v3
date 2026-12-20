@@ -1,0 +1,44 @@
+/* ==========================================================================
+   core/06-components.css — Minimal Shared Hero Helpers & Core Utilities
+   ========================================================================== */
+
+@layer components {
+  .section-hero-count {
+    color: var(--ink-muted);
+    font-size: var(--t-caption);
+  }
+
+  .section-hero-inline-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink-primary);
+    font-size: var(--t-caption);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--accent-line);
+    text-underline-offset: 4px;
+  }
+
+  .section-hero-inline-link:hover {
+    text-decoration-color: var(--accent);
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}

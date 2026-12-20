@@ -1,0 +1,625 @@
+/* ui/app.mjs — S2 Unified Attribute Calculator Application Orchestrator. */
+
+import { num } from "../engine/math.mjs";
+import { evalCombat } from "../engine/combat.mjs";
+import { MODE_LABELS, OPP_ATK_KEYS, OPP_DEF_KEYS, clone, sanitizeMap } from "../state/schema.mjs";
+import {
+  findDungeon,
+  findPathway,
+  loadStoredState,
+  resolveOpponentAtk,
+  resolveOpponentDef,
+  saveStoredState,
+} from "../state/store.mjs";
+import { resolveStartupState, restoreViewSnapshot } from "../state/preset-query.mjs";
+import { bindTablistKeys, el } from "./dom.mjs";
+import { renderBanners } from "./banners.mjs";
+import { renderToolbar, syncTargetChrome } from "./toolbar.mjs";
+import { renderInputColumn, renderPanelNoticeInto } from "./inputs.mjs";
+import { renderDiagnostics, renderKpiStrip } from "./result-kpi.mjs";
+import { renderChoicePk, renderOnePctTable } from "./result-table.mjs";
+import { renderHardBars, renderProbsAndTiers, renderSimBlock } from "./result-sim.mjs";
+import { getLibraryBaselineForMode, renderABCompare } from "./result-ab.mjs";
+import { createMobileBarController } from "./mobile-bar.mjs";
+import { createImporterLoader } from "./importer-loader.mjs";
+
+export function mountCalculatorApp(rootEl, bootstrap) {
+  if (!rootEl || !bootstrap || !bootstrap.data) return null;
+
+  const DATA = bootstrap.data;
+  const OCR_REF_HREF = typeof bootstrap.ocrRefHref === "string" ? bootstrap.ocrRefHref : "";
+  const IMPORTER_HREF = typeof bootstrap.importerHref === "string" ? bootstrap.importerHref : "";
+  const GUIDES_MAP = bootstrap.guides && typeof bootstrap.guides === "object" ? bootstrap.guides : null;
+  const PVP_DEFAULT_DIVINITY = Number.isFinite(Number(DATA.pvpDefaultDivinity))
+    ? Number(DATA.pvpDefaultDivinity)
+    : 37;
+
+  const stored = loadStoredState(DATA);
+  const startup = resolveStartupState({
+    hash: typeof window !== "undefined" ? window.location.hash : "",
+    search: typeof window !== "undefined" ? window.location.search : "",
+    storedState: stored,
+    data: DATA,
+    guides: GUIDES_MAP,
+  });
+
+  const importerLoader = createImporterLoader({
+    importerHref: IMPORTER_HREF,
+    preloaded: bootstrap.importer || null,
+  });
+
+  const app = {
+    rootEl,
+    data: DATA,
+    ocrRefHref: OCR_REF_HREF,
+    importerHref: IMPORTER_HREF,
+    pvpDefaultDivinity: PVP_DEFAULT_DIVINITY,
+    state: startup.state,
+    dom: {},
+    ui: {
+      activeTab: "choose",
+      activeSimTab: "pair1",
+      activeStepStat: { offense: "pd", defense: "def" },
+      selectedStepIdx: 1,
+      showAllDiags: false,
+      leftTab: "mine",
+      panelDrawer: null,
+      panelNotice: null,
+      atkAvgOpen: false,
+      advOpen: false,
+      oppAdvOpen: false,
+      mainRefOpen: false,
+      driftOpen: false,
+      copyStatusText: "",
+      copyTimer: null,
+      activePanelTargetKey: null,
+      prefillShareText: "",
+      importDialogOpen: false,
+      isSampleBannerVisible: startup.isSampleBannerVisible,
+      isUsingDefaultOffenseSample: startup.isUsingDefaultOffenseSample,
+      isPreviewBannerVisible: startup.isPreviewBannerVisible,
+      savedBeforePreview: startup.savedBeforePreview,
+      activePreset: startup.activePreset,
+      hasPersistedInSession: false,
+      importUndoByTarget: {
+        myOffense: null,
+        myDefense: null,
+        oppDef: null,
+        oppAtk: null,
+      },
+      choiceMode: "swap",
+      choiceState: {
+        offense: { aKey: "pd", aAmt: 150, bKey: "crit", bAmt: 180 },
+        defense: { aKey: "maxHp", aAmt: 3000, bKey: "def", bAmt: 400 },
+      },
+    },
+    persist() {
+      if (!app.ui.isPreviewBannerVisible) {
+        saveStoredState(app.state);
+        app.ui.hasPersistedInSession = true;
+      }
+    },
+    announceStatus(msg) {
+      if (!app.dom.liveStatus) return;
+      app.dom.liveStatus.textContent = app.dom.liveStatus.textContent === msg ? `${msg}\u00A0` : msg;
+    },
+    renderBanners() {
+      renderBanners(app);
+    },
+    renderToolbar() {
+      renderToolbar(app);
+    },
+    renderInputColumn() {
+      renderInputColumn(app);
+    },
+    renderPanelNoticeInto(slot, targetKey) {
+      renderPanelNoticeInto(app, slot, targetKey);
+    },
+    syncTargetChrome() {
+      syncTargetChrome(app);
+    },
+    renderResultColumn() {
+      renderResultColumn();
+    },
+    syncMobileBarVisibility() {
+      mobileBarCtrl.syncMobileBarVisibility();
+    },
+    restorePresetView() {
+      if (!app.ui.activePreset) return;
+      const shouldPersist = Boolean(
+        app.ui.activePreset.hasStoredStats ||
+          !app.ui.isUsingDefaultOffenseSample ||
+          app.ui.hasPersistedInSession,
+      );
+      const prevView = app.ui.activePreset.previousView;
+      app.state = restoreViewSnapshot(app.state, prevView, DATA, {
+        isUsingDefaultOffenseSample: app.ui.isUsingDefaultOffenseSample,
+      });
+      app.ui.activePreset = null;
+      if (app.state.mode === "pve") app.ui.leftTab = "mine";
+      app.ui.panelDrawer = null;
+      app.ui.panelNotice = null;
+      if (shouldPersist) app.persist();
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      } catch {}
+      app.renderBanners();
+      app.renderToolbar();
+      app.renderInputColumn();
+      app.renderResultColumn();
+      app.announceStatus("已恢复上次计算器视角");
+    },
+    dismissPresetBanner() {
+      app.ui.activePreset = null;
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      } catch {}
+      app.renderBanners();
+    },
+    openImportDialog(opts) {
+      return requestOpenImportDialog(opts);
+    },
+  };
+
+  const mobileBarCtrl = createMobileBarController(app);
+
+  function buildCombatInputs(s = app.state) {
+    if (s.mode === "pve") {
+      const dungeon = findDungeon(DATA, s.dungeonId);
+      const pw = findPathway(DATA, s.myPathway);
+      const attacker = { ...s.myOffense };
+      if (attacker.skillLv === undefined) attacker.skillLv = 70;
+      const defender = {
+        combatLv: dungeon.combatLv,
+        def: dungeon.def,
+        block: dungeon.block,
+        antiCrit: dungeon.antiCrit,
+        critDmgRed: dungeon.critDmgRed,
+        armor: dungeon.armor,
+        skResist: dungeon.skResist,
+        monsterCut: dungeon.monsterCut,
+      };
+      return {
+        side: "offense",
+        mode: "pve",
+        attacker,
+        defender,
+        pathway: pw,
+        pathwayMul: pw.mul,
+        targetLabel: dungeon.name,
+        maxHp: 0,
+      };
+    }
+
+    if (s.mode === "pvp-offense") {
+      const oppDef = resolveOpponentDef(DATA, s);
+      const pw = findPathway(DATA, s.myPathway);
+      const attacker = { ...s.myOffense };
+      if (attacker.skillLv === undefined) attacker.skillLv = 70;
+      if (attacker.divinity === undefined) attacker.divinity = PVP_DEFAULT_DIVINITY;
+      const defender = { ...oppDef.stats };
+      return {
+        side: "offense",
+        mode: "pvp",
+        attacker,
+        defender,
+        pathway: pw,
+        pathwayMul: pw.mul,
+        targetLabel: oppDef.label,
+        maxHp: 0,
+      };
+    }
+
+    const oppAtk = resolveOpponentAtk(DATA, s);
+    const atkPw = findPathway(DATA, oppAtk.pathwayId);
+    const attacker = { ...oppAtk.stats };
+    if (attacker.skillLv === undefined) attacker.skillLv = 70;
+    const defender = { ...s.myDefense };
+    if (defender.divinity === undefined) defender.divinity = PVP_DEFAULT_DIVINITY;
+    return {
+      side: "defense",
+      mode: "pvp",
+      attacker,
+      defender,
+      pathway: atkPw,
+      pathwayMul: atkPw.mul,
+      targetLabel: oppAtk.label,
+      maxHp: num(s.myDefense.maxHp, 0),
+    };
+  }
+
+  function isReadyForDisplay(ctx) {
+    if (ctx.side === "offense") {
+      return num(ctx.attacker.atk, 0) > 0;
+    }
+    return num(ctx.defender.def, 0) > 0 || num(ctx.defender.armor, 0) > 0 || num(ctx.maxHp, 0) > 0;
+  }
+
+  function renderResultColumn() {
+    app.dom.resultCol.replaceChildren();
+    const ctx = buildCombatInputs();
+    const ready = isReadyForDisplay(ctx);
+
+    if (!ready) {
+      const empty = el("div", "calc-empty");
+      empty.appendChild(
+        el(
+          "h2",
+          "calc-empty__title",
+          ctx.side === "offense" ? "先填上你的攻击数值" : "先填上你的防御属性",
+        ),
+      );
+      empty.appendChild(
+        el(
+          "p",
+          "calc-empty__desc",
+          ctx.side === "offense"
+            ? "空格按 0 算。填好就能实时看伤害、概率和词条换算，也可以点左侧「载入方案 / 示例」先试玩。"
+            : "填入防御、护甲或最大生命值即可测算承伤与生存收益，也可以点左侧「载入方案 / 示例」先试玩。",
+        ),
+      );
+      app.dom.resultCol.appendChild(empty);
+      mobileBarCtrl.updateMobileBar(null, ctx, false);
+      return;
+    }
+
+    const res = evalCombat({
+      mode: ctx.mode,
+      attacker: ctx.attacker,
+      defender: ctx.defender,
+      pathwayMul: ctx.pathwayMul,
+      combatTable: DATA.combat,
+    });
+
+    app.dom.resultCol.appendChild(renderKpiStrip(res, ctx));
+    app.dom.resultCol.appendChild(renderDiagnostics(app, res, ctx));
+
+    const tabBar = el("div", "calc-tabs");
+    tabBar.setAttribute("role", "tablist");
+    tabBar.setAttribute("aria-label", "分析结果视图");
+    const hasCompareActive = Boolean(
+      app.state.snapshotA[app.state.mode] || getLibraryBaselineForMode(app, app.state.mode),
+    );
+    [
+      { id: "choose", label: "词条怎么选" },
+      { id: "probs", label: "概率与上限" },
+      { id: "ab", label: "换装对比", hasDot: hasCompareActive },
+    ].forEach((t) => {
+      const btn = el("button", "calc-tab", t.label);
+      btn.type = "button";
+      btn.id = `calc-result-tab-${t.id}`;
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-controls", "calc-result-tabpanel");
+      btn.setAttribute("aria-selected", app.ui.activeTab === t.id ? "true" : "false");
+      btn.tabIndex = app.ui.activeTab === t.id ? 0 : -1;
+      if (app.ui.activeTab === t.id) btn.classList.add("is-active");
+      if (t.hasDot) {
+        const dot = el("span", "calc-tab__dot");
+        dot.setAttribute("aria-hidden", "true");
+        btn.appendChild(dot);
+      }
+      btn.addEventListener("click", () => {
+        if (app.ui.activeTab === t.id) return;
+        app.ui.activeTab = t.id;
+        renderResultColumn();
+      });
+      tabBar.appendChild(btn);
+    });
+    bindTablistKeys(tabBar);
+    app.dom.resultCol.appendChild(tabBar);
+
+    const tabPanel = el("div", "calc-tab-panel");
+    tabPanel.id = "calc-result-tabpanel";
+    tabPanel.setAttribute("role", "tabpanel");
+    tabPanel.setAttribute("aria-labelledby", `calc-result-tab-${app.ui.activeTab}`);
+    if (app.ui.activeTab === "choose") {
+      tabPanel.append(renderChoicePk(app, res, ctx), renderOnePctTable(app, res, ctx));
+    } else if (app.ui.activeTab === "probs") {
+      tabPanel.append(renderProbsAndTiers(res, ctx), renderHardBars(res, ctx), renderSimBlock(app, res, ctx));
+    } else {
+      tabPanel.appendChild(renderABCompare(app, res, ctx));
+    }
+    app.dom.resultCol.appendChild(tabPanel);
+
+    mobileBarCtrl.updateMobileBar(res, ctx, true);
+  }
+
+  function getTargetDescriptor(targetKey) {
+    const { state } = app;
+    if (targetKey === "myOffense") {
+      return {
+        targetKey,
+        importerTarget: state.mode === "pve" ? "pve-offense" : "pvp-offense",
+        mode: state.mode,
+        isOpp: false,
+        isPvpDefMode: false,
+        label: `我的进攻面板（${MODE_LABELS[state.mode]}）`,
+        currentStats: state.myOffense,
+      };
+    }
+    if (targetKey === "myDefense") {
+      return {
+        targetKey,
+        importerTarget: "pvp-defense",
+        mode: state.mode,
+        isOpp: false,
+        isPvpDefMode: true,
+        label: `我的防御面板（${MODE_LABELS[state.mode]}）`,
+        currentStats: state.myDefense,
+      };
+    }
+    if (targetKey === "oppDef") {
+      return {
+        targetKey,
+        importerTarget: "opp-defense",
+        mode: state.mode,
+        isOpp: true,
+        isPvpDefMode: false,
+        label: "对手防御面板（PVP 测输出）",
+        currentStats: resolveOpponentDef(DATA, state).stats,
+      };
+    }
+    return {
+      targetKey: "oppAtk",
+      importerTarget: "opp-offense",
+      mode: state.mode,
+      isOpp: true,
+      isPvpDefMode: true,
+      label: "对手攻击面板（PVP 测坦度）",
+      currentStats: resolveOpponentAtk(DATA, state).stats,
+    };
+  }
+
+  function applyImportedStats({ targetKey, source, applied, skippedKeys, buildImportMeta }) {
+    const { state, ui } = app;
+    const appliedKeys = applied.map(([k]) => k);
+    let undoRecord;
+
+    if (targetKey === "myOffense" || targetKey === "myDefense") {
+      const targetObj = state[targetKey];
+      const otherKey = targetKey === "myOffense" ? "myDefense" : "myOffense";
+      const otherObj = state[otherKey];
+      const hasDiv = appliedKeys.includes("divinity");
+      const hadMirroredDivinity = Object.prototype.hasOwnProperty.call(otherObj, "divinity");
+      undoRecord = {
+        prevPanel: clone(targetObj),
+        prevImportMeta: state.importMeta[targetKey] ? clone(state.importMeta[targetKey]) : null,
+        mirroredDivinityChanged: hasDiv,
+        hadMirroredDivinity,
+        prevMirroredDivinity: otherObj.divinity,
+      };
+      applied.forEach(([k, v]) => {
+        targetObj[k] = v;
+        if (k === "divinity") otherObj.divinity = v;
+      });
+      if (hasDiv && state.importMeta[otherKey]?.carryKeys) {
+        const idx = state.importMeta[otherKey].carryKeys.indexOf("divinity");
+        if (idx >= 0) {
+          state.importMeta[otherKey].carryKeys.splice(idx, 1);
+          if (state.importMeta[otherKey].carryKeys.length === 0) {
+            state.importMeta[otherKey].reviewed = true;
+          }
+        }
+      }
+      ui.isSampleBannerVisible = false;
+      ui.isUsingDefaultOffenseSample = false;
+      if (typeof buildImportMeta === "function") {
+        state.importMeta[targetKey] = buildImportMeta({
+          source,
+          importMode: state.mode,
+          prevPanel: undoRecord.prevPanel,
+          importedKeys: appliedKeys,
+          skippedKeys: skippedKeys || [],
+          timestamp: Date.now(),
+        });
+      }
+    } else if (targetKey === "oppDef") {
+      undoRecord = {
+        prevSource: clone(state.opponent.defSource),
+        prevCustomDef: state.opponent.customDef ? clone(state.opponent.customDef) : null,
+        prevCustomDefNote: state.opponent.customDefNote,
+      };
+      const base = sanitizeMap(resolveOpponentDef(DATA, state).stats, OPP_DEF_KEYS);
+      applied.forEach(([k, v]) => {
+        if (OPP_DEF_KEYS.includes(k)) base[k] = v;
+      });
+      state.opponent.customDef = base;
+      state.opponent.customDefNote = source === "ocr" ? "截图导入" : "粘贴导入";
+      state.opponent.defSource = { kind: "custom" };
+    } else {
+      const curOpp = resolveOpponentAtk(DATA, state);
+      undoRecord = {
+        prevSource: clone(state.opponent.atkSource),
+        prevCustomAtk: state.opponent.customAtk ? clone(state.opponent.customAtk) : null,
+        prevCustomAtkNote: state.opponent.customAtkNote,
+        prevCustomAtkPathwayId: state.opponent.customAtkPathwayId,
+      };
+      const base = sanitizeMap(curOpp.stats, OPP_ATK_KEYS);
+      applied.forEach(([k, v]) => {
+        if (OPP_ATK_KEYS.includes(k)) base[k] = v;
+      });
+      state.opponent.customAtk = base;
+      state.opponent.customAtkPathwayId = curOpp.pathwayId || "demoness";
+      state.opponent.customAtkNote = source === "ocr" ? "截图导入" : "粘贴导入";
+      state.opponent.atkSource = { kind: "custom" };
+    }
+
+    ui.importUndoByTarget[targetKey] = undoRecord;
+    ui.panelNotice = { tone: "ok", text: `已填入 ${applied.length} 项属性。`, undoTargetKey: targetKey };
+    app.persist();
+    app.renderBanners();
+    app.renderToolbar();
+    app.renderInputColumn();
+    app.renderResultColumn();
+  }
+
+  function createImporterHostContext() {
+    return {
+      rootEl,
+      ocrRefHref: OCR_REF_HREF,
+      isPreviewMode: () => app.ui.isPreviewBannerVisible,
+      getMode: () => app.state.mode,
+      getTargetDescriptor: (targetKey) => getTargetDescriptor(targetKey),
+      onApplyImport: (payload) => applyImportedStats(payload),
+      onRedirectShareLink: (rawText) => {
+        if (app.state.mode === "pve") {
+          app.ui.panelNotice = {
+            tone: "warn",
+            text: "队友分享链接用于 PVP 测输出/测坦度，请先切换到 PVP 模式再使用「导入队友链接」。",
+          };
+          renderPanelNoticeInto(app, app.dom.panelNoticeSlot);
+        } else {
+          app.ui.prefillShareText = rawText;
+          app.ui.leftTab = "opponent";
+          app.ui.panelDrawer = "import";
+          app.renderInputColumn();
+        }
+      },
+      onDialogVisibilityChange: (isOpen) => {
+        app.ui.importDialogOpen = Boolean(isOpen);
+        mobileBarCtrl.syncMobileBarVisibility();
+      },
+    };
+  }
+
+  async function requestOpenImportDialog({ targetKey, tab = "paste", initialImageFile = null, triggerEl = null } = {}) {
+    if (app.ui.isPreviewBannerVisible) return;
+    if (!importerLoader.hasSource) {
+      app.ui.panelNotice = {
+        tone: "warn",
+        text: "面板导入模块暂未配置，请直接手动输入面板属性。",
+      };
+      renderPanelNoticeInto(app, app.dom.panelNoticeSlot);
+      return;
+    }
+
+    const alreadyLoaded = importerLoader.getLoaded();
+    if (!alreadyLoaded) {
+      app.announceStatus("正在加载面板导入模块…");
+      if (triggerEl && triggerEl.tagName === "BUTTON") {
+        triggerEl.disabled = true;
+      }
+    }
+
+    try {
+      const mod = await importerLoader.load();
+      if (triggerEl && triggerEl.tagName === "BUTTON" && triggerEl.isConnected) {
+        triggerEl.disabled = false;
+      }
+      if (app.ui.isPreviewBannerVisible) return;
+      mod.openImportDialog(createImporterHostContext(), {
+        targetKey:
+          targetKey ||
+          app.ui.activePanelTargetKey ||
+          (app.state.mode === "pvp-defense" ? "myDefense" : "myOffense"),
+        tab,
+        initialImageFile,
+        triggerEl,
+      });
+    } catch (err) {
+      if (triggerEl && triggerEl.tagName === "BUTTON" && triggerEl.isConnected) {
+        triggerEl.disabled = false;
+      }
+      app.ui.panelNotice = {
+        tone: "warn",
+        text: err?.message || "面板导入模块加载失败，请刷新页面后重试。",
+      };
+      renderPanelNoticeInto(app, app.dom.panelNoticeSlot);
+    }
+  }
+
+  function bindGlobalPasteListener() {
+    document.addEventListener("paste", (ev) => {
+      const dlgOpen = Boolean(app.ui.importDialogOpen);
+      if (dlgOpen && !OCR_REF_HREF) return;
+      if (app.ui.isPreviewBannerVisible) return;
+      const active = document.activeElement;
+      if (
+        !dlgOpen &&
+        active &&
+        (["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName) || active.isContentEditable)
+      ) {
+        return;
+      }
+      const items = ev.clipboardData?.items;
+      if (!items) return;
+      let imgFile = null;
+      for (let i = 0; i < items.length; i += 1) {
+        if (items[i].type && items[i].type.startsWith("image/")) {
+          imgFile = items[i].getAsFile();
+          break;
+        }
+      }
+      if (!imgFile) return;
+      ev.preventDefault();
+
+      if (dlgOpen) {
+        const mod = importerLoader.getLoaded();
+        if (mod && typeof mod.handlePasteImage === "function") {
+          mod.handlePasteImage(imgFile);
+        }
+        return;
+      }
+      const { state, ui } = app;
+      const targetKey =
+        state.mode === "pve"
+          ? "myOffense"
+          : ui.leftTab === "opponent"
+            ? state.mode === "pvp-defense"
+              ? "oppAtk"
+              : "oppDef"
+            : state.mode === "pvp-defense"
+              ? "myDefense"
+              : "myOffense";
+      requestOpenImportDialog({ targetKey, tab: "ocr", initialImageFile: imgFile, triggerEl: active });
+    });
+  }
+
+  function buildShell() {
+    rootEl.replaceChildren();
+
+    const bannerHost = el("div", "calc-banner-host");
+    const toolbar = el("div", "calc-toolbar");
+    const grid = el("div", "calc-grid");
+    grid.id = "calc-workspace-grid";
+    const inputCol = el("div", "calc-input-col");
+    const resultCol = el("div", "calc-result-col");
+    resultCol.id = "calc-results-anchor";
+    grid.append(inputCol, resultCol);
+
+    const mobileBar = el("div", "calc-mobile-bar");
+    mobileBar.hidden = true;
+    const mobileText = el("div", "calc-mobile-bar__stats");
+    const mobileBtn = el("button", "calc-mobile-bar__btn", "看结果 ↓");
+    mobileBtn.type = "button";
+    mobileBtn.addEventListener("click", () => {
+      resultCol.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    mobileBar.append(mobileText, mobileBtn);
+
+    const liveStatus = el("span", "calc-sr-only");
+    liveStatus.setAttribute("role", "status");
+    liveStatus.setAttribute("aria-live", "polite");
+
+    rootEl.append(bannerHost, toolbar, grid, mobileBar, liveStatus);
+
+    app.dom = { bannerHost, toolbar, inputCol, resultCol, mobileBar, mobileText, liveStatus };
+
+    app.renderBanners();
+    app.renderToolbar();
+    app.renderInputColumn();
+    app.renderResultColumn();
+    mobileBarCtrl.setupMobileBarObserver();
+  }
+
+  buildShell();
+  bindGlobalPasteListener();
+
+  if (startup.openImport && !app.ui.isPreviewBannerVisible) {
+    requestOpenImportDialog({
+      tab: startup.importTab || "paste",
+    });
+  }
+
+  return app;
+}

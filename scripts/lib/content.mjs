@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, join, relative, sep } from "node:path";
-import { parseGuideMarkdown } from "./markdown.mjs";
+import { parseGuideMarkdown, validateMarkdownUrl } from "./markdown.mjs";
 
 export const LEGACY_SINGER_GUIDE_URLS = Object.freeze([
   "guide-singer-sequence7-gvg-10-12.html",
@@ -18,6 +18,23 @@ export const LEGACY_SINGER_COMBO_IDS = Object.freeze([
   "pve-hammer-combo-ready",
   "gvg-small-account-corpse",
 ]);
+
+export const ALLOWED_PLAYSTYLES = Object.freeze(
+  new Set(["远程灾厄", "近战杀机", "远近混搭", "双流派", "通用"]),
+);
+
+export const ALLOWED_DIFFICULTIES = Object.freeze(new Set(["易上手", "中等", "偏高"]));
+
+const STAGE_COMPARE_KEYS = new Set([
+  "leftTitle",
+  "leftMeta",
+  "leftBody",
+  "rightTitle",
+  "rightMeta",
+  "rightBody",
+]);
+
+const CALC_PRESET_KEYS = new Set(["mode", "pathway", "target", "label", "open"]);
 
 async function readJsonFile(filePath, label) {
   let raw;
@@ -53,6 +70,69 @@ function normalizeStringArray(value, fieldName, sourcePath) {
   return value.map((item) => String(item).trim()).filter(Boolean);
 }
 
+export function parseHighlightsList(highlights) {
+  return (highlights || []).map((entry) => {
+    const text = String(entry ?? "").trim();
+    const sepIdx = text.includes("｜") ? text.indexOf("｜") : text.indexOf("|");
+    if (sepIdx <= 0) {
+      return { label: "", value: text };
+    }
+    return {
+      label: text.slice(0, sepIdx).trim(),
+      value: text.slice(sepIdx + 1).trim(),
+    };
+  });
+}
+
+function normalizeStageCompare(raw, sourcePath) {
+  if (raw === undefined || raw === null || raw === "") return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`Frontmatter 'stageCompare' must be a 1-level object in ${sourcePath}`);
+  }
+  for (const key of Object.keys(raw)) {
+    if (!STAGE_COMPARE_KEYS.has(key)) {
+      throw new Error(`Unknown key '${key}' in frontmatter 'stageCompare' (${sourcePath})`);
+    }
+  }
+  const normalized = {
+    leftTitle: String(raw.leftTitle || "").trim(),
+    leftMeta: String(raw.leftMeta || "").trim(),
+    leftBody: String(raw.leftBody || "").trim(),
+    rightTitle: String(raw.rightTitle || "").trim(),
+    rightMeta: String(raw.rightMeta || "").trim(),
+    rightBody: String(raw.rightBody || "").trim(),
+  };
+  if (!normalized.leftTitle || !normalized.leftBody || !normalized.rightTitle || !normalized.rightBody) {
+    throw new Error(
+      `Frontmatter 'stageCompare' requires leftTitle, leftBody, rightTitle, and rightBody in ${sourcePath}`,
+    );
+  }
+  return normalized;
+}
+
+function normalizeCalcPreset(raw, sourcePath) {
+  if (raw === undefined || raw === null || raw === "") return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`Frontmatter 'calcPreset' must be a 1-level object in ${sourcePath}`);
+  }
+  for (const key of Object.keys(raw)) {
+    if (!CALC_PRESET_KEYS.has(key)) {
+      throw new Error(`Unknown key '${key}' in frontmatter 'calcPreset' (${sourcePath})`);
+    }
+  }
+  const mode = String(raw.mode || "").trim();
+  if (!mode) {
+    throw new Error(`Frontmatter 'calcPreset' requires 'mode' in ${sourcePath}`);
+  }
+  return {
+    mode,
+    pathway: String(raw.pathway || "").trim(),
+    target: String(raw.target || "").trim(),
+    label: String(raw.label || "").trim(),
+    open: String(raw.open || "").trim(),
+  };
+}
+
 export function sortGuides(guides) {
   return [...guides].sort((a, b) => {
     const orderA = Number.isFinite(a.order) ? a.order : Number.POSITIVE_INFINITY;
@@ -62,7 +142,90 @@ export function sortGuides(guides) {
   });
 }
 
-async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCategory, imageDimensions }) {
+export function getCanonicalComboCodeId(comboId) {
+  return `combo-code-${String(comboId || "").trim()}`;
+}
+
+/**
+ * Build bidirectional Guide <-> Combo association graph so one-sided declarations
+ * (e.g. `04-pve-09-15.md` referencing `pve-hammer-combo-ready` while `singer/combos.json`
+ * omits `guideId`) are automatically reconciled without mutating legacy content files.
+ */
+export function buildContentGraph(allGuides, allCombos) {
+  const guideById = new Map(allGuides.map((g) => [g.id, g]));
+  const comboById = new Map(allCombos.map((c) => [c.id, c]));
+
+  const comboIdSetsByGuide = new Map();
+  const guideIdSetsByCombo = new Map();
+
+  for (const guide of allGuides) {
+    comboIdSetsByGuide.set(guide.id, new Set());
+  }
+  for (const combo of allCombos) {
+    guideIdSetsByCombo.set(combo.id, new Set());
+  }
+
+  const link = (guideId, comboId) => {
+    if (!guideById.has(guideId) || !comboById.has(comboId)) return;
+    comboIdSetsByGuide.get(guideId).add(comboId);
+    guideIdSetsByCombo.get(comboId).add(guideId);
+  };
+
+  // 1. Forward references from guides (frontmatter comboIds + body :::combo directives)
+  for (const guide of allGuides) {
+    for (const comboId of guide.comboIds || []) {
+      link(guide.id, comboId);
+    }
+    for (const comboId of guide.inlineComboIds || []) {
+      link(guide.id, comboId);
+    }
+  }
+
+  // 2. Reverse references from combos (combo.guideId + optional combo.guideIds[])
+  for (const combo of allCombos) {
+    if (combo.guideId) {
+      link(combo.guideId, combo.id);
+    }
+    if (Array.isArray(combo.guideIds)) {
+      for (const gid of combo.guideIds) {
+        if (gid) link(String(gid).trim(), combo.id);
+      }
+    }
+  }
+
+  const combosByGuideId = new Map();
+  for (const [guideId, comboSet] of comboIdSetsByGuide) {
+    combosByGuideId.set(
+      guideId,
+      [...comboSet].map((cid) => comboById.get(cid)).filter(Boolean),
+    );
+  }
+
+  const guidesByComboId = new Map();
+  for (const [comboId, guideSet] of guideIdSetsByCombo) {
+    guidesByComboId.set(
+      comboId,
+      [...guideSet].map((gid) => guideById.get(gid)).filter(Boolean),
+    );
+  }
+
+  const canonicalCodeIdByCombo = new Map(
+    allCombos.map((combo) => [combo.id, getCanonicalComboCodeId(combo.id)]),
+  );
+
+  return {
+    combosByGuideId,
+    guidesByComboId,
+    canonicalCodeIdByCombo,
+  };
+}
+
+export function getUnembeddedRelatedCombos(guide, graph) {
+  const embedded = new Set(guide?.inlineComboIds || []);
+  return (graph?.combosByGuideId?.get(guide?.id) || []).filter((c) => !embedded.has(c.id));
+}
+
+export async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCategory, imageDimensions, combosById }) {
   let entries;
   try {
     entries = await readdir(dirPath, { withFileTypes: true });
@@ -81,10 +244,19 @@ async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCatego
     const fullPath = join(dirPath, filename);
     const sourcePath = toPosixRelative(root, fullPath);
     const raw = await readFile(fullPath, "utf8");
-    const parsed = parseGuideMarkdown(raw, sourcePath, { imageDimensions });
+    const stem = basename(filename, ".md");
+    const parsed = parseGuideMarkdown(raw, sourcePath, {
+      imageDimensions,
+      combosById,
+      guideId: stem,
+      theme: defaultClassId === "singer" ? "singer" : "demoness",
+    });
     const fm = parsed.frontmatter;
 
-    const stem = basename(filename, ".md");
+    if (Object.hasOwn(fm, "tldr")) {
+      throw new Error(`Frontmatter field 'tldr' is deprecated/removed; use 'verdict' and 'highlights' in ${sourcePath}`);
+    }
+
     const slug = String(fm.slug || stem).trim();
     if (!/^[A-Za-z0-9_-]+$/.test(slug)) {
       throw new Error(`Invalid guide slug '${slug}' in ${sourcePath}`);
@@ -120,6 +292,36 @@ async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCatego
       throw new Error(`Invalid numeric 'order' in ${sourcePath}: ${fm.order}`);
     }
 
+    const playstyle = String(fm.playstyle || "").trim();
+    if (playstyle && !ALLOWED_PLAYSTYLES.has(playstyle)) {
+      throw new Error(`Invalid guide playstyle '${playstyle}' in ${sourcePath}`);
+    }
+
+    const difficulty = String(fm.difficulty || "").trim();
+    if (difficulty && !ALLOWED_DIFFICULTIES.has(difficulty)) {
+      throw new Error(`Invalid guide difficulty '${difficulty}' in ${sourcePath}`);
+    }
+
+    let tocDepth = 2;
+    if (fm.tocDepth !== undefined && fm.tocDepth !== "") {
+      const parsedDepth = Number(fm.tocDepth);
+      if (parsedDepth !== 2 && parsedDepth !== 3) {
+        throw new Error(`Invalid guide tocDepth '${fm.tocDepth}' (expected 2 or 3) in ${sourcePath}`);
+      }
+      tocDepth = parsedDepth;
+    }
+
+    const heroImageRaw = String(fm.heroImage || "").trim();
+    const heroImage = heroImageRaw ? validateMarkdownUrl(heroImageRaw, sourcePath, "image") : "";
+    const referencedAssets = [...parsed.referencedAssets];
+    if (heroImage && heroImage.startsWith("assets/") && !referencedAssets.includes(heroImage)) {
+      referencedAssets.push(heroImage);
+    }
+
+    const highlights = normalizeStringArray(fm.highlights, "highlights", sourcePath);
+    const stageCompare = normalizeStageCompare(fm.stageCompare, sourcePath);
+    const calcPreset = normalizeCalcPreset(fm.calcPreset, sourcePath);
+
     guides.push({
       id,
       slug,
@@ -128,6 +330,18 @@ async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCatego
       category,
       title,
       summary: String(fm.summary || parsed.intro || "").trim(),
+      verdict: String(fm.verdict || "").trim(),
+      highlights,
+      highlightsParsed: parseHighlightsList(highlights),
+      playstyle,
+      patch: String(fm.patch || "").trim(),
+      difficulty,
+      heroImage,
+      tocDepth,
+      stageCompare,
+      calcPreset,
+      readingMinutes: parsed.readingMinutes,
+      figureCount: parsed.figureCount,
       tags: normalizeStringArray(fm.tags, "tags", sourcePath),
       status: String(fm.status || "已发布").trim(),
       published: String(fm.published || "").trim(),
@@ -136,10 +350,13 @@ async function loadGuideDirectory({ dirPath, root, defaultClassId, defaultCatego
       featured: Boolean(fm.featured),
       order: orderValue,
       comboIds: normalizeStringArray(fm.comboIds, "comboIds", sourcePath),
+      inlineComboIds: parsed.inlineComboIds,
+      calcLinks: parsed.calcLinks,
+      directives: parsed.directives,
       intro: parsed.intro,
       introHtml: parsed.introHtml,
       sections: parsed.sections,
-      referencedAssets: parsed.referencedAssets,
+      referencedAssets,
       videoIds: fm.videoIds,
       sourcePath,
     });
@@ -196,6 +413,9 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     loadComboFile(join(contentDir, "archive/singer/combos.json"), "singer", "content/archive/singer/combos.json"),
   ]);
 
+  const allCombos = [...demonessCombos.items, ...singerCombos.items];
+  const combosById = new Map(allCombos.map((combo) => [combo.id, combo]));
+
   const [demonessGvgGuides, demonessPveGuides, singerGuides] = await Promise.all([
     loadGuideDirectory({
       dirPath: join(contentDir, "demoness/gvg"),
@@ -203,6 +423,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
       defaultClassId: "demoness",
       defaultCategory: "gvg",
       imageDimensions,
+      combosById,
     }),
     loadGuideDirectory({
       dirPath: join(contentDir, "demoness/pve"),
@@ -210,6 +431,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
       defaultClassId: "demoness",
       defaultCategory: "pve",
       imageDimensions,
+      combosById,
     }),
     loadGuideDirectory({
       dirPath: join(contentDir, "archive/singer/guides"),
@@ -217,16 +439,18 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
       defaultClassId: "singer",
       defaultCategory: "archive",
       imageDimensions,
+      combosById,
     }),
   ]);
 
   const allGuides = [...demonessGvgGuides, ...demonessPveGuides, ...singerGuides];
-  const allCombos = [...demonessCombos.items, ...singerCombos.items];
   const showcasesList = Array.isArray(site.activeClass?.showcases)
     ? site.activeClass.showcases
     : Array.isArray(site.showcases)
       ? site.showcases
       : [];
+
+  const graph = buildContentGraph(allGuides, allCombos);
 
   return {
     site,
@@ -250,9 +474,10 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     },
     allGuides,
     allCombos,
+    graph,
     byId: {
       guides: new Map(allGuides.map((guide) => [guide.id, guide])),
-      combos: new Map(allCombos.map((combo) => [combo.id, combo])),
+      combos: combosById,
       showcases: new Map(showcasesList.filter((item) => item?.id).map((item) => [item.id, item])),
     },
   };

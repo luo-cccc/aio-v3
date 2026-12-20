@@ -156,10 +156,32 @@ const ICON_PATHS = {
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
     <polyline points="3 3 3 8 8 8"></polyline>
   `,
+  arrowUp: `
+    <line x1="12" y1="19.5" x2="12" y2="5"></line>
+    <polyline points="6.5 10.5 12 5 17.5 10.5"></polyline>
+  `,
+  target: `
+    <circle cx="12" cy="12" r="8.5"></circle>
+    <circle cx="12" cy="12" r="4"></circle>
+    <line x1="12" y1="2" x2="12" y2="5"></line>
+    <line x1="12" y1="19" x2="12" y2="22"></line>
+    <line x1="2" y1="12" x2="5" y2="12"></line>
+    <line x1="19" y1="12" x2="22" y2="12"></line>
+  `,
+  scan: `
+    <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"></path>
+    <path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"></path>
+    <path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"></path>
+    <path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"></path>
+    <line x1="6" y1="12" x2="18" y2="12"></line>
+  `,
 };
 
 export function icon(name, className = "", attrs = "") {
-  const body = ICON_PATHS[name] ?? ICON_PATHS.mirrorPrism;
+  const body = (ICON_PATHS[name] ?? ICON_PATHS.mirrorPrism)
+    .replace(/>\s+</g, "><")
+    .replace(/><\/(?:line|path|circle|rect|polygon|polyline)>/g, "/>")
+    .trim();
   const clsList = className
     ? className.split(/\s+/).includes("ui-icon")
       ? className
