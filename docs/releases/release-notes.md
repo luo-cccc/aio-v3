@@ -1,5 +1,14 @@
 # 更新记录
 
+### 2026-12-21
+
+- **新增魔女近战「杀机」鞭挞霸体流 GVG 实测攻略**：
+  - 新增 `content/demoness/gvg/demoness-s2-melee-whip-gvg.md`（生成 `guide-demoness-s2-melee-whip-gvg.html`，`order: 2`，老洛第一人称实测口吻），梳理下 `隐匿` 换 `痛苦鞭挞` 的 4 格装配、预叠霸体与减伤防 `蛛丝` 二段进场被控的 6 步循环、木桩爆发参考（标明 PVE 对怪黑焰翻倍差异）以及四方实测手感；原 12 月 17 日近战机制篇 `demoness-s2-melee-gvg.md` 顺延至 `order: 3`。
+  - 新增 8 张 2K 去字幕、去公屏聊天与账号 ID 并叠加全站双层水印（斜向淡底 + 左下角曜石角标）的 WebP 配图（`demoness-melee-whip-*.webp`，合计 `985,732 B`）；全站扩展至 **19 页、104 项引用资产、3 篇魔女攻略、`sitemap.xml` 16 URL 与 39 项搜索索引**。
+- **补录 2026-12-20 晚间收口**：
+  - 替换 `demoness-s2-gvg-12-20.md` 封面图为 `1280×720` WebP（`assets/demoness/demoness-gvg-1220-cover.webp`，`111 KB`）。
+  - 完成 Chrome DevTools 全库 P1–P3 审查修复：计算器与移动端首屏 CLS 降至 `0.001` / `0`，消除 `header.mjs` 初始强制重排，修复 WCAG 2.5.3 标签一致、11 个表单 `id`/`name` 与首屏 `srcset` 宽度，桌面与移动端 Lighthouse 均达 **`100/100/100/100`**。
+
 ### 2026-12-20
 
 - **全站升级为「曜石战殿 · Obsidian War-Codex」架构与视觉排版体系（收职业、强攻略）**：

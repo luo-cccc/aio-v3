@@ -1,6 +1,6 @@
 # 老洛MMO攻略站
 
-面向《诡秘之主》手游玩家的个人实战攻略静态站，以 **「实战攻略 + 一键连招码 + S2 属性计算器」** 为核心主角，围绕 **S2「渎神者」魔女（刺客途径）** 构建 **首页**、**GVG**、**PVE**、**一键连招码**、**S2 属性计算器** 五大主栏，配独立 **《魔女途径沉浸档案》（`mechanics.html`）** 收纳背景与全量机制百科，支持全站零依赖静态秒搜（`Ctrl K`），并在 **歌颂者** 暖金典藏馆无损保留原有 6 篇图文攻略（含 34 处历史锚点）与 5 条原样连招码。
+面向《诡秘之主》手游玩家的个人实战攻略静态站，以 **「实战攻略 + 一键连招码 + S2 属性计算器」** 为核心主角，围绕 **S2「渎神者」魔女（刺客途径）** 构建 **首页**、**GVG**、**PVE**、**一键连招码**、**S2 属性计算器** 五大主栏，配独立 **技能与机制速查（`mechanics.html`）** 收纳背景与全量机制百科，支持全站零依赖静态秒搜（`Ctrl K`），并在 **歌颂者** 暖金典藏馆无损保留原有 6 篇图文攻略（含 34 处历史锚点）与 5 条原样连招码。
 
 采用零第三方运行依赖的原生 Node.js 20+ 静态站生成架构（SSG）：无需 `npm install`，无后端与数据库，0 境外第三方请求，Strict CSP（零内联脚本/样式/事件），构建产物输出至 `public/` 并托管于 Cloudflare Workers Static Assets。
 
@@ -31,10 +31,15 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
+### 2026-12-21（新增近战「杀机」鞭挞霸体流 GVG 攻略与 Chrome DevTools 全库收口）
+
+- 新增 `content/demoness/gvg/demoness-s2-melee-whip-gvg.md`（老洛第一人称实测口吻，`order: 2`）及 8 张 2K 去字幕、去聊天/账号 ID 并叠加双层水印的 `demoness-melee-whip-*.webp` 配图（合计 `985,732 B`）；`demoness-s2-melee-gvg.md` 顺延至 `order: 3`。全站现共 **19 页、104 项引用资产、3 篇魔女攻略、6 篇歌颂者留档、39 项搜索索引与 16 条 `sitemap.xml` URL**。
+- 替换 `demoness-s2-gvg-12-20.md` 封面图为 `1280×720` WebP（`demoness-gvg-1220-cover.webp`，`111 KB`），并完成 Chrome DevTools P1–P3 修复（计算器与移动端 CLS 降至 `0.001` / `0`，消除初始强制重排，补齐表单 `id`/`name` 与 WCAG 2.5.3 标签一致，修正首屏 `srcset` 宽度），桌面与移动端 Lighthouse 均为 `100/100/100/100`。
+
 ### 2026-12-20（全站「曜石战殿 · Obsidian War-Codex」架构与视觉排版重构）
 
 - **全站转向「攻略优先（收职业、强攻略）」与四大模式美学分治**：
-  - **独立《魔女途径沉浸档案》（`mechanics.html`）**：将原首页过重的 16:9 官方主视觉、双实机视频剧场、完整序列 IX→VII 天赋树、2×2 PvX 矩阵与 20 项技能倍率表整体迁移沉淀至独立参考页；首页 `index.html` 瘦身至 ~55 KB（较重构前减半），聚焦 `100svh` 电影首屏 → Act II 精选战报双阶段对阵 + `100vw` 四翼风琴帘墙（`GVG` / `PVE` / `一键连招` / `计算器`）→ Act III 战术军械舱（热门连招原位秒抄 + 计算器四大模式入口）→ Act IV ~1 屏双生镜廊速览（保留 `#sequence-grimoire` / `#pvx-matrix` / `#skill-ledger` 兼容锚点）→ Act V 歌颂者暖金典藏入口。
+  - **独立技能与机制速查页（`mechanics.html`）**：将原首页过重的 16:9 官方主视觉、双实机视频剧场、完整序列 IX→VII 天赋树、2×2 PvX 矩阵与 20 项技能倍率表整体迁移沉淀至独立参考页；首页 `index.html` 瘦身至 ~55 KB（较重构前减半），聚焦 `100svh` 电影首屏 → Act II 精选战报双阶段对阵 + `100vw` 四翼风琴帘墙（`GVG` / `PVE` / `一键连招` / `计算器`）→ Act III 战术军械舱（热门连招原位秒抄 + 计算器四大模式入口）→ Act IV ~1 屏双生镜廊速览（保留 `#sequence-grimoire` / `#pvx-matrix` / `#skill-ledger` 兼容锚点）→ Act V 歌颂者暖金典藏入口。
   - **严格美学分治（AAA Mode Isolation）**：全屏电影 Canvas 粒子与光标环仅驻留于首页与 `mechanics.html`；`calculator.html` 与全部 `guide-*.html` 物理剔除 `<canvas data-hero-atmosphere>`、`.cursor-halo` 及干扰性动效，保持纯粹工具仪控与战典阅读体验。
 - **Markdown v2 战典编排引擎与「攻略 ↔ 连招码 ↔ 计算器」双向联动**：
   - 扩展 Frontmatter v2（`verdict`、`highlights`、`playstyle`、`patch`、`difficulty`、`heroImage`、`tocDepth`、`stageCompare`、`calcPreset`）与 7 类 `:::` 战典语义块（`verdict`/`tip`/`warn`/`pending`、`stage-compare`、`chain`、`loadout`、`combo`、`calc-link`），支持 2K 实机图自动破框（`.article-figure--breakout` / `.figure-grid--multi`）与连续 `图 01` 编号、按列数路由的响应式表格（2–4 列卡片堆叠，≥5 列横向滚动）以及单页面唯一规范连招 ID 自动去重。

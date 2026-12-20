@@ -5,7 +5,7 @@
 本站是**零第三方运行时依赖**的原生 Node.js 20+ 静态站生成项目（SSG）：无需 `npm install`，无后端与数据库，**0 境外第三方请求**；构建时将 `content/`（Markdown v2 与 JSON）与 `src/`（模板、8 层 CSS、模块化 ESM 前端源码、边缘头配置）编译为确定性的纯静态 `public/` 发布包，托管于 Cloudflare Workers Static Assets（`aio-v3`）。
 
 关键工程原则：
-1. **攻略优先（Guide-First）**：首页聚焦实战攻略、一键连招与 S2 计算器，重型职业背景/双视频/完整天赋树/20 项技能表沉淀至独立《魔女途径沉浸档案》（`mechanics.html`）。
+1. **攻略优先（Guide-First）**：首页聚焦实战攻略、一键连招与 S2 计算器，重型职业背景/双视频/完整天赋树/20 项技能表沉淀至独立技能与机制速查页（`mechanics.html`）。
 2. **四大模式美学分治（AAA Mode Isolation）**：全屏电影 Canvas 粒子（`data-hero-atmosphere`）与桌面精度光标环（`.cursor-halo`）仅允许存在于首页（`index.html`）与机制档案页（`mechanics.html`）；`calculator.html` 与全部 `guide-*.html` 在模板、CSS、JS 三层实现物理隔离。
 3. **严格安全与离线可用**：全站执行 Strict CSP（`script-src 'self'`、零内联可执行 `<script>`、零内联 `<style>`、零 `on*=` 事件属性、JS 零 `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`eval`/`new Function`）；所有静态路径保持相对路径，支持 `file://` 本地直接打开且在禁用 JavaScript（No-JS）时完整可读。
 
@@ -80,7 +80,7 @@ public/                            构建生成的静态发布包（不入 Git�
 无需 `npm install`，直接运行：
 
 ```powershell
-npm run check   # 只读全量静态门禁（18 页 + 95 资产 + 预算 + 安全 + 锚点）
+npm run check   # 只读全量静态门禁（19 页 + 104 资产 + 预算 + 安全 + 锚点）
 npm test        # 运行 8 套共 68 项 Node 原生单元测试
 npm run build   # 构建并校验 public/ 发布包（支持 --output .tmp/releases/<name>）
 npm run dev     # 本地静态预览 http://127.0.0.1:4173/（支持 PORT 与 --host/--port/--build）
