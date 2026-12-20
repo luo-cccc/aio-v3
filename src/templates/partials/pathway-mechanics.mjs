@@ -610,7 +610,7 @@ export function renderSkillLedger(skills, pendingTests) {
         <label class="filter-search-wrap">
           ${icon("search", "filter-search__icon")}
           <span class="sr-only">搜索技能名称或机制</span>
-          <input type="search" class="filter-search" data-filter-search placeholder="搜索技能、倍率或效果…" />
+          <input type="search" id="mechanics-skill-search" name="mechanicsSkillSearch" class="filter-search" data-filter-search placeholder="搜索技能、倍率或效果…" />
         </label>
       </div>
     </div>

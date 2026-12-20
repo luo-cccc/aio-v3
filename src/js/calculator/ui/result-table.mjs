@@ -169,9 +169,12 @@ export function renderChoicePk(app, res, ctx) {
   const row = el("div", "calc-pk-grid");
   const verdictEl = el("div", "calc-pk-verdict");
   const makePick = (tagText, keyProp, amtProp, placeholder) => {
+    const modePrefix = ui.choiceMode === "swap" ? "swap" : "add";
     const box = el("div", "calc-pk-side");
     box.appendChild(el("span", "calc-pk-tag", tagText));
     const sel = el("select", "calc-select");
+    sel.id = `calc-pk-${modePrefix}-${keyProp}`;
+    sel.name = `pk_${modePrefix}_${keyProp}`;
     sel.setAttribute("aria-label", `${tagText}属性`);
     opts.forEach((o) => {
       const opt = el("option", "", o.unit ? `${o.label} (${o.unit})` : o.label);
@@ -181,6 +184,8 @@ export function renderChoicePk(app, res, ctx) {
     });
     const input = document.createElement("input");
     input.type = "number";
+    input.id = `calc-pk-${modePrefix}-${amtProp}`;
+    input.name = `pk_${modePrefix}_${amtProp}`;
     input.className = "calc-input tabular-nums";
     input.min = "0";
     input.step = "any";

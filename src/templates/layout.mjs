@@ -43,9 +43,9 @@ function renderHeader(site, activeNav, { theme = "demoness", overlayHeader = fal
     <span>${escapeHtml(ARCHIVE_NAV.label)}</span>
   </a>`;
 
-  const searchTrigger = `<button type="button" class="nav-search-btn" data-search-open hidden aria-label="全站搜索攻略、连招与技能" aria-keyshortcuts="Control+K Meta+K">
+  const searchTrigger = `<button type="button" class="nav-search-btn" data-search-open hidden title="搜索全站攻略、连招与技能 (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K">
     ${icon("search", "nav-search-btn__icon")}
-    <span class="nav-search-btn__label">搜索</span>
+    <span class="nav-search-btn__label">搜索</span><span class="sr-only">全站攻略、连招与技能</span>
     <kbd class="nav-search-btn__kbd" aria-hidden="true">Ctrl K</kbd>
   </button>`;
 
@@ -158,7 +158,7 @@ function renderFooter(site, buildDate, { theme = "demoness" } = {}) {
               type="button"
               class="btn-copy btn-copy--compact"
               data-copy-target="footer-wechat-id"
-              aria-label="复制微信号 ${escapeAttr(wechat)}"
+              aria-label="复制微信 ${escapeAttr(wechat)}"
             >
               ${icon("copy", "btn-copy__icon btn-copy__icon--default")}
               ${icon("check", "btn-copy__icon btn-copy__icon--done")}

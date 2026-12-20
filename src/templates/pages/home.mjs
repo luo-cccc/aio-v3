@@ -232,7 +232,7 @@ export function renderHomePage(siteModel, buildMeta) {
                       type="button"
                       class="btn-copy"
                       data-copy-target="${escapeAttr(primaryCodeId)}"
-                      aria-label="一键复制连招码：${escapeAttr(primaryCombo.title)}"
+                      aria-label="直抄本篇连招码：${escapeAttr(primaryCombo.title)}"
                     >
                       ${icon("copy", "btn-copy__icon btn-copy__icon--default")}
                       ${icon("check", "btn-copy__icon btn-copy__icon--done")}
@@ -365,7 +365,7 @@ export function renderHomePage(siteModel, buildMeta) {
     jsonLd: buildSiteJsonLd(site, site?.siteUrl),
   });
 
-  const headExtra = `<link rel="preload" as="image" href="${escapeAttr(heroDesktop)}" imagesrcset="${escapeAttr(heroMobile)} 960w, ${escapeAttr(heroDesktop)} 1920w" imagesizes="100vw" fetchpriority="high" />
+  const headExtra = `<link rel="preload" as="image" href="${escapeAttr(heroDesktop)}" imagesrcset="${escapeAttr(heroMobile)} 960w, ${escapeAttr(heroDesktop)} ${heroDims.width}w" imagesizes="100vw" fetchpriority="high" />
   ${seo.headHtml}`;
 
   const mainHtml = `
@@ -376,7 +376,7 @@ export function renderHomePage(siteModel, buildMeta) {
       <img
         class="hero-cinema__img"
         src="${escapeAttr(heroDesktop)}"
-        srcset="${escapeAttr(heroMobile)} 960w, ${escapeAttr(heroDesktop)} 1920w"
+        srcset="${escapeAttr(heroMobile)} 960w, ${escapeAttr(heroDesktop)} ${heroDims.width}w"
         sizes="100vw"
         alt="《诡秘之主》S2 刺客（魔女）途径官方特写：银灰发丝、锐利冷眸与雕花银刃"
         width="${heroDims.width}"
@@ -418,7 +418,7 @@ export function renderHomePage(siteModel, buildMeta) {
 
     ${renderCreatorSigil(profile, activeClass)}
   </div>
-  <a class="hero-scroll-cue" href="#guide-hub" aria-label="向下查看最新实战攻略">
+  <a class="hero-scroll-cue" href="#guide-hub" aria-label="往下看攻略：最新实战攻略">
     <span class="hero-scroll-cue__label">往下看攻略</span>
     <span class="hero-scroll-cue__track" aria-hidden="true"></span>
   </a>

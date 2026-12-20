@@ -13,7 +13,7 @@ highlights:
 playstyle: "双流派"
 patch: "S2 第1周"
 difficulty: "中等"
-heroImage: "assets/demoness/portal-gvg-art.webp"
+heroImage: "assets/demoness/demoness-gvg-1220-cover.webp"
 stageCompare:
   leftTitle: "第 3 周前 · 纯远程「灾厄」"
   leftMeta: "现阶段过渡"

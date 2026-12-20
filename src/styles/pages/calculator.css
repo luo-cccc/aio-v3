@@ -116,6 +116,7 @@
     display: flex;
     flex-direction: column;
     gap: 18px;
+    min-height: clamp(680px, 78svh, 960px);
   }
 
   /* Banners (Guide Preset Preview / Share Preview / Sample Notice) */

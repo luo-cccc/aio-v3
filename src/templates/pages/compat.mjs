@@ -104,7 +104,7 @@ export function renderCompatPages(siteModel, buildMeta) {
               type="button"
               class="btn-copy btn-copy--compact"
               data-copy-target="stub-wechat-id"
-              aria-label="复制微信号 ${escapeAttr(wechat)}"
+              aria-label="复制微信 ${escapeAttr(wechat)}"
             >
               ${icon("copy", "btn-copy__icon btn-copy__icon--default")}
               ${icon("check", "btn-copy__icon btn-copy__icon--done")}

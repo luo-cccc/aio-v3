@@ -143,7 +143,7 @@ export function renderSingerArchivePage(siteModel, buildMeta) {
         <label class="filter-search-wrap">
           ${icon("search", "filter-search__icon")}
           <span class="sr-only">搜索攻略关键词</span>
-          <input type="search" class="filter-search" data-filter-search placeholder="搜索标题、序列或阈值…" />
+          <input type="search" id="singer-guide-search" name="singerGuideSearch" class="filter-search" data-filter-search placeholder="搜索标题、序列或阈值…" />
         </label>
       </div>
     </div>

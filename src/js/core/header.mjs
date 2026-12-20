@@ -16,10 +16,10 @@ export function initHeaderScroll() {
   const sync = () => {
     ticking = false;
     const y = window.scrollY || 0;
-    const vh = Math.max(1, window.innerHeight || 1);
     if (header) header.classList.toggle("is-scrolled", y > 24);
     if (progress) {
       if (!native || isReducedMotion()) {
+        const vh = Math.max(1, window.innerHeight || 1);
         const max = Math.max(1, (document.documentElement?.scrollHeight || vh) - vh);
         progress.style.setProperty("--scroll-progress", clamp01(y / max).toFixed(4));
       } else if (progress.style?.getPropertyValue?.("--scroll-progress")) {
@@ -33,7 +33,8 @@ export function initHeaderScroll() {
       requestAnimationFrame(sync);
     }
   };
-  sync();
+  if (typeof requestAnimationFrame === "function") req();
+  else sync();
   window.addEventListener("scroll", req, { passive: true });
   window.addEventListener("resize", req, { passive: true });
   const offR = onMediaChange(queryMedia("(prefers-reduced-motion: reduce)"), req);

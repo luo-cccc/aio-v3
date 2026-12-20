@@ -242,6 +242,8 @@ function makeAtkAvgBar(app, getAtkInput, onApplyAvg) {
   const row = el("div", "calc-atk-avg-bar__row");
   const minIn = document.createElement("input");
   minIn.type = "number";
+  minIn.id = "calc-atk-min";
+  minIn.name = "atkMin";
   minIn.className = "calc-input tabular-nums";
   minIn.min = "0";
   minIn.step = "any";
@@ -249,6 +251,8 @@ function makeAtkAvgBar(app, getAtkInput, onApplyAvg) {
   minIn.setAttribute("aria-label", "最小攻击");
   const maxIn = document.createElement("input");
   maxIn.type = "number";
+  maxIn.id = "calc-atk-max";
+  maxIn.name = "atkMax";
   maxIn.className = "calc-input tabular-nums";
   maxIn.min = "0";
   maxIn.step = "any";
@@ -590,6 +594,8 @@ export function renderInputColumn(app) {
   const bar = el("div", "calc-panel-bar");
   if (!isOpp) {
     const loadSel = el("select", "calc-select calc-select--sm");
+    loadSel.id = "calc-library-load";
+    loadSel.name = "libraryLoad";
     loadSel.setAttribute("aria-label", "载入面板方案");
     const ph = el("option", "", "载入方案 / 示例");
     ph.value = "";

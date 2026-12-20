@@ -57,7 +57,7 @@ export function renderCombosPage(siteModel, buildMeta) {
               <label class="filter-search-wrap">
                 ${icon("search", "filter-search__icon")}
                 <span class="sr-only">搜索魔女连招码</span>
-                <input type="search" class="filter-search" data-filter-search placeholder="搜索连招、流派或技能…" />
+                <input type="search" id="demoness-combo-search" name="demonessComboSearch" class="filter-search" data-filter-search placeholder="搜索连招、流派或技能…" />
               </label>
             </div>
           </div>
@@ -163,7 +163,7 @@ ${demonessSectionHtml}
         <label class="filter-search-wrap">
           ${icon("search", "filter-search__icon")}
           <span class="sr-only">搜索连招码</span>
-          <input type="search" class="filter-search" data-filter-search placeholder="搜索连招、技能或作者…" />
+          <input type="search" id="singer-combo-search" name="singerComboSearch" class="filter-search" data-filter-search placeholder="搜索连招、技能或作者…" />
         </label>
       </div>
     </div>

@@ -328,7 +328,7 @@ export function renderGuideArticlePage(guide, siteModel, buildMeta) {
             type="button"
             class="btn-copy btn-copy--compact${isSinger ? " btn-copy--gold" : ""}"
             data-copy-target="${escapeAttr(firstComboCodeId)}"
-            aria-label="一键复制连招码：${escapeAttr(firstCombo.title)}"
+            aria-label="复制连招码：${escapeAttr(firstCombo.title)}"
           >
             ${icon("copy", "btn-copy__icon btn-copy__icon--default")}
             ${icon("check", "btn-copy__icon btn-copy__icon--done")}
