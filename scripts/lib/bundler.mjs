@@ -4,6 +4,13 @@ import { Script } from "node:vm";
 import { lstat, readFile } from "node:fs/promises";
 import { extname, join, posix, resolve, relative, sep } from "node:path";
 
+const LOCAL_PATH_LEAK_RE = /(?:[A-Za-z]:\\Users\\|file:\/\/)/i;
+const POSIX_LOCAL_PATH_RE = /(?<![:/\w])\/Users\//;
+
+function hasLocalPathLeak(text) {
+  return LOCAL_PATH_LEAK_RE.test(text) || POSIX_LOCAL_PATH_RE.test(text);
+}
+
 export const STYLE_FILES = Object.freeze([
   "00-fonts.css",
   "00-tokens.css",
@@ -236,7 +243,7 @@ export async function bundleStaticCode(root) {
 
   const jsSourcePath = join(root, "src/js/site.js");
   const jsContent = await readFile(jsSourcePath, "utf8");
-  if (/C:\\Users\\|file:\/\//i.test(jsContent)) {
+  if (hasLocalPathLeak(jsContent)) {
     throw new Error("Local path exposed in src/js/site.js");
   }
   const syntaxCheck = spawnSync(process.execPath, ["--check", jsSourcePath], { encoding: "utf8" });
@@ -249,7 +256,7 @@ export async function bundleStaticCode(root) {
   // On-demand calculator bundle (zero bytes added to non-calculator pages)
   const calcCssPath = join(root, "src/styles/calculator.css");
   const calcCssRaw = await readFile(calcCssPath, "utf8");
-  if (/C:\\Users\\|file:\/\//i.test(calcCssRaw)) {
+  if (hasLocalPathLeak(calcCssRaw)) {
     throw new Error("Local path exposed in src/styles/calculator.css");
   }
   const calcCssContent = minifyCss(`/* === calculator.css === */\n${calcCssRaw.trimEnd()}\n`);
@@ -258,23 +265,50 @@ export async function bundleStaticCode(root) {
 
   const calcDataPath = join(root, "content/calculator/s2-data.json");
   const calcEnginePath = join(root, "src/js/calculator/engine.js");
+  const calcImporterPath = join(root, "src/js/calculator/importer.js");
   const calcUiPath = join(root, "src/js/calculator/ui.js");
-  const [calcDataRaw, calcEngineSrc, calcUiSrc] = await Promise.all([
+  const calcOcrRefPath = join(root, "src/js/calculator/ocr-ref.js");
+  const [calcDataRaw, calcEngineSrc, calcImporterSrc, calcUiSrc, calcOcrRefRaw] = await Promise.all([
     readFile(calcDataPath, "utf8"),
     readFile(calcEnginePath, "utf8"),
+    readFile(calcImporterPath, "utf8"),
     readFile(calcUiPath, "utf8"),
+    readFile(calcOcrRefPath, "utf8").catch((error) => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    }),
   ]);
   for (const [label, text] of [
     ["content/calculator/s2-data.json", calcDataRaw],
     ["src/js/calculator/engine.js", calcEngineSrc],
+    ["src/js/calculator/importer.js", calcImporterSrc],
     ["src/js/calculator/ui.js", calcUiSrc],
   ]) {
-    if (/C:\\Users\\|file:\/\//i.test(text)) {
+    if (hasLocalPathLeak(text)) {
       throw new Error(`Local path exposed in ${label}`);
     }
   }
+  const extraFiles = [];
+  let calcOcrRefFile = "";
+  let calcOcrRefHref = "";
+  let calcOcrRefContent = "";
+  if (calcOcrRefRaw !== null) {
+    if (hasLocalPathLeak(calcOcrRefRaw)) {
+      throw new Error("Local path exposed in src/js/calculator/ocr-ref.js");
+    }
+    try {
+      new Script(calcOcrRefRaw, { filename: "static/calc-ocr-ref.js" });
+    } catch (error) {
+      throw new Error(`JavaScript syntax error in src/js/calculator/ocr-ref.js: ${error.message}`);
+    }
+    const ocrHash = shortHash(calcOcrRefRaw);
+    calcOcrRefFile = `static/calc-ocr-ref.${ocrHash}.js`;
+    calcOcrRefHref = calcOcrRefFile;
+    calcOcrRefContent = calcOcrRefRaw;
+    extraFiles.push({ relPath: calcOcrRefFile, content: calcOcrRefContent });
+  }
   const calcDataObj = JSON.parse(calcDataRaw);
-  const calcJsContent = `(function () {\n"use strict";\nconst CALC_DATA = ${JSON.stringify(calcDataObj)};\nconst CALC_ENGINE = (function () {\nconst module = { exports: {} };\nconst exports = module.exports;\n${calcEngineSrc}\nreturn module.exports;\n})();\nwindow.__LAOLUO_CALC_BOOTSTRAP__ = { data: CALC_DATA, engine: CALC_ENGINE };\n${calcUiSrc}\n})();\n`;
+  const calcJsContent = `(function () {\n"use strict";\nconst CALC_DATA = ${JSON.stringify(calcDataObj)};\nconst CALC_ENGINE = (function () {\nconst module = { exports: {} };\nconst exports = module.exports;\n${calcEngineSrc}\nreturn module.exports;\n})();\nconst CALC_IMPORTER = (function () {\nconst module = { exports: {} };\nconst exports = module.exports;\n${calcImporterSrc}\nreturn module.exports;\n})();\nwindow.__LAOLUO_CALC_BOOTSTRAP__ = { data: CALC_DATA, engine: CALC_ENGINE, importer: CALC_IMPORTER, ocrRefHref: ${JSON.stringify(calcOcrRefHref)} };\n${calcUiSrc}\n})();\n`;
   try {
     // Verify combined classic-script syntax in memory before writing.
     new Script(calcJsContent, { filename: "static/calculator.js" });
@@ -283,6 +317,10 @@ export async function bundleStaticCode(root) {
   }
   const calcJsHash = shortHash(calcJsContent);
   const calcJsFile = `static/calculator.${calcJsHash}.js`;
+  extraFiles.unshift(
+    { relPath: calcCssFile, content: calcCssContent },
+    { relPath: calcJsFile, content: calcJsContent },
+  );
 
   return {
     cssContent,
@@ -297,10 +335,10 @@ export async function bundleStaticCode(root) {
     calcJsContent,
     calcJsFile,
     calcJsHref: calcJsFile,
-    extraFiles: [
-      { relPath: calcCssFile, content: calcCssContent },
-      { relPath: calcJsFile, content: calcJsContent },
-    ],
+    calcOcrRefContent,
+    calcOcrRefFile,
+    calcOcrRefHref,
+    extraFiles,
   };
 }
 
@@ -309,7 +347,7 @@ export async function readStaticEdgeFiles(root) {
   for (const filename of STATIC_EDGE_FILES) {
     const filePath = join(root, "src/static", filename);
     const content = await readFile(filePath, "utf8");
-    if (/C:\\Users\\|file:\/\//i.test(content)) {
+    if (hasLocalPathLeak(content)) {
       throw new Error(`Local path exposed in src/static/${filename}`);
     }
     results.push({ relPath: filename, content });

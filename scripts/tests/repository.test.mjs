@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, rmdir, symlink, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
+import { gzipSync } from "node:zlib";
 import {
   collectAndValidateAssets,
   extractAssetRefsFromCss,
@@ -352,6 +353,40 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     for (const calcBanned of ["baimu", "500 评分", "抖音白沐"]) {
       assert.ok(!calcHtml.includes(calcBanned), `calculator.html must not contain ${calcBanned}`);
       assert.ok(!calcJs.includes(calcBanned), `${result.bundle.calcJsFile} must not contain ${calcBanned}`);
+    }
+    assert.ok(!/\bocrRef\b/.test(calcHtml), "calculator.html must not contain standalone ocrRef");
+    assert.ok(!/\bocrRef\b/.test(calcJs), `${result.bundle.calcJsFile} must not contain standalone ocrRef`);
+    const calcRawBytes = Buffer.byteLength(calcJs, "utf8");
+    const calcGzipBytes = gzipSync(calcJs).length;
+    assert.ok(
+      calcRawBytes <= 340 * 1024,
+      `${result.bundle.calcJsFile} exceeds 340 KB raw budget (${calcRawBytes} bytes)`,
+    );
+    assert.ok(
+      calcGzipBytes <= 96 * 1024,
+      `${result.bundle.calcJsFile} exceeds 96 KB gzip budget (${calcGzipBytes} bytes)`,
+    );
+    if (result.bundle.calcOcrRefFile) {
+      const siteJs = await readFile(join(releaseAbs, result.bundle.jsFile), "utf8");
+      const ocrRefJs = await readFile(join(releaseAbs, result.bundle.calcOcrRefFile), "utf8");
+      assert.ok(emitted.has(result.bundle.calcOcrRefFile));
+      assert.ok(
+        Buffer.byteLength(ocrRefJs, "utf8") <= 120 * 1024,
+        `${result.bundle.calcOcrRefFile} exceeds 120 KB lazy budget`,
+      );
+      for (const banned of ["白沐", "baimu", "500 评分", "抖音白沐"]) {
+        assert.ok(!ocrRefJs.includes(banned), `${result.bundle.calcOcrRefFile} must not contain ${banned}`);
+      }
+      assert.ok(!/\bocrRef\b/.test(ocrRefJs), `${result.bundle.calcOcrRefFile} must not contain standalone ocrRef`);
+      assert.ok(!/(?:[A-Za-z]:\\Users\\|file:\/\/)/i.test(ocrRefJs) && !/(?<![:/\w])\/Users\//.test(ocrRefJs));
+      for (const [label, text] of [
+        ["index.html", indexHtml],
+        ["gvg.html", gvgHtml],
+        ["pve.html", pveHtml],
+        [result.bundle.jsFile, siteJs],
+      ]) {
+        assert.ok(!text.includes(result.bundle.calcOcrRefFile), `${label} must not reference lazy OCR ref`);
+      }
     }
   } finally {
     await rm(releaseAbs, { recursive: true, force: true });

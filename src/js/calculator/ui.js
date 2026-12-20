@@ -10,18 +10,25 @@
 
   const bootstrap = window.__LAOLUO_CALC_BOOTSTRAP__;
   if (!bootstrap || !bootstrap.data || !bootstrap.engine) return;
+  const DATA = bootstrap.data;
+  const E = bootstrap.engine;
+  const IMP = bootstrap.importer || null;
+  const OCR_REF_HREF = typeof bootstrap.ocrRefHref === "string" ? bootstrap.ocrRefHref : "";
   try {
     delete window.__LAOLUO_CALC_BOOTSTRAP__;
   } catch {
     window.__LAOLUO_CALC_BOOTSTRAP__ = undefined;
   }
 
-  const DATA = bootstrap.data;
-  const E = bootstrap.engine;
-
   const STORE_KEY = "laoluo.calc.v2";
   const LEGACY_STORE_KEY = "laoluo.calc.v1";
   const MAX_LIBRARY_ITEMS = 12;
+  const COMPARE_MODES = ["pve", "pvp-offense", "pvp-defense"];
+  const MODE_LABELS = {
+    pve: "PVE 副本",
+    "pvp-offense": "PVP 测输出",
+    "pvp-defense": "PVP 测坦度",
+  };
   const PVP_DEFAULT_DIVINITY = Number.isFinite(Number(DATA.pvpDefaultDivinity))
     ? Number(DATA.pvpDefaultDivinity)
     : 37;
@@ -270,6 +277,31 @@
     return node;
   }
 
+  function bindTablistKeys(list) {
+    list.addEventListener("keydown", (ev) => {
+      const tabs = [...list.querySelectorAll('[role="tab"]:not(:disabled)')];
+      const cur = tabs.indexOf(ev.target);
+      if (cur < 0 || !tabs.length) return;
+      const len = tabs.length;
+      const next =
+        ev.key === "ArrowRight" ? (cur + 1) % len :
+        ev.key === "ArrowLeft" ? (cur - 1 + len) % len :
+        ev.key === "Home" ? 0 :
+        ev.key === "End" ? len - 1 : -1;
+      if (next < 0) return;
+      ev.preventDefault();
+      const t = tabs[next];
+      const tid = t.id;
+      t.click();
+      (t.isConnected ? t : tid ? document.getElementById(tid) : null)?.focus();
+    });
+  }
+
+  function announceStatus(msg) {
+    if (!dom.liveStatus) return;
+    dom.liveStatus.textContent = dom.liveStatus.textContent === msg ? `${msg}\u00A0` : msg;
+  }
+
   function fmtStepTick(key, delta) {
     if (delta === 0) return "当前";
     if (PCT_KEYS.has(key)) return `+${delta}%`;
@@ -377,6 +409,67 @@
     };
   }
 
+  function sanitizeSnapshot(raw, mode) {
+    if (!raw || typeof raw !== "object") return null;
+    const allowedKeys = mode === "pvp-defense" ? ALL_DEFENSE_KEYS : ALL_OFFENSE_KEYS;
+    const savedAtNum = Number(raw.savedAt);
+    return {
+      myPanel: sanitizeMap(raw.myPanel, allowedKeys),
+      pathwayId: DATA.pathways.some((p) => p.id === raw.pathwayId) ? raw.pathwayId : "demoness",
+      targetId: typeof raw.targetId === "string" ? raw.targetId : "",
+      savedAt: Number.isFinite(savedAtNum) && savedAtNum > 0 ? Math.floor(savedAtNum) : 0,
+    };
+  }
+
+  function sanitizeCompareRef(rawRef, lib) {
+    const pick = (mode, id) => {
+      if (typeof id !== "string" || !id) return null;
+      const list = mode === "pvp-defense" ? lib.defense : lib.offense;
+      return list.some((x) => x.id === id) ? id : null;
+    };
+    return {
+      pve: pick("pve", rawRef?.pve),
+      "pvp-offense": pick("pvp-offense", rawRef?.["pvp-offense"]),
+      "pvp-defense": pick("pvp-defense", rawRef?.["pvp-defense"]),
+    };
+  }
+
+  function sanitizeImportMetaEntry(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const filterKeys = (arr) =>
+      Array.isArray(arr)
+        ? [...new Set(arr.filter((k) => typeof k === "string" && FIELD_MAX[k] !== undefined))]
+        : [];
+    const tsNum = Number(raw.importTimestamp);
+    return {
+      source: raw.source === "ocr" ? "ocr" : "paste",
+      importMode: COMPARE_MODES.includes(raw.importMode) ? raw.importMode : "pve",
+      importedKeys: filterKeys(raw.importedKeys),
+      carryKeys: filterKeys(raw.carryKeys),
+      skippedKeys: filterKeys(raw.skippedKeys),
+      importTimestamp: Number.isFinite(tsNum) && tsNum >= 0 ? Math.floor(tsNum) : 0,
+      reviewed: Boolean(raw.reviewed),
+    };
+  }
+
+  function sanitizeImportMeta(rawMeta) {
+    return {
+      myOffense: sanitizeImportMetaEntry(rawMeta?.myOffense),
+      myDefense: sanitizeImportMetaEntry(rawMeta?.myDefense),
+    };
+  }
+
+  function getRelevantKeys(mode) {
+    if (IMP && typeof IMP.relevantKeysForMode === "function") {
+      return IMP.relevantKeysForMode(mode);
+    }
+    if (mode === "pvp-defense") return ALL_DEFENSE_KEYS.slice();
+    if (mode === "pve") {
+      return ALL_OFFENSE_KEYS.filter((k) => k !== "pathAtk" && k !== "pathSup");
+    }
+    return ALL_OFFENSE_KEYS.filter((k) => k !== "monsterSpec" && k !== "monsterSup");
+  }
+
   function createInitialState({ withSamples = true } = {}) {
     const defPreset = findDefPreset(DEFAULT_DEF_PRESET_ID);
     return {
@@ -404,6 +497,15 @@
         pve: null,
         "pvp-offense": null,
         "pvp-defense": null,
+      },
+      compareRef: {
+        pve: null,
+        "pvp-offense": null,
+        "pvp-defense": null,
+      },
+      importMeta: {
+        myOffense: null,
+        myDefense: null,
       },
     };
   }
@@ -467,10 +569,12 @@
             },
             library: lib,
             snapshotA: {
-              pve: parsed.snapshotA?.pve || null,
-              "pvp-offense": parsed.snapshotA?.["pvp-offense"] || null,
-              "pvp-defense": parsed.snapshotA?.["pvp-defense"] || null,
+              pve: sanitizeSnapshot(parsed.snapshotA?.pve, "pve"),
+              "pvp-offense": sanitizeSnapshot(parsed.snapshotA?.["pvp-offense"], "pvp-offense"),
+              "pvp-defense": sanitizeSnapshot(parsed.snapshotA?.["pvp-defense"], "pvp-defense"),
             },
+            compareRef: sanitizeCompareRef(parsed.compareRef, lib),
+            importMeta: sanitizeImportMeta(parsed.importMeta),
           };
         }
       }
@@ -487,9 +591,9 @@
       migrated.myOffense = sanitizeMap(v1.myOffense, ALL_OFFENSE_KEYS);
       migrated.myDefense = sanitizeMap(v1.myDefense, ALL_DEFENSE_KEYS);
       migrated.snapshotA = {
-        pve: v1.snapshotA?.pve || null,
-        "pvp-offense": v1.snapshotA?.["pvp-offense"] || null,
-        "pvp-defense": v1.snapshotA?.["pvp-defense"] || null,
+        pve: sanitizeSnapshot(v1.snapshotA?.pve, "pve"),
+        "pvp-offense": sanitizeSnapshot(v1.snapshotA?.["pvp-offense"], "pvp-offense"),
+        "pvp-defense": sanitizeSnapshot(v1.snapshotA?.["pvp-defense"], "pvp-defense"),
       };
 
       const offPreset = findOffPreset(v1.opponent?.offensePresetId || DEFAULT_OFF_PRESET_ID);
@@ -817,6 +921,46 @@
   let copyStatusText = "";
   let copyTimer = null;
 
+  let activePanelTargetKey = null;
+
+  // Session-only undo records for panel imports (not persisted)
+  const importUndoByTarget = {
+    myOffense: null,
+    myDefense: null,
+    oppDef: null,
+    oppAtk: null,
+  };
+
+  // Lazy OCR reference module state (Phase 2 only; "" in Phase 1)
+  let ocrRefData = null;
+  let ocrRefPromise = null;
+  let ocrRefFailed = false;
+
+  // Shared native <dialog> importer state
+  const importDlg = {
+    dialogEl: null,
+    sessionId: 0,
+    lastTriggerEl: null,
+    activeTab: "paste", // "paste" | "ocr"
+    activeSource: "paste", // "paste" | "ocr"
+    targetAtOpen: null, // { targetKey, importerTarget, mode, isOpp, isPvpDefMode, label }
+    dmgType: "auto", // "auto" | "phys" | "magic"
+    rawText: "",
+    parseTimer: null,
+    parseRes: null,
+    rowStates: new Map(), // key -> { checked, valueText }
+    prefillShareText: "",
+    ocrTheme: "auto", // "auto" | "warm" | "neutral"
+    ocrStatus: "", // "" | "loading" | "ready" | "error"
+    ocrError: "",
+    ocrBatches: [], // [{ previewCanvas, cropRect, cropCanvas, rows }]
+    previewCanvas: null,
+    cropCanvas: null,
+    cropRect: null, // { x, y, w, h } in previewCanvas coordinates
+    dragStart: null,
+    refs: null,
+  };
+
   // Choice PK state per side
   let choiceMode = "swap"; // "swap" | "add"
   const choiceState = {
@@ -920,6 +1064,7 @@
     const bannerHost = el("div", "calc-banner-host");
     const toolbar = el("div", "calc-toolbar");
     const grid = el("div", "calc-grid");
+    grid.id = "calc-workspace-grid";
     const inputCol = el("div", "calc-input-col");
     const resultCol = el("div", "calc-result-col");
     resultCol.id = "calc-results-anchor";
@@ -935,9 +1080,13 @@
     });
     mobileBar.append(mobileText, mobileBtn);
 
-    rootEl.append(bannerHost, toolbar, grid, mobileBar);
+    const liveStatus = el("span", "calc-sr-only");
+    liveStatus.setAttribute("role", "status");
+    liveStatus.setAttribute("aria-live", "polite");
 
-    dom = { bannerHost, toolbar, inputCol, resultCol, mobileBar, mobileText };
+    rootEl.append(bannerHost, toolbar, grid, mobileBar, liveStatus);
+
+    dom = { bannerHost, toolbar, inputCol, resultCol, mobileBar, mobileText, liveStatus };
 
     renderBanners();
     renderToolbar();
@@ -962,6 +1111,7 @@
         } catch {}
         persist();
         renderBanners();
+        renderInputColumn();
       });
       const exitBtn = el("button", "btn-outline btn-outline--sm", "退出，回到我的面板");
       exitBtn.type = "button";
@@ -1043,24 +1193,58 @@
     }
   }
 
-  function renderPanelNoticeInto(slot) {
+  function renderPanelNoticeInto(slot, targetKey = activePanelTargetKey) {
     if (!slot) return;
     slot.replaceChildren();
+    const makeNoticeBox = (cls, text, undoKey = null) => {
+      const box = el("div", cls);
+      box.setAttribute("role", "status");
+      box.setAttribute("aria-live", "polite");
+      box.appendChild(el("span", "", text));
+      if (undoKey) {
+        const actions = el("span", "calc-panel-notice__actions");
+        if (importUndoByTarget[undoKey]) {
+          const undoBtn = el("button", "calc-link-btn", "撤销导入");
+          undoBtn.type = "button";
+          undoBtn.addEventListener("click", () => applyUndoImport(undoKey));
+          actions.appendChild(undoBtn);
+        }
+        const closeBtn = el("button", "calc-notice-close", "×");
+        closeBtn.type = "button";
+        closeBtn.setAttribute("aria-label", "关闭提示");
+        closeBtn.addEventListener("click", () => {
+          panelNotice = null;
+          importUndoByTarget[undoKey] = null;
+          renderPanelNoticeInto(slot, targetKey);
+        });
+        actions.appendChild(closeBtn);
+        box.appendChild(actions);
+      }
+      return box;
+    };
     if (panelNotice) {
-      const box = el(
-        "div",
+      const undoKey = panelNotice.undoTargetKey && importUndoByTarget[panelNotice.undoTargetKey] ? panelNotice.undoTargetKey : null;
+      const box = makeNoticeBox(
         `calc-panel-notice calc-panel-notice--${panelNotice.tone === "ok" ? "ok" : "warn"}`,
+        panelNotice.text,
+        undoKey,
       );
-      box.appendChild(el("span", "", panelNotice.text));
-      const closeBtn = el("button", "calc-notice-close", "×");
-      closeBtn.type = "button";
-      closeBtn.setAttribute("aria-label", "关闭提示");
-      closeBtn.addEventListener("click", () => {
-        panelNotice = null;
-        renderPanelNoticeInto(slot);
-      });
-      box.appendChild(closeBtn);
+      if (!undoKey) {
+        const closeBtn = el("button", "calc-notice-close", "×");
+        closeBtn.type = "button";
+        closeBtn.setAttribute("aria-label", "关闭提示");
+        closeBtn.addEventListener("click", () => {
+          panelNotice = null;
+          renderPanelNoticeInto(slot, targetKey);
+        });
+        box.appendChild(closeBtn);
+      }
       slot.appendChild(box);
+      return;
+    }
+
+    if (targetKey && importUndoByTarget[targetKey]) {
+      slot.appendChild(makeNoticeBox("calc-panel-notice", "上次导入可撤销", targetKey));
       return;
     }
 
@@ -1068,20 +1252,19 @@
       const isOff = state.mode === "pvp-offense";
       const resolved = isOff ? resolveOpponentDef() : resolveOpponentAtk();
       if (!isOff && E.num(resolved.stats.atk, 0) <= 0) {
-        const box = el("div", "calc-panel-notice calc-panel-notice--warn");
-        box.appendChild(el("span", "", "对手攻击当前为 0，仅按技能段计算。"));
-        slot.appendChild(box);
+        slot.appendChild(makeNoticeBox("calc-panel-notice calc-panel-notice--warn", "对手攻击当前为 0，仅按技能段计算。"));
       } else if (resolved.kind === "custom") {
         const note = isOff ? state.opponent.customDefNote : state.opponent.customAtkNote;
-        const box = el("div", "calc-panel-notice");
-        box.appendChild(
-          el("span", "", note ? `当前：自定义对手（源自：${note}）· 空格按 0 算` : "当前：自定义对手 · 空格按 0 算"),
+        slot.appendChild(
+          makeNoticeBox(
+            "calc-panel-notice",
+            note ? `当前：自定义对手（源自：${note}）· 空格按 0 算` : "当前：自定义对手 · 空格按 0 算",
+          ),
         );
-        slot.appendChild(box);
       } else if (resolved.kind === "saved") {
-        const box = el("div", "calc-panel-notice");
-        box.appendChild(el("span", "", `正在使用面板库：${resolved.label}（直接改数值会存为草稿，不改原方案）`));
-        slot.appendChild(box);
+        slot.appendChild(
+          makeNoticeBox("calc-panel-notice", `正在使用面板库：${resolved.label}（直接改数值会存为草稿，不改原方案）`),
+        );
       }
     }
   }
@@ -1120,8 +1303,11 @@
     ].forEach((m) => {
       const btn = el("button", "calc-mode-tab", m.label);
       btn.type = "button";
+      btn.id = `calc-mode-tab-${m.id}`;
       btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-controls", "calc-workspace-grid");
       btn.setAttribute("aria-selected", state.mode === m.id ? "true" : "false");
+      btn.tabIndex = state.mode === m.id ? 0 : -1;
       if (state.mode === m.id) btn.classList.add("is-active");
       btn.addEventListener("click", () => {
         if (state.mode === m.id) return;
@@ -1145,6 +1331,7 @@
       });
       modeGroup.appendChild(btn);
     });
+    bindTablistKeys(modeGroup);
 
     const controls = el("div", "calc-toolbar-controls");
 
@@ -1152,6 +1339,8 @@
     const targetWrap = el("label", "calc-inline-select");
     targetWrap.appendChild(el("span", "calc-inline-select__label", state.mode === "pve" ? "副本" : "对手"));
     const targetSel = el("select", "calc-select");
+    targetSel.id = "calc-target-select";
+    targetWrap.htmlFor = targetSel.id;
     populateTargetSelect(targetSel);
     targetSel.addEventListener("change", () => {
       const val = targetSel.value;
@@ -1193,6 +1382,8 @@
     const isDefMode = state.mode === "pvp-defense";
     pwWrap.appendChild(el("span", "calc-inline-select__label", isDefMode ? "对手途径" : "我的途径"));
     const pwSel = el("select", "calc-select");
+    pwSel.id = "calc-pathway-select";
+    pwWrap.htmlFor = pwSel.id;
     const activePwId = isDefMode ? resolveOpponentAtk().pathwayId : state.myPathway;
     DATA.pathways.forEach((p) => {
       const opt = el("option", "", p.name);
@@ -1234,10 +1425,12 @@
       const done = (ok) => {
         copyStatusText = ok ? "链接已复制" : "复制失败";
         shareBtn.textContent = copyStatusText;
+        announceStatus(copyStatusText);
         if (copyTimer) clearTimeout(copyTimer);
         copyTimer = setTimeout(() => {
           copyStatusText = "";
           shareBtn.textContent = "分享面板";
+          if (dom.liveStatus) dom.liveStatus.textContent = "";
         }, 2400);
       };
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1295,6 +1488,9 @@
       head.append(lbl, toolBtn);
       wrap.append(head, input);
     } else {
+      const uid = `calc-field-${def.key}-${leftTab}-${state.mode}`;
+      input.id = uid;
+      wrap.htmlFor = uid;
       const head = el("span", "calc-field__label", labelText);
       wrap.append(head, input);
     }
@@ -1479,6 +1675,9 @@
             if (state.opponent.atkSource?.kind === "saved" && state.opponent.atkSource.id === item.id) {
               state.opponent.atkSource = { kind: "builtin", id: DEFAULT_DEF_PRESET_ID };
             }
+            COMPARE_MODES.forEach((m) => {
+              if (state.compareRef[m] === item.id) state.compareRef[m] = null;
+            });
             panelNotice = { tone: "ok", text: `已删除「${item.name}」。` };
             persist();
             renderToolbar();
@@ -1500,6 +1699,10 @@
     urlIn.type = "text";
     urlIn.className = "calc-input calc-inline-drawer__input";
     urlIn.placeholder = "粘贴队友分享链接（#v2= / #v1=）";
+    if (importDlg.prefillShareText) {
+      urlIn.value = importDlg.prefillShareText;
+      importDlg.prefillShareText = "";
+    }
     const importBtn = el("button", "calc-action-btn calc-action-btn--sm calc-action-btn--accent", "导入");
     importBtn.type = "button";
     const cancelBtn = el("button", "calc-action-btn calc-action-btn--sm", "取消");
@@ -1560,6 +1763,7 @@
     const panelKind = isOffenseForm ? "offense" : "defense";
 
     const panel = el("section", "calc-panel");
+    panel.id = "calc-input-panel";
 
     if (isPve) {
       const head = el("div", "calc-panel__head");
@@ -1584,8 +1788,11 @@
         isPvpDefMode ? "我的防御" : "我的进攻",
       );
       mineBtn.type = "button";
+      mineBtn.id = "calc-panel-tab-mine";
       mineBtn.setAttribute("role", "tab");
+      mineBtn.setAttribute("aria-controls", "calc-input-panel");
       mineBtn.setAttribute("aria-selected", !isOpp ? "true" : "false");
+      mineBtn.tabIndex = !isOpp ? 0 : -1;
       mineBtn.addEventListener("click", () => {
         if (leftTab === "mine") return;
         leftTab = "mine";
@@ -1598,8 +1805,11 @@
       const resolvedOpp = isPvpDefMode ? resolveOpponentAtk() : resolveOpponentDef();
       const oppBtn = el("button", `calc-panel-tab ${isOpp ? "is-active" : ""}`);
       oppBtn.type = "button";
+      oppBtn.id = "calc-panel-tab-opp";
       oppBtn.setAttribute("role", "tab");
+      oppBtn.setAttribute("aria-controls", "calc-input-panel");
       oppBtn.setAttribute("aria-selected", isOpp ? "true" : "false");
+      oppBtn.tabIndex = isOpp ? 0 : -1;
       oppBtn.appendChild(el("span", "", isPvpDefMode ? "对手攻击" : "对手防御"));
       const badge = el(
         "span",
@@ -1618,6 +1828,7 @@
       });
 
       tabs.append(mineBtn, oppBtn);
+      bindTablistKeys(tabs);
       panel.appendChild(tabs);
     }
 
@@ -1629,6 +1840,30 @@
         ? resolvedOpp.pathwayId
         : state.myPathway
       : null;
+
+    const targetKey = !isOpp
+      ? isPvpDefMode
+        ? "myDefense"
+        : "myOffense"
+      : isPvpDefMode
+        ? "oppAtk"
+        : "oppDef";
+    activePanelTargetKey = targetKey;
+    const previewDisabledHint = "预览分享面板中，点顶部「存成我的面板」或「退出」后可导入";
+    const makeImportPanelBtn = () => {
+      const btn = el("button", "calc-action-btn calc-action-btn--sm calc-action-btn--accent", "导入面板");
+      btn.type = "button";
+      if (isPreviewBannerVisible) {
+        btn.disabled = true;
+        btn.title = previewDisabledHint;
+        btn.setAttribute("aria-describedby", "calc-import-preview-hint");
+      }
+      btn.addEventListener("click", () => {
+        if (isPreviewBannerVisible) return;
+        openImportDialog({ targetKey, tab: "paste", triggerEl: btn });
+      });
+      return btn;
+    };
 
     // Scoped 1-row action bar
     const bar = el("div", "calc-panel-bar");
@@ -1690,6 +1925,7 @@
             panelNotice = { tone: "ok", text: `已载入方案：「${item.name}」。` };
           }
         }
+        state.importMeta[isPvpDefMode ? "myDefense" : "myOffense"] = null;
         isSampleBannerVisible = false;
         isUsingDefaultOffenseSample = false;
         persist();
@@ -1713,8 +1949,13 @@
       const clearBtn = el("button", "calc-action-btn calc-action-btn--sm", "清空");
       clearBtn.type = "button";
       clearBtn.addEventListener("click", () => {
-        if (isPvpDefMode) state.myDefense = {};
-        else state.myOffense = {};
+        if (isPvpDefMode) {
+          state.myDefense = {};
+          state.importMeta.myDefense = null;
+        } else {
+          state.myOffense = {};
+          state.importMeta.myOffense = null;
+        }
         isSampleBannerVisible = false;
         isUsingDefaultOffenseSample = false;
         panelNotice = { tone: "ok", text: isPvpDefMode ? "已清空我的防御面板。" : "已清空我的进攻面板。" };
@@ -1724,7 +1965,8 @@
         renderResultColumn();
       });
 
-      bar.append(loadSel, saveToggle, clearBtn);
+      const importPanelBtn = makeImportPanelBtn();
+      bar.append(loadSel, importPanelBtn, saveToggle, clearBtn);
     } else {
       const mirrorBtn = el(
         "button",
@@ -1827,29 +2069,60 @@
         renderResultColumn();
       });
 
-      bar.append(mirrorBtn, importToggle, saveToggle, resetTplBtn, clearBtn);
+      const importPanelBtn = makeImportPanelBtn();
+      bar.append(mirrorBtn, importPanelBtn, importToggle, saveToggle, resetTplBtn, clearBtn);
     }
     panel.appendChild(bar);
+
+    if (isPreviewBannerVisible) {
+      const pHint = el("p", "calc-import-preview-hint", previewDisabledHint);
+      pHint.id = "calc-import-preview-hint";
+      panel.appendChild(pHint);
+    }
 
     if (panelDrawer) {
       panel.appendChild(buildPanelDrawer({ isOpp, panelKind, currentStats, currentPathwayId }));
     }
 
+    const carryBannerSlot = el("div", "calc-import-carry-slot");
+    dom.carryBannerSlot = carryBannerSlot;
+    if (!isOpp) {
+      renderCarryBannerInto(carryBannerSlot, isPvpDefMode ? "myDefense" : "myOffense");
+    }
+    panel.appendChild(carryBannerSlot);
+
     const noticeSlot = el("div", "calc-panel-notice-slot");
     dom.panelNoticeSlot = noticeSlot;
-    renderPanelNoticeInto(noticeSlot);
+    renderPanelNoticeInto(noticeSlot, targetKey);
     panel.appendChild(noticeSlot);
 
     // Copy-on-Edit writer (strictly standalone, zero patch merging!)
+    const stripCarryKey = (slotName, k) => {
+      const m = state.importMeta[slotName];
+      if (!m || !Array.isArray(m.carryKeys)) return false;
+      const idx = m.carryKeys.indexOf(k);
+      if (idx < 0) return false;
+      m.carryKeys.splice(idx, 1);
+      if (m.carryKeys.length === 0) m.reviewed = true;
+      return true;
+    };
     const applyChange = (key, val) => {
       if (!isOpp) {
+        const slotName = isPvpDefMode ? "myDefense" : "myOffense";
         const target = isPvpDefMode ? state.myDefense : state.myOffense;
         if (val === undefined) delete target[key];
         else target[key] = val;
         // Self divinity stays synced between myOffense and myDefense
+        let carryChanged = stripCarryKey(slotName, key);
         if (key === "divinity" && val !== undefined) {
           state.myOffense.divinity = val;
           state.myDefense.divinity = val;
+          if (stripCarryKey(isPvpDefMode ? "myOffense" : "myDefense", "divinity")) {
+            carryChanged = true;
+          }
+        }
+        if (carryChanged && dom.carryBannerSlot) {
+          renderCarryBannerInto(dom.carryBannerSlot, slotName);
         }
         persist();
         renderResultColumn();
@@ -2009,16 +2282,26 @@
     // 3. 3 single-purpose tabs
     const tabBar = el("div", "calc-tabs");
     tabBar.setAttribute("role", "tablist");
+    tabBar.setAttribute("aria-label", "分析结果视图");
+    const hasCompareActive = Boolean(state.snapshotA[state.mode] || getLibraryBaselineForMode(state.mode));
     [
       { id: "choose", label: "词条怎么选" },
       { id: "probs", label: "概率与上限" },
-      { id: "ab", label: "换装对比" },
+      { id: "ab", label: "换装对比", hasDot: hasCompareActive },
     ].forEach((t) => {
       const btn = el("button", "calc-tab", t.label);
       btn.type = "button";
+      btn.id = `calc-result-tab-${t.id}`;
       btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-controls", "calc-result-tabpanel");
       btn.setAttribute("aria-selected", activeTab === t.id ? "true" : "false");
+      btn.tabIndex = activeTab === t.id ? 0 : -1;
       if (activeTab === t.id) btn.classList.add("is-active");
+      if (t.hasDot) {
+        const dot = el("span", "calc-tab__dot");
+        dot.setAttribute("aria-hidden", "true");
+        btn.appendChild(dot);
+      }
       btn.addEventListener("click", () => {
         if (activeTab === t.id) return;
         activeTab = t.id;
@@ -2026,10 +2309,13 @@
       });
       tabBar.appendChild(btn);
     });
+    bindTablistKeys(tabBar);
     dom.resultCol.appendChild(tabBar);
 
     const tabPanel = el("div", "calc-tab-panel");
+    tabPanel.id = "calc-result-tabpanel";
     tabPanel.setAttribute("role", "tabpanel");
+    tabPanel.setAttribute("aria-labelledby", `calc-result-tab-${activeTab}`);
     if (activeTab === "choose") {
       tabPanel.append(renderChoicePk(res, ctx), renderOnePctTable(res, ctx));
     } else if (activeTab === "probs") {
@@ -2306,6 +2592,18 @@
         : "";
       const detail = el("span", "calc-pk-detail tabular-nums", `${baseLine}${tailLine}${clampNote}`);
       container.append(badge, detail);
+      if (Number.isFinite(cmp.interactionPct) && Math.abs(cmp.interactionPct) >= 0.05) {
+        const rmShare = Number.isFinite(cmp.shapleyRemovePct) ? fmtPct(cmp.shapleyRemovePct) : "—";
+        const addShare = Number.isFinite(cmp.shapleyAddPct) ? fmtPct(cmp.shapleyAddPct) : "—";
+        const intStr = `${cmp.interactionPct >= 0 ? "+" : ""}${cmp.interactionPct.toFixed(2)}`;
+        container.appendChild(
+          el(
+            "span",
+            "calc-pk-subline tabular-nums",
+            `无先后顺序拆分：去掉 ${labelOf(pk.aKey)} ${rmShare} · 换上 ${labelOf(pk.bKey)} ${addShare}（联动 ${intStr} 个百分点）`,
+          ),
+        );
+      }
       return;
     }
 
@@ -3576,42 +3874,126 @@
     return wrap;
   }
 
+  function getLibraryBaselineForMode(mode) {
+    const refId = state.compareRef[mode];
+    if (!refId) return null;
+    const list = mode === "pvp-defense" ? state.library.defense : state.library.offense;
+    const item = list.find((x) => x.id === refId);
+    if (!item) {
+      state.compareRef[mode] = null;
+      return null;
+    }
+    return {
+      kind: "library",
+      id: item.id,
+      name: item.name,
+      myPanel: item.stats,
+      pathwayId: item.pathwayId || state.myPathway,
+      targetId: "",
+      savedAt: null,
+    };
+  }
+
+  function formatDiffVal(key, val) {
+    if (key === "divinity" && (val === null || val === undefined)) return "同副本";
+    if (key === "pathway") return Number.isFinite(val) ? `×${val.toFixed(2)}` : "—";
+    const unit = PCT_KEYS.has(key) ? "%" : "";
+    return `${fmtNum(val)}${unit}`;
+  }
+
+  function formatSignedPctNum(v, decimals = 2) {
+    if (!Number.isFinite(v)) return "0.00";
+    return `${v >= 0 ? "+" : ""}${v.toFixed(decimals)}`;
+  }
+
   function renderABCompare(res, ctx) {
     const card = el("div", "calc-block");
     const head = el("div", "calc-block__head");
     head.appendChild(el("h3", "calc-block__title", "换装前后对比"));
-    head.appendChild(el("span", "calc-block__sub", "换装备或洗宝石前先存一份「换前」，再去左侧改属性，马上看出赚了还是亏了"));
+    head.appendChild(
+      el(
+        "span",
+        "calc-block__sub",
+        "换装备或洗宝石前先「记为换装前」，也可以直接选面板库方案做无损对比，自动拆出每项变动的影响",
+      ),
+    );
     card.appendChild(head);
 
+    const isOff = ctx.side === "offense";
+    const curPanel = isOff ? state.myOffense : state.myDefense;
+    const slot = isOff ? "myOffense" : "myDefense";
     const snap = state.snapshotA[state.mode];
+    const activeLib = getLibraryBaselineForMode(state.mode);
+    const baseline = activeLib || (snap ? { ...snap, kind: "snapshot" } : null);
+    const libList = isOff ? state.library.offense : state.library.defense;
+
     const btns = el("div", "calc-ab-actions");
-    const saveBtn = el("button", "btn-primary btn-primary--sm", snap ? "更新换前方案" : "存为换前方案");
-    saveBtn.type = "button";
-    saveBtn.addEventListener("click", () => {
-      state.snapshotA[state.mode] = {
-        myPanel: clone(ctx.side === "defense" ? state.myDefense : state.myOffense),
-        pathwayId: ctx.side === "defense" ? resolveOpponentAtk().pathwayId : state.myPathway,
-        targetId: targetOptionValue(state),
-      };
+    const baseSel = el("select", "calc-select calc-select--sm calc-ab-select");
+    baseSel.setAttribute("aria-label", "选择对比基准");
+    const snapOpt = el("option", "", snap ? "上次快照（记为换装前）" : "上次快照（未记录）");
+    snapOpt.value = "snapshot";
+    if (!activeLib) snapOpt.selected = true;
+    baseSel.appendChild(snapOpt);
+    if (libList.length > 0) {
+      const grp = document.createElement("optgroup");
+      grp.label = isOff ? "攻击面板库（不改原方案）" : "防御面板库（不改原方案）";
+      libList.forEach((item) => {
+        const opt = el("option", "", item.name);
+        opt.value = `lib:${item.id}`;
+        if (activeLib && activeLib.id === item.id) opt.selected = true;
+        grp.appendChild(opt);
+      });
+      baseSel.appendChild(grp);
+    }
+    baseSel.addEventListener("change", () => {
+      const val = baseSel.value;
+      state.compareRef[state.mode] = val.startsWith("lib:") ? val.slice(4) : null;
       persist();
       renderResultColumn();
     });
-    btns.appendChild(saveBtn);
 
-    if (snap) {
+    const saveBtn = el("button", "btn-primary btn-primary--sm", snap ? "用当前值重设" : "记为换装前");
+    saveBtn.type = "button";
+    saveBtn.addEventListener("click", () => {
+      state.snapshotA[state.mode] = {
+        myPanel: clone(curPanel),
+        pathwayId: isOff ? state.myPathway : resolveOpponentAtk().pathwayId,
+        targetId: targetOptionValue(state),
+        savedAt: Date.now(),
+      };
+      state.compareRef[state.mode] = null;
+      isUsingDefaultOffenseSample = false;
+      isSampleBannerVisible = false;
+      persist();
+      renderBanners();
+      renderResultColumn();
+    });
+    btns.append(baseSel, saveBtn);
+
+    if (baseline) {
       const restoreBtn = el("button", "btn-outline btn-outline--sm", "恢复换前属性");
       restoreBtn.type = "button";
       restoreBtn.addEventListener("click", () => {
-        if (ctx.side === "defense") state.myDefense = clone(snap.myPanel);
-        else state.myOffense = clone(snap.myPanel);
+        if (isOff) state.myOffense = clone(baseline.myPanel);
+        else state.myDefense = clone(baseline.myPanel);
+        if (baseline.kind === "snapshot") {
+          const meta = state.importMeta[slot];
+          if (meta && meta.importTimestamp >= (baseline.savedAt || 0)) {
+            state.importMeta[slot] = null;
+          }
+        }
+        isUsingDefaultOffenseSample = false;
+        isSampleBannerVisible = false;
         persist();
+        renderBanners();
         renderInputColumn();
         renderResultColumn();
       });
-      const clearBtn = el("button", "calc-link-btn", "清除对比");
+      const clearBtn = el("button", "calc-link-btn", "结束对比");
       clearBtn.type = "button";
       clearBtn.addEventListener("click", () => {
         state.snapshotA[state.mode] = null;
+        state.compareRef[state.mode] = null;
         persist();
         renderResultColumn();
       });
@@ -3619,146 +4001,1398 @@
     }
     card.appendChild(btns);
 
-    if (!snap) {
+    if (!baseline) {
       card.appendChild(
-        el("p", "calc-ab-empty", "还没存「换前」方案。点上面按钮留个底，再去左侧改装备或宝石数值，这里会自动算出换完赚了还是亏了。"),
+        el(
+          "p",
+          "calc-ab-empty",
+          "还没选对比基准。点「记为换装前」留个底，或从下拉框选一套已存方案，再去左侧改装备数值，这里会自动算出总变化和每项词条的贡献。",
+        ),
       );
       return card;
     }
 
-    const snapAttacker =
-      ctx.side === "defense"
-        ? ctx.attacker
-        : {
-            ...snap.myPanel,
-            skillLv: snap.myPanel.skillLv ?? 70,
-            divinity: ctx.mode === "pvp" ? (snap.myPanel.divinity ?? PVP_DEFAULT_DIVINITY) : snap.myPanel.divinity,
-          };
-    const snapDefender = ctx.side === "defense" ? { ...snap.myPanel, divinity: snap.myPanel.divinity ?? PVP_DEFAULT_DIVINITY } : ctx.defender;
-    const snapRes = E.evalCombat({
+    const beforeMaxHp = isOff ? 0 : E.num(baseline.myPanel.maxHp, 0);
+    const afterMaxHp = isOff ? 0 : E.num(state.myDefense.maxHp, 0);
+    const swap = E.comparePanelSwap({
+      side: ctx.side,
       mode: ctx.mode,
-      attacker: snapAttacker,
-      defender: snapDefender,
-      pathwayMul: ctx.side === "defense" ? ctx.pathwayMul : findPathway(snap.pathwayId).mul,
+      beforePanel: baseline.myPanel,
+      afterPanel: curPanel,
+      opponent: isOff ? ctx.defender : ctx.attacker,
+      pathwayMul: ctx.pathwayMul,
+      beforePathwayMul: isOff ? findPathway(baseline.pathwayId || state.myPathway).mul : ctx.pathwayMul,
       combatTable: DATA.combat,
+      beforeMaxHp,
+      afterMaxHp,
+      defaultDivinity: PVP_DEFAULT_DIVINITY,
+      environmentMode: "include",
+      decimals: 2,
     });
 
-    const isOff = ctx.side === "offense";
-    const snapHp = E.num(snap.myPanel.maxHp, 0);
-    const curHp = E.num(state.myDefense.maxHp, 0);
-    const useEhp = !isOff && snapHp > 0 && curHp > 0;
-    const diffPct = isOff
-      ? snapRes.expected > 0
-        ? (res.expected / snapRes.expected - 1) * 100
-        : 0
-      : useEhp
-        ? res.expected > 0 && snapRes.expected > 0
-          ? ((curHp / res.expected) / (snapHp / snapRes.expected) - 1) * 100
-          : 0
-        : res.expected > 0
-          ? (snapRes.expected / res.expected - 1) * 100
-          : 0;
-    const dmgChangePct = snapRes.expected > 0 ? (res.expected / snapRes.expected - 1) * 100 : 0;
-    const summarySub = isOff
-      ? `换前 ${fmtInt(snapRes.expected)} → 换后 ${fmtInt(res.expected)}`
-      : useEhp
-        ? `换前扛 ${(snapHp / snapRes.expected).toFixed(1)} 下 → 换后扛 ${(curHp / res.expected).toFixed(1)} 下 · 承伤 ${fmtInt(snapRes.expected)} → ${fmtInt(res.expected)}（${dmgChangePct >= 0 ? "+" : ""}${dmgChangePct.toFixed(1)}%）`
-        : snapHp > 0 !== curHp > 0
-          ? `换前承伤 ${fmtInt(snapRes.expected)} → 换后承伤 ${fmtInt(res.expected)}（${dmgChangePct >= 0 ? "+" : ""}${dmgChangePct.toFixed(1)}% · 仅一方填了生命值，暂按承伤比，两边都填才会把血量算进坦度）`
-          : `换前承伤 ${fmtInt(snapRes.expected)} → 换后承伤 ${fmtInt(res.expected)}（承伤 ${dmgChangePct >= 0 ? "+" : ""}${dmgChangePct.toFixed(1)}%，等价${diffPct >= 0 ? "多扛 +" : "少扛 "}${Math.abs(diffPct).toFixed(2)}%）`;
+    // Conditional caution slot: carryKeys, hpMismatch, targetId mismatch
+    const cautions = [];
+    const meta = state.importMeta[slot];
+    const relKeys = getRelevantKeys(state.mode);
+    const displayCarryKeys =
+      meta && !meta.reviewed ? meta.carryKeys.filter((k) => relKeys.includes(k)) : [];
+    const timeOk =
+      baseline.kind === "library"
+        ? true
+        : Boolean(meta && meta.importTimestamp >= (baseline.savedAt || 0));
+    if (displayCarryKeys.length > 0 && timeOk) {
+      const box = el("div", "calc-ab-caution");
+      const labels = displayCarryKeys.map((k) => FIELD_LABELS[k] || k).join("、");
+      box.appendChild(
+        el("span", "calc-ab-caution__text", `导入后未更新、沿用旧值：${labels}，请核对后再看换装结论。`),
+      );
+      const okBtn = el("button", "calc-action-btn calc-action-btn--sm", "全部核对无误");
+      okBtn.type = "button";
+      okBtn.addEventListener("click", () => {
+        if (state.importMeta[slot]) state.importMeta[slot].reviewed = true;
+        persist();
+        renderInputColumn();
+        renderResultColumn();
+      });
+      box.appendChild(okBtn);
+      cautions.push(box);
+    }
+    if (swap.hpMismatch) {
+      const box = el("div", "calc-ab-caution");
+      box.appendChild(
+        el(
+          "span",
+          "calc-ab-caution__text",
+          "仅一方填了最大生命值，暂按单次承伤口径对比；两边都填后才会把血量算进整体坦度。",
+        ),
+      );
+      cautions.push(box);
+    }
+    if (baseline.kind === "snapshot" && baseline.targetId && baseline.targetId !== targetOptionValue(state)) {
+      const box = el("div", "calc-ab-caution calc-ab-caution--subtle");
+      box.appendChild(
+        el(
+          "span",
+          "calc-ab-caution__text",
+          "当前副本或对手与「记为换装前」时不同，下面拆解已统一按当前目标重新计算。",
+        ),
+      );
+      cautions.push(box);
+    }
+    if (cautions.length > 0) {
+      const slotEl = el("div", "calc-ab-cautions");
+      cautions.forEach((c) => slotEl.appendChild(c));
+      card.appendChild(slotEl);
+    }
+
+    if (!swap.valid) {
+      card.appendChild(
+        el("p", "calc-ab-empty", "当前基准或面板数值无法得出有效基准伤害，请先填好核心输出或防御数值。"),
+      );
+      return card;
+    }
+
+    const beforeAfterLine = isOff
+      ? `换前 ${fmtInt(swap.baseExpected)} → 换后 ${fmtInt(swap.afterExpected)}`
+      : swap.hpMode === "ehp"
+        ? `扛 ${(swap.baseMaxHp / swap.baseExpected).toFixed(1)} 下 → ${(swap.afterMaxHp / swap.afterExpected).toFixed(1)} 下 · 承伤 ${fmtInt(swap.baseExpected)} → ${fmtInt(swap.afterExpected)}（${formatSignedPctNum(swap.dmgDeltaPct, 1)}%）`
+        : `承伤 ${fmtInt(swap.baseExpected)} → ${fmtInt(swap.afterExpected)}（${formatSignedPctNum(swap.dmgDeltaPct, 1)}%）`;
+
     const summary = el("div", "calc-ab-summary");
-    summary.append(
-      el("span", "calc-ab-summary__label", isOff ? "换装后伤害变化" : "换装后抗揍变化"),
+    const summaryHead = el("div", "calc-ab-summary__head");
+    summaryHead.appendChild(
       el(
-        "strong",
-        `calc-ab-summary__delta tabular-nums ${diffPct > 0.005 ? "is-ok" : diffPct < -0.005 ? "is-danger" : ""}`,
-        `${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(2)}%`,
+        "span",
+        "calc-ab-summary__label",
+        baseline.kind === "library"
+          ? `${isOff ? "对比方案伤害变化" : "对比方案抗揍变化"}（基准：${baseline.name}）`
+          : isOff
+            ? "换装后伤害变化"
+            : "换装后抗揍变化",
       ),
-      el("span", "calc-ab-summary__sub tabular-nums", summarySub),
     );
+    const deltaCls = swap.verdict === "gain" ? "is-ok" : swap.verdict === "loss" ? "is-danger" : "";
+    summaryHead.appendChild(el("strong", `calc-ab-summary__delta tabular-nums ${deltaCls}`, swap.netDisplayPct));
+    summary.append(summaryHead, el("span", "calc-ab-summary__sub tabular-nums", beforeAfterLine));
+
+    if (swap.changedCount >= 2 && Math.abs(swap.interactionTotalPct) >= 0.05) {
+      const synPos = swap.interactionTotalPct > 0;
+      const chip = el(
+        "span",
+        `calc-synergy-chip tabular-nums ${synPos ? "is-ok" : "is-warn"}`,
+        `${synPos ? "联动加成" : "联动抵消"} ${formatSignedPctNum(swap.interactionTotalPct, 2)} 个百分点`,
+      );
+      summary.appendChild(chip);
+    }
     card.appendChild(summary);
 
-    // Diff table
-    const curPanel = ctx.side === "defense" ? state.myDefense : state.myOffense;
-    const keys = ctx.side === "defense" ? ALL_DEFENSE_KEYS : ALL_OFFENSE_KEYS;
-    const diffs = [];
-    if (isOff && snap.pathwayId && snap.pathwayId !== state.myPathway) {
-      diffs.push({
-        isText: true,
-        label: "我的途径",
-        a: findPathway(snap.pathwayId).name,
-        b: findPathway(state.myPathway).name,
-        dText: "已切换",
-        cls: "is-warn",
+    const renderExcludedFootnote = () => {
+      if (!Array.isArray(swap.excludedZeroEffect) || swap.excludedZeroEffect.length === 0) return;
+      const msgs = swap.excludedZeroEffect.map((ex) => {
+        if (ex.reason === "same_combat_lv") {
+          return `神性等级变动后战斗等级仍为 ${ex.combatLv} 级，未计入`;
+        }
+        if (ex.reason === "mode_irrelevant") {
+          return `${FIELD_LABELS[ex.key] || ex.key}在当前模式下不生效，已排除`;
+        }
+        if (ex.reason === "partial_hp") {
+          return "仅一方填写了最大生命值，暂不计入血量变化";
+        }
+        return `${FIELD_LABELS[ex.key] || ex.key}无影响，已忽略`;
       });
-    }
-    const effVal = (panel, k) => {
-      if (k === "skillLv") return panel[k] ?? 70;
-      if (k === "divinity") return ctx.mode === "pvp" ? (panel[k] ?? PVP_DEFAULT_DIVINITY) : (panel[k] ?? null);
-      return E.num(panel[k], 0);
+      card.appendChild(el("p", "calc-attr-footnote", `未计入项：${msgs.join("；")}。`));
     };
-    keys.forEach((k) => {
-      const a = effVal(snap.myPanel, k);
-      const b = effVal(curPanel, k);
-      if (k === "divinity" && ctx.mode === "pve") {
-        if (a === null && b === null) return;
-        if (a === null || b === null) {
-          diffs.push({
-            isText: true,
-            label: FIELD_LABELS[k] || k,
-            a: a === null ? "同副本" : String(a),
-            b: b === null ? "同副本" : String(b),
-            dText: "已调整",
-            cls: "is-warn",
-          });
+
+    if (swap.changedCount === 0) {
+      card.appendChild(el("p", "calc-ab-empty", "当前属性与基准完全一致，去左侧改几项数值就能看到每项贡献。"));
+      renderExcludedFootnote();
+      return card;
+    }
+
+    const maxAbs = Math.max(0.01, ...swap.parts.map((p) => Math.abs(p.contributionPct)));
+    const list = el("div", "calc-attr-list");
+    swap.parts.forEach((p) => {
+      const row = el("details", "calc-attr-row");
+      const sum = el("summary", "calc-attr-row__summary");
+
+      const nameWrap = el("span", "calc-attr-row__name");
+      const pLabel = p.key === "pathway" ? "途径倍率" : FIELD_LABELS[p.key] || p.key;
+      nameWrap.appendChild(el("span", "calc-attr-row__label", pLabel));
+      if (p.isMeta) nameWrap.appendChild(el("span", "calc-attr-tag", "机制项"));
+      if (p.isZeroImpact) nameWrap.appendChild(el("span", "calc-attr-tag calc-attr-tag--muted", "无影响"));
+
+      const bar = el("span", "calc-attr-row__bar");
+      bar.setAttribute("aria-hidden", "true");
+      if (!p.isZeroImpact && Math.abs(p.contributionPct) > 1e-9) {
+        const halfW = Math.min(100, Math.max(2, (Math.abs(p.contributionPct) / maxAbs) * 100));
+        const fill = el(
+          "span",
+          `calc-attr-row__fill ${p.contributionPct >= 0 ? "calc-attr-row__fill--pos" : "calc-attr-row__fill--neg"}`,
+        );
+        fill.style.width = `${(halfW * 0.5).toFixed(2)}%`;
+        bar.appendChild(fill);
+      }
+
+      const valCls = p.displayUnits > 0 ? "is-ok" : p.displayUnits < 0 ? "is-danger" : "is-muted";
+      const valEl = el("span", `calc-attr-row__val tabular-nums ${valCls}`, p.displayPct);
+      sum.append(nameWrap, bar, valEl);
+
+      const body = el("div", "calc-attr-row__body tabular-nums");
+      const unit = PCT_KEYS.has(p.key) ? "%" : "";
+      let changeLine;
+      if (p.key === "divinity" && (p.beforeVal === null || p.afterVal === null)) {
+        const lvNote =
+          p.beforeCombatLv !== null && p.afterCombatLv !== null
+            ? `（战斗等级 ${p.beforeCombatLv} → ${p.afterCombatLv}）`
+            : "";
+        changeLine = `换前 ${formatDiffVal(p.key, p.beforeVal)} → 换后 ${formatDiffVal(p.key, p.afterVal)}${lvNote}`;
+      } else if (p.key === "pathway") {
+        changeLine = `换前 ${formatDiffVal(p.key, p.beforeVal)} → 换后 ${formatDiffVal(p.key, p.afterVal)}`;
+      } else {
+        const dVal = p.deltaVal !== null && Number.isFinite(p.deltaVal) ? p.deltaVal : p.afterVal - p.beforeVal;
+        const dStr = `${dVal >= 0 ? "+" : ""}${fmtNum(dVal)}${unit}`;
+        changeLine = `换前 ${formatDiffVal(p.key, p.beforeVal)} → 换后 ${formatDiffVal(p.key, p.afterVal)}（${dStr}）`;
+      }
+      body.appendChild(el("span", "calc-attr-row__line", changeLine));
+      body.appendChild(
+        el(
+          "span",
+          "calc-attr-row__line calc-attr-row__line--muted",
+          `精确贡献 ${formatSignedPctNum(p.contributionPct, 3)}% · 单改 ${formatSignedPctNum(p.standalonePct, 2)}% · 联动 ${formatSignedPctNum(p.synergyPct, 2)} 个百分点`,
+        ),
+      );
+      if (p.isZeroImpact) {
+        body.appendChild(
+          el(
+            "span",
+            "calc-attr-row__line calc-attr-row__line--warn",
+            "已触及上限、底线或当前盲区，单独或叠加变动均未影响最终结果。",
+          ),
+        );
+      } else if (p.isTinyNonZero) {
+        body.appendChild(
+          el("span", "calc-attr-row__line calc-attr-row__line--muted", "实际变动小于 0.01%，已四舍五入显示。"),
+        );
+      }
+
+      row.append(sum, body);
+      list.appendChild(row);
+    });
+    card.appendChild(list);
+
+    const footer = el("div", "calc-attr-footer");
+    footer.appendChild(
+      el(
+        "p",
+        "calc-attr-sum tabular-nums",
+        `以上 ${swap.parts.length} 项之和 = ${swap.netDisplayPct}（与总变化一致）${swap.method === "sampled" ? ` · 已按 ${swap.samplePermutations} 组正反配对顺序平均估算` : ""}`,
+      ),
+    );
+    const explain = el("details", "calc-details calc-details--sub");
+    explain.appendChild(el("summary", "calc-details__summary", "这组百分比怎么算的？"));
+    const expBody = el("p", "calc-attr-explain");
+    expBody.textContent =
+      "同时改多个属性时，不同属性之间存在相乘或封顶关系，先改哪项、后改哪项得到的数字会略微不同。这里会把所有可能的改动顺序（变动超过 14 项时用正反配对顺序抽样）平均下来，给出最公平的单项贡献，并保证各项显示值相加恰好等于顶部总变化。";
+    explain.appendChild(expBody);
+    footer.appendChild(explain);
+    card.appendChild(footer);
+
+    renderExcludedFootnote();
+    return card;
+  }
+
+  // Carry-keys amber banner (non-blocking, cross-mode filtered)
+  function renderCarryBannerInto(slotEl, slotName) {
+    if (!slotEl) return;
+    slotEl.replaceChildren();
+    const meta = state.importMeta[slotName];
+    if (!meta || meta.reviewed) return;
+    const relKeys = getRelevantKeys(state.mode);
+    const visibleCarry = meta.carryKeys.filter((k) => relKeys.includes(k));
+    const crossSkipped =
+      meta.importMode !== state.mode ? meta.skippedKeys.filter((k) => relKeys.includes(k)) : [];
+    if (visibleCarry.length === 0 && crossSkipped.length === 0) return;
+
+    const box = el("div", "calc-import-carry");
+    const parts = [];
+    if (visibleCarry.length > 0) {
+      parts.push(`以下项未在导入中找到，沿用旧值：${visibleCarry.map((k) => FIELD_LABELS[k] || k).join("、")}`);
+    }
+    if (crossSkipped.length > 0) {
+      parts.push(
+        `上次在 ${MODE_LABELS[meta.importMode] || meta.importMode} 导入时未更新：${crossSkipped.map((k) => FIELD_LABELS[k] || k).join("、")}`,
+      );
+    }
+    box.appendChild(el("span", "calc-import-carry__text", parts.join("；")));
+    const okBtn = el("button", "calc-action-btn calc-action-btn--sm", "已核对");
+    okBtn.type = "button";
+    okBtn.addEventListener("click", () => {
+      if (state.importMeta[slotName]) state.importMeta[slotName].reviewed = true;
+      persist();
+      renderCarryBannerInto(slotEl, slotName);
+      if (activeTab === "ab") renderResultColumn();
+    });
+    box.appendChild(okBtn);
+    slotEl.appendChild(box);
+  }
+
+  function applyUndoImport(targetKey) {
+    const undo = importUndoByTarget[targetKey];
+    if (!undo) return;
+    importUndoByTarget[targetKey] = null;
+
+    if (targetKey === "myOffense" || targetKey === "myDefense") {
+      state[targetKey] = clone(undo.prevPanel || {});
+      state.importMeta[targetKey] = undo.prevImportMeta ? clone(undo.prevImportMeta) : null;
+      if (undo.mirroredDivinityChanged) {
+        const otherKey = targetKey === "myOffense" ? "myDefense" : "myOffense";
+        if (undo.hadMirroredDivinity) state[otherKey].divinity = undo.prevMirroredDivinity;
+        else delete state[otherKey].divinity;
+      }
+    } else if (targetKey === "oppDef") {
+      state.opponent.defSource = undo.prevSource
+        ? clone(undo.prevSource)
+        : { kind: "builtin", id: DEFAULT_OFF_PRESET_ID };
+      state.opponent.customDef = undo.prevCustomDef ? clone(undo.prevCustomDef) : null;
+      state.opponent.customDefNote = undo.prevCustomDefNote || "";
+    } else if (targetKey === "oppAtk") {
+      state.opponent.atkSource = undo.prevSource
+        ? clone(undo.prevSource)
+        : { kind: "builtin", id: DEFAULT_DEF_PRESET_ID };
+      state.opponent.customAtk = undo.prevCustomAtk ? clone(undo.prevCustomAtk) : null;
+      state.opponent.customAtkNote = undo.prevCustomAtkNote || "";
+      state.opponent.customAtkPathwayId = undo.prevCustomAtkPathwayId || "demoness";
+    }
+    panelNotice = { tone: "ok", text: "已撤销上次导入，面板属性已恢复。" };
+    persist();
+    renderToolbar();
+    renderInputColumn();
+    renderResultColumn();
+  }
+
+  function getTargetDescriptor(targetKey) {
+    if (targetKey === "myOffense") {
+      return {
+        targetKey,
+        importerTarget: state.mode === "pve" ? "pve-offense" : "pvp-offense",
+        mode: state.mode,
+        isOpp: false,
+        isPvpDefMode: false,
+        label: `我的进攻面板（${MODE_LABELS[state.mode]}）`,
+        currentStats: state.myOffense,
+      };
+    }
+    if (targetKey === "myDefense") {
+      return {
+        targetKey,
+        importerTarget: "pvp-defense",
+        mode: state.mode,
+        isOpp: false,
+        isPvpDefMode: true,
+        label: `我的防御面板（${MODE_LABELS[state.mode]}）`,
+        currentStats: state.myDefense,
+      };
+    }
+    if (targetKey === "oppDef") {
+      return {
+        targetKey,
+        importerTarget: "opp-defense",
+        mode: state.mode,
+        isOpp: true,
+        isPvpDefMode: false,
+        label: "对手防御面板（PVP 测输出）",
+        currentStats: resolveOpponentDef().stats,
+      };
+    }
+    return {
+      targetKey: "oppAtk",
+      importerTarget: "opp-offense",
+      mode: state.mode,
+      isOpp: true,
+      isPvpDefMode: true,
+      label: "对手攻击面板（PVP 测坦度）",
+      currentStats: resolveOpponentAtk().stats,
+    };
+  }
+
+  function loadOcrRefScript() {
+    if (!OCR_REF_HREF) return Promise.resolve(null);
+    if (ocrRefData) return Promise.resolve(ocrRefData);
+    if (ocrRefPromise) return ocrRefPromise;
+    ocrRefFailed = false;
+    ocrRefPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = OCR_REF_HREF;
+      s.async = true;
+      s.addEventListener("load", () => {
+        const payload = window.__LAOLUO_CALC_OCR_REF__ || null;
+        try {
+          delete window.__LAOLUO_CALC_OCR_REF__;
+        } catch {
+          window.__LAOLUO_CALC_OCR_REF__ = undefined;
+        }
+        if (!payload) {
+          ocrRefPromise = null;
+          ocrRefFailed = true;
+          reject(new Error("识别字模加载为空"));
           return;
         }
+        ocrRefData = payload;
+        resolve(payload);
+      });
+      s.addEventListener("error", () => {
+        ocrRefPromise = null;
+        ocrRefFailed = true;
+        reject(new Error("识别字模文件加载失败"));
+      });
+      document.head.appendChild(s);
+    });
+    return ocrRefPromise;
+  }
+
+  function drawScaledToCanvas(source, srcW, srcH, maxDim) {
+    const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+    const dw = Math.max(1, Math.round(srcW * scale));
+    const dh = Math.max(1, Math.round(srcH * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = dw;
+    canvas.height = dh;
+    const c = canvas.getContext("2d");
+    c.drawImage(source, 0, 0, dw, dh);
+    return canvas;
+  }
+
+  async function decodeImageFileToCanvas(file) {
+    const allowed = IMP?.ALLOWED_IMAGE_MIMES || ["image/png", "image/jpeg", "image/webp", "image/bmp", "image/avif"];
+    const maxBytes = IMP?.MAX_IMAGE_BYTES || 25 * 1024 * 1024;
+    const maxPixels = IMP?.MAX_CANVAS_PIXELS || 16777216;
+    const maxEdge = IMP?.MAX_CANVAS_EDGE || 4096;
+    const maxPreview = IMP?.MAX_PREVIEW_DIM || 2560;
+
+    if (!file || !allowed.includes(file.type)) {
+      throw new Error("请选 PNG、JPG、WebP、BMP 或 AVIF 格式的截图。");
+    }
+    if (file.size > maxBytes) {
+      throw new Error("图片超过 25 MB 上限，请先裁剪或压缩后再导入。");
+    }
+
+    if (typeof window.createImageBitmap === "function") {
+      try {
+        let bmp = await window.createImageBitmap(file);
+        if (bmp.width * bmp.height > maxPixels || Math.max(bmp.width, bmp.height) > maxEdge) {
+          const isLandscape = bmp.width >= bmp.height;
+          bmp.close?.();
+          try {
+            bmp = await window.createImageBitmap(
+              file,
+              isLandscape
+                ? { resizeWidth: maxPreview, resizeQuality: "high" }
+                : { resizeHeight: maxPreview, resizeQuality: "high" },
+            );
+          } catch {
+            throw new Error("图片分辨率过大，请先裁剪到游戏面板区域后再试。");
+          }
+          if (bmp.width * bmp.height > maxPixels || Math.max(bmp.width, bmp.height) > maxEdge) {
+            bmp.close?.();
+            throw new Error("图片分辨率过大，请先裁剪到游戏面板区域后再试。");
+          }
+        }
+        const canvas = drawScaledToCanvas(bmp, bmp.width, bmp.height, maxPreview);
+        bmp.close?.();
+        return canvas;
+      } catch (err) {
+        if (err && /分辨率过大|裁剪/.test(err.message)) throw err;
       }
-      if (Math.abs(a - b) > 1e-6) {
-        diffs.push({ key: k, label: FIELD_LABELS[k] || k, a, b, d: b - a, unit: PCT_KEYS.has(k) ? "%" : "" });
+    }
+
+    // CSP-safe Data URL fallback (zero object URLs / blob URLs)
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("读取图片失败，请重新选择。"));
+      reader.readAsDataURL(file);
+    });
+    const img = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error("无法解析该图片文件。"));
+      im.src = dataUrl;
+    });
+    const nw = img.naturalWidth;
+    const nh = img.naturalHeight;
+    if (nw * nh > maxPixels || Math.max(nw, nh) > maxEdge) {
+      throw new Error("图片分辨率过大，请先裁剪到游戏面板区域后再试。");
+    }
+    return drawScaledToCanvas(img, nw, nh, maxPreview);
+  }
+
+  function validateImportValue(key, rawText) {
+    const spec = IMP?.FIELD_SPECS?.[key];
+    const trimmed = String(rawText ?? "").trim();
+    if (!trimmed) return { valid: false, msg: "数值不能为空" };
+    const n = Number(trimmed);
+    if (!Number.isFinite(n)) return { valid: false, msg: "须为有效数字" };
+    const min = spec ? spec.min : key === "skillLv" ? 1 : 0;
+    const max = spec ? spec.max : FIELD_MAX[key] || 9999999;
+    if (spec?.integer && !Number.isInteger(n)) return { valid: false, msg: "须为整数" };
+    if (n < min || n > max) return { valid: false, msg: `范围 ${min}–${max}` };
+    return { valid: true, value: n };
+  }
+
+  function setImportParseResult(res, source) {
+    importDlg.activeSource = source;
+    importDlg.parseRes = res;
+    importDlg.rowStates = new Map();
+    (res?.items || []).forEach((it) => {
+      importDlg.rowStates.set(it.key, {
+        checked: Boolean(it.checked),
+        valueText: String(it.value),
+      });
+    });
+    renderImportDialogReview();
+  }
+
+  function runPasteParse() {
+    if (!IMP || !importDlg.targetAtOpen) return;
+    const res = IMP.parsePanelText(importDlg.rawText, {
+      target: importDlg.targetAtOpen.importerTarget,
+      dmgType: importDlg.dmgType,
+      currentStats: importDlg.targetAtOpen.currentStats,
+    });
+    setImportParseResult(res, "paste");
+    updateImportDmgTypePill(res);
+  }
+
+  function updateImportDmgTypePill(res) {
+    const refs = importDlg.refs;
+    if (!refs?.dmgPillWrap) return;
+    const show =
+      importDlg.dmgType !== "auto" ||
+      (res?.items || []).some((it) => it.candidates && it.candidates.length > 1) ||
+      /(物理|魔法)(?:攻击|破防|防御|忽视)/.test(importDlg.rawText);
+    refs.dmgPillWrap.hidden = !show;
+    refs.dmgBtns.forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.dmg === importDlg.dmgType);
+    });
+  }
+
+  function renderImportCropOverlay() {
+    const refs = importDlg.refs;
+    const src = importDlg.previewCanvas;
+    if (!refs?.ocrCanvas || !src) return;
+    const cvs = refs.ocrCanvas;
+    cvs.width = src.width;
+    cvs.height = src.height;
+    const c = cvs.getContext("2d");
+    c.drawImage(src, 0, 0);
+    const r = importDlg.cropRect;
+    if (r && r.w > 0 && r.h > 0 && (r.x > 0 || r.y > 0 || r.w < src.width || r.h < src.height)) {
+      c.fillStyle = "rgba(7, 8, 12, 0.55)";
+      c.fillRect(0, 0, src.width, r.y);
+      c.fillRect(0, r.y + r.h, src.width, src.height - r.y - r.h);
+      c.fillRect(0, r.y, r.x, r.h);
+      c.fillRect(r.x + r.w, r.y, src.width - r.x - r.w, r.h);
+      c.strokeStyle = "#38c996";
+      c.lineWidth = Math.max(2, Math.round(Math.max(src.width, src.height) / 400));
+      c.strokeRect(r.x, r.y, r.w, r.h);
+    }
+  }
+
+  function rebuildOcrMergedResult() {
+    if (!IMP || !importDlg.targetAtOpen) return;
+    const allRows = importDlg.ocrBatches.flatMap((b) => b.rows || []);
+    const res = IMP.interpretRows(allRows, {
+      target: importDlg.targetAtOpen.importerTarget,
+      dmgType: importDlg.dmgType,
+      currentStats: importDlg.targetAtOpen.currentStats,
+    });
+    setImportParseResult(res, "ocr");
+  }
+
+  function scanOcrBatch(batch) {
+    if (!IMP || !ocrRefData || !batch?.previewCanvas || !importDlg.targetAtOpen) return false;
+    const src = batch.previewCanvas;
+    const r = batch.cropRect || { x: 0, y: 0, w: src.width, h: src.height };
+    const minW = IMP.MIN_CROP_WIDTH || 135;
+    const minH = IMP.MIN_CROP_HEIGHT || 14;
+    if (r.w < minW || r.h < minH) {
+      importDlg.ocrStatus = "error";
+      importDlg.ocrError = `选区太小（至少 ${minW}×${minH} 像素），请框选更完整的面板区域。`;
+      return false;
+    }
+    const maxSW = IMP.MAX_SAMPLE_WIDTH || 1700;
+    const maxSH = IMP.MAX_SAMPLE_HEIGHT || 3500;
+    const scale = Math.min(1, maxSW / r.w, maxSH / r.h);
+    const dw = Math.max(1, Math.round(r.w * scale));
+    const dh = Math.max(1, Math.round(r.h * scale));
+    const cropCvs = document.createElement("canvas");
+    cropCvs.width = dw;
+    cropCvs.height = dh;
+    const c = cropCvs.getContext("2d");
+    c.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, dw, dh);
+    batch.cropCanvas = cropCvs;
+
+    const imageData = c.getImageData(0, 0, dw, dh);
+    const rows = IMP.readPanel(imageData, ocrRefData, {
+      target: importDlg.targetAtOpen.importerTarget,
+      theme: importDlg.ocrTheme,
+    });
+    batch.rows = rows.map((row) => ({ ...row, ocrCanvas: cropCvs }));
+    return true;
+  }
+
+  function runOcrOnCurrentCrop() {
+    if (!importDlg.ocrBatches.length) return;
+    const last = importDlg.ocrBatches[importDlg.ocrBatches.length - 1];
+    last.cropRect = importDlg.cropRect || last.cropRect;
+    if (!scanOcrBatch(last)) {
+      renderImportOcrSection();
+      return;
+    }
+    importDlg.cropCanvas = last.cropCanvas;
+    importDlg.ocrStatus = "ready";
+    importDlg.ocrError = "";
+    renderImportOcrSection();
+    rebuildOcrMergedResult();
+  }
+
+  function reRunAllOcrBatches() {
+    if (!importDlg.ocrBatches.length) return;
+    let okAny = false;
+    for (const batch of importDlg.ocrBatches) {
+      if (scanOcrBatch(batch)) okAny = true;
+    }
+    const last = importDlg.ocrBatches[importDlg.ocrBatches.length - 1];
+    importDlg.cropCanvas = last.cropCanvas;
+    if (okAny) {
+      importDlg.ocrStatus = "ready";
+      importDlg.ocrError = "";
+    }
+    renderImportOcrSection();
+    rebuildOcrMergedResult();
+  }
+
+  async function handleOcrImageFiles(fileList) {
+    if (!OCR_REF_HREF) return;
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
+    const sid = importDlg.sessionId;
+    const isStale = () => sid !== importDlg.sessionId || !importDlg.dialogEl?.open;
+    importDlg.ocrStatus = "loading";
+    importDlg.ocrError = "";
+    renderImportOcrSection();
+    try {
+      await loadOcrRefScript();
+      if (isStale()) return;
+      for (const file of files) {
+        const canvas = await decodeImageFileToCanvas(file);
+        if (isStale()) return;
+        const batch = {
+          previewCanvas: canvas,
+          cropRect: { x: 0, y: 0, w: canvas.width, h: canvas.height },
+          cropCanvas: null,
+          rows: [],
+        };
+        importDlg.ocrBatches.push(batch);
+        scanOcrBatch(batch);
+        importDlg.previewCanvas = batch.previewCanvas;
+        importDlg.cropRect = batch.cropRect;
+        importDlg.cropCanvas = batch.cropCanvas;
+      }
+      if (isStale()) return;
+      importDlg.ocrStatus = "ready";
+      importDlg.ocrError = "";
+      if (importDlg.activeTab === "ocr") {
+        renderImportOcrSection();
+        rebuildOcrMergedResult();
+      }
+    } catch (err) {
+      if (isStale()) return;
+      importDlg.ocrStatus = "error";
+      importDlg.ocrError = err?.message || "截图识别失败，请改用「粘贴文字」。";
+      if (importDlg.activeTab === "ocr") renderImportOcrSection();
+    }
+  }
+
+  function handleOcrImageFile(file) {
+    return handleOcrImageFiles(file ? [file] : []);
+  }
+
+  function renderImportOcrSection() {
+    const refs = importDlg.refs;
+    if (!refs?.ocrPane) return;
+    refs.ocrPane.replaceChildren();
+
+    if (!OCR_REF_HREF) {
+      const box = el("div", "calc-import-phase1");
+      box.appendChild(el("strong", "calc-import-phase1__title", "截图识别字模校准中（Phase 1 暂未启用）"));
+      box.appendChild(
+        el(
+          "p",
+          "calc-import-phase1__desc",
+          "所有识别均在本地浏览器完成，不上传任何截图。当前正在基于真实 S2 面板截图校准字模，请先使用「粘贴文字」导入。",
+        ),
+      );
+      const goPaste = el("button", "btn-primary btn-primary--sm", "改用粘贴文字");
+      goPaste.type = "button";
+      goPaste.addEventListener("click", () => switchImportTab("paste"));
+      box.appendChild(goPaste);
+      refs.ocrPane.appendChild(box);
+      return;
+    }
+
+    const controls = el("div", "calc-import-ocr-bar");
+    const hasBatches = importDlg.ocrBatches.length > 0;
+    const fileLabel = el(
+      "label",
+      "btn-outline btn-outline--sm calc-import-file-btn",
+      hasBatches ? "+ 追加截图" : "选择截图（可多选）",
+    );
+    const fileIn = document.createElement("input");
+    fileIn.type = "file";
+    fileIn.multiple = true;
+    fileIn.className = "calc-sr-only";
+    fileIn.accept = "image/png,image/jpeg,image/webp,image/bmp,image/avif";
+    fileIn.addEventListener("change", () => {
+      if (fileIn.files?.length) handleOcrImageFiles(fileIn.files);
+      fileIn.value = "";
+    });
+    fileLabel.appendChild(fileIn);
+
+    const themeSwitch = el("div", "calc-mini-switch");
+    [
+      { id: "auto", label: "智能" },
+      { id: "warm", label: "暖色" },
+      { id: "neutral", label: "中性色" },
+    ].forEach((m) => {
+      const b = el("button", `calc-mini-btn ${importDlg.ocrTheme === m.id ? "is-active" : ""}`, m.label);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        if (importDlg.ocrTheme === m.id) return;
+        importDlg.ocrTheme = m.id;
+        if (importDlg.ocrBatches.length > 0 && ocrRefData) reRunAllOcrBatches();
+        else renderImportOcrSection();
+      });
+      themeSwitch.appendChild(b);
+    });
+
+    controls.append(fileLabel, themeSwitch);
+    if (hasBatches) {
+      const clearBtn = el("button", "calc-action-btn calc-action-btn--sm", "清空截图");
+      clearBtn.type = "button";
+      clearBtn.addEventListener("click", () => {
+        importDlg.sessionId += 1;
+        importDlg.ocrBatches = [];
+        importDlg.previewCanvas = null;
+        importDlg.cropCanvas = null;
+        importDlg.cropRect = null;
+        importDlg.parseRes = null;
+        importDlg.rowStates = new Map();
+        importDlg.ocrStatus = "";
+        importDlg.ocrError = "";
+        renderImportOcrSection();
+        renderImportDialogReview();
+      });
+      const resetCrop = el("button", "calc-action-btn calc-action-btn--sm", "重置选区");
+      resetCrop.type = "button";
+      resetCrop.addEventListener("click", () => {
+        if (!importDlg.previewCanvas) return;
+        importDlg.cropRect = { x: 0, y: 0, w: importDlg.previewCanvas.width, h: importDlg.previewCanvas.height };
+        runOcrOnCurrentCrop();
+      });
+      const rescanBtn = el("button", "calc-action-btn calc-action-btn--sm calc-action-btn--accent", "重新识别");
+      rescanBtn.type = "button";
+      rescanBtn.addEventListener("click", () => reRunAllOcrBatches());
+      controls.append(resetCrop, rescanBtn, clearBtn);
+    }
+    refs.ocrPane.appendChild(controls);
+
+    if (importDlg.ocrStatus === "loading") {
+      refs.ocrPane.appendChild(el("p", "calc-import-hint", "正在本地加载字模并识别截图（不上传图片）…"));
+    } else if (importDlg.ocrStatus === "error") {
+      const errBox = el("div", "calc-import-warn");
+      errBox.appendChild(el("span", "", importDlg.ocrError || "识别出错，请重试或改用粘贴文字。"));
+      const goPaste = el("button", "calc-link-btn", "改用粘贴文字");
+      goPaste.type = "button";
+      goPaste.addEventListener("click", () => switchImportTab("paste"));
+      errBox.appendChild(goPaste);
+      refs.ocrPane.appendChild(errBox);
+    }
+
+    if (importDlg.previewCanvas) {
+      const cvsWrap = el("div", "calc-import-crop-wrap");
+      const cvs = document.createElement("canvas");
+      cvs.className = "calc-import-crop-canvas";
+      cvs.setAttribute("aria-label", "拖拽框选截图中的属性面板区域");
+      refs.ocrCanvas = cvs;
+      const toCanvasPt = (ev) => {
+        const rect = cvs.getBoundingClientRect();
+        return {
+          x: E.clamp(Math.round(((ev.clientX - rect.left) / Math.max(1, rect.width)) * cvs.width), 0, cvs.width),
+          y: E.clamp(Math.round(((ev.clientY - rect.top) / Math.max(1, rect.height)) * cvs.height), 0, cvs.height),
+        };
+      };
+      cvs.addEventListener("pointerdown", (ev) => {
+        importDlg.dragStart = toCanvasPt(ev);
+        cvs.setPointerCapture?.(ev.pointerId);
+      });
+      cvs.addEventListener("pointermove", (ev) => {
+        if (!importDlg.dragStart) return;
+        const p = toCanvasPt(ev);
+        const x = Math.min(importDlg.dragStart.x, p.x);
+        const y = Math.min(importDlg.dragStart.y, p.y);
+        importDlg.cropRect = { x, y, w: Math.abs(p.x - importDlg.dragStart.x), h: Math.abs(p.y - importDlg.dragStart.y) };
+        renderImportCropOverlay();
+      });
+      const endDrag = () => {
+        if (!importDlg.dragStart) return;
+        importDlg.dragStart = null;
+        if (importDlg.cropRect && importDlg.cropRect.w >= 16 && importDlg.cropRect.h >= 16) {
+          runOcrOnCurrentCrop();
+        }
+      };
+      cvs.addEventListener("pointerup", endDrag);
+      cvs.addEventListener("pointercancel", endDrag);
+      cvsWrap.appendChild(cvs);
+      refs.ocrPane.appendChild(cvsWrap);
+      renderImportCropOverlay();
+    } else if (!ocrRefFailed) {
+      const drop = el("div", "calc-import-drop");
+      drop.appendChild(el("span", "", "拖拽面板截图到这里，或点上方「选择截图」，也可以在页面直接按 Ctrl+V 粘贴图片。"));
+      drop.addEventListener("dragover", (ev) => {
+        ev.preventDefault();
+        drop.classList.add("is-dragover");
+      });
+      drop.addEventListener("dragleave", () => drop.classList.remove("is-dragover"));
+      drop.addEventListener("drop", (ev) => {
+        ev.preventDefault();
+        drop.classList.remove("is-dragover");
+        if (ev.dataTransfer?.files?.length) handleOcrImageFiles(ev.dataTransfer.files);
+      });
+      refs.ocrPane.appendChild(drop);
+    }
+  }
+
+  function updateImportCountsAndConfirm() {
+    const refs = importDlg.refs;
+    if (!refs) return;
+    const res = importDlg.parseRes;
+    const items = res?.items || [];
+    let checkedValid = 0;
+    let checkedInvalid = 0;
+    let warnCount = 0;
+    let overwriteCount = 0;
+
+    items.forEach((it) => {
+      if (it.warn) warnCount += 1;
+      if (it.isOverwrite) overwriteCount += 1;
+      const st = importDlg.rowStates.get(it.key);
+      if (!st || !st.checked) return;
+      const check = validateImportValue(it.key, st.valueText);
+      if (check.valid) checkedValid += 1;
+      else checkedInvalid += 1;
+    });
+
+    if (refs.statusEl) {
+      const mergePrefix =
+        importDlg.activeTab === "ocr" && importDlg.ocrBatches.length >= 2
+          ? `已合并 ${importDlg.ocrBatches.length} 张截图 · `
+          : "";
+      refs.statusEl.textContent = items.length
+        ? `${mergePrefix}已识别 ${items.length} 项 · 将填入 ${checkedValid} 项 · 待核对 ${warnCount} 项 · 覆盖 ${overwriteCount} 项${checkedInvalid > 0 ? ` · ${checkedInvalid} 项格式有误` : ""}`
+        : importDlg.activeTab === "paste"
+          ? "粘贴属性文字后会自动识别并在此列出"
+          : OCR_REF_HREF
+            ? "选择或粘贴面板截图后在此核对识别结果"
+            : "当前请使用「粘贴文字」导入";
+    }
+    if (refs.confirmBtn) {
+      refs.confirmBtn.textContent = `确认填入 ${checkedValid} 项`;
+      refs.confirmBtn.disabled = checkedValid === 0 || checkedInvalid > 0;
+    }
+  }
+
+  function renderImportDialogReview() {
+    const refs = importDlg.refs;
+    if (!refs?.reviewEl) return;
+    refs.reviewEl.replaceChildren();
+    const res = importDlg.parseRes;
+
+    // Cross-link prompt when teammate share hash (#v1= / #v2=) is pasted
+    if (res?.meta?.hasShareLink) {
+      const box = el("div", "calc-import-warn");
+      box.appendChild(el("span", "", "检测到队友分享链接，建议改用「导入队友链接」读取完整对手面板。"));
+      const goLink = el("button", "btn-outline btn-outline--sm", "改用导入队友链接");
+      goLink.type = "button";
+      goLink.addEventListener("click", () => {
+        const raw = importDlg.rawText;
+        importDlg.dialogEl?.close();
+        if (state.mode === "pve") {
+          panelNotice = {
+            tone: "warn",
+            text: "队友分享链接用于 PVP 测输出/测坦度，请先切换到 PVP 模式再使用「导入队友链接」。",
+          };
+          renderPanelNoticeInto(dom.panelNoticeSlot);
+        } else {
+          importDlg.prefillShareText = raw;
+          leftTab = "opponent";
+          panelDrawer = "import";
+          renderInputColumn();
+        }
+      });
+      box.appendChild(goLink);
+      refs.reviewEl.appendChild(box);
+    }
+
+    if (Array.isArray(res?.warnings) && res.warnings.length > 0) {
+      const wBox = el("div", "calc-import-warn-list");
+      res.warnings
+        .filter((w) => !w.includes("导入队友链接"))
+        .forEach((w) => wBox.appendChild(el("span", "calc-import-warn__line", w)));
+      if (wBox.childNodes.length > 0) refs.reviewEl.appendChild(wBox);
+    }
+
+    const items = res?.items || [];
+    if (items.length > 0) {
+      const list = el("div", "calc-import-list");
+      items.forEach((it) => {
+        const st = importDlg.rowStates.get(it.key) || { checked: Boolean(it.checked), valueText: String(it.value) };
+        importDlg.rowStates.set(it.key, st);
+
+        const row = el("div", `calc-import-row ${it.warn ? "is-warn" : ""}`);
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "calc-import-check";
+        cb.checked = st.checked;
+        cb.setAttribute("aria-label", `填入${it.sourceLabel}`);
+
+        const main = el("div", "calc-import-row__main");
+        const head = el("div", "calc-import-row__head");
+        const unit = PCT_KEYS.has(it.key) ? "%" : "";
+        head.appendChild(el("span", "calc-import-row__label", unit ? `${it.sourceLabel} (%)` : it.sourceLabel));
+        if (it.warn) head.appendChild(el("span", "calc-stage-tag calc-stage-tag--warn", "待核对"));
+        if (it.isOverwrite) head.appendChild(el("span", "calc-attr-tag", "覆盖"));
+        main.appendChild(head);
+
+        const metaParts = [];
+        if (it.isOverwrite && it.prevValue !== null) {
+          metaParts.push(`原 ${fmtNum(it.prevValue)}${unit} →`);
+        }
+        if (it.reason && it.reason !== it.rawText) metaParts.push(it.reason);
+        if (metaParts.length > 0) {
+          main.appendChild(el("span", "calc-import-row__meta tabular-nums", metaParts.join(" ")));
+        }
+
+        const sliceSrc = it.ocrCanvas || importDlg.cropCanvas;
+        if (it.ocrSlice && sliceSrc) {
+          const sl = it.ocrSlice;
+          const sw = Math.max(1, sl.rgt - sl.lft);
+          const sh = Math.max(1, sl.end - sl.y);
+          const sc = document.createElement("canvas");
+          sc.className = "calc-import-slice";
+          const targetH = 24;
+          sc.height = targetH;
+          sc.width = Math.min(180, Math.max(24, Math.round((sw / sh) * targetH)));
+          const sctx = sc.getContext("2d");
+          sctx.drawImage(sliceSrc, sl.lft, sl.y, sw, sh, 0, 0, sc.width, sc.height);
+          main.appendChild(sc);
+        }
+
+        const errEl = el("span", "calc-import-row__err");
+        errEl.hidden = true;
+
+        const valIn = document.createElement("input");
+        valIn.type = "number";
+        valIn.className = "calc-input calc-import-row__input tabular-nums";
+        valIn.inputMode = IMP?.FIELD_SPECS?.[it.key]?.integer ? "numeric" : "decimal";
+        valIn.step = IMP?.FIELD_SPECS?.[it.key]?.integer ? "1" : "any";
+        valIn.min = String(IMP?.FIELD_SPECS?.[it.key]?.min ?? 0);
+        if (IMP?.FIELD_SPECS?.[it.key]?.max !== undefined) {
+          valIn.max = String(IMP.FIELD_SPECS[it.key].max);
+        }
+        valIn.value = st.valueText;
+        valIn.setAttribute("aria-label", `${it.sourceLabel}数值`);
+
+        const syncRowValidity = () => {
+          const v = validateImportValue(it.key, st.valueText);
+          row.classList.toggle("is-invalid", st.checked && !v.valid);
+          errEl.hidden = !st.checked || v.valid;
+          if (!v.valid) errEl.textContent = v.msg;
+          updateImportCountsAndConfirm();
+        };
+
+        cb.addEventListener("change", () => {
+          st.checked = cb.checked;
+          syncRowValidity();
+        });
+        valIn.addEventListener("input", () => {
+          st.valueText = valIn.value;
+          syncRowValidity();
+        });
+
+        if (Array.isArray(it.candidates) && it.candidates.length > 1) {
+          const cands = el("div", "calc-import-cands");
+          it.candidates.forEach((cv) => {
+            const cBtn = el("button", "calc-link-btn tabular-nums", `用 ${fmtNum(cv)}`);
+            cBtn.type = "button";
+            cBtn.addEventListener("click", () => {
+              st.valueText = String(cv);
+              st.checked = true;
+              valIn.value = st.valueText;
+              cb.checked = true;
+              syncRowValidity();
+            });
+            cands.appendChild(cBtn);
+          });
+          main.appendChild(cands);
+        }
+        main.appendChild(errEl);
+        row.append(cb, main, valIn);
+        list.appendChild(row);
+      });
+      refs.reviewEl.appendChild(list);
+    }
+
+    if (Array.isArray(res?.skipped) && res.skipped.length > 0) {
+      const det = el("details", "calc-details calc-details--sub calc-import-skipped");
+      det.appendChild(el("summary", "calc-details__summary", `已跳过 ${res.skipped.length} 项（不适用或格式异常）`));
+      const ul = el("ul", "calc-import-skipped__list");
+      res.skipped.forEach((sk) => {
+        ul.appendChild(el("li", "", `${sk.label || sk.rawText}：${sk.why}`));
+      });
+      det.appendChild(ul);
+      refs.reviewEl.appendChild(det);
+    }
+
+    updateImportCountsAndConfirm();
+  }
+
+  function switchImportTab(tab) {
+    if (importDlg.parseTimer) {
+      clearTimeout(importDlg.parseTimer);
+      importDlg.parseTimer = null;
+    }
+    importDlg.activeTab = tab === "ocr" ? "ocr" : "paste";
+    const refs = importDlg.refs;
+    if (!refs) return;
+    const isPaste = importDlg.activeTab === "paste";
+    refs.tabPaste.classList.toggle("is-active", isPaste);
+    refs.tabPaste.setAttribute("aria-selected", isPaste ? "true" : "false");
+    refs.tabPaste.tabIndex = isPaste ? 0 : -1;
+    refs.tabOcr.classList.toggle("is-active", !isPaste);
+    refs.tabOcr.setAttribute("aria-selected", !isPaste ? "true" : "false");
+    refs.tabOcr.tabIndex = !isPaste ? 0 : -1;
+    refs.pastePane.hidden = !isPaste;
+    refs.ocrPane.hidden = isPaste;
+    if (isPaste) {
+      refs.textarea?.focus();
+      runPasteParse();
+    } else {
+      renderImportOcrSection();
+      if (importDlg.ocrBatches.length > 0) rebuildOcrMergedResult();
+      else setImportParseResult(null, "ocr");
+    }
+  }
+
+  function confirmImportApply() {
+    if (importDlg.activeTab === "paste" && importDlg.parseTimer) {
+      clearTimeout(importDlg.parseTimer);
+      importDlg.parseTimer = null;
+      importDlg.rawText = importDlg.refs?.textarea?.value ?? importDlg.rawText;
+      runPasteParse();
+    }
+    const tInfo = importDlg.targetAtOpen;
+    if (!tInfo || isPreviewBannerVisible || tInfo.mode !== state.mode) {
+      if (importDlg.refs?.statusEl) {
+        importDlg.refs.statusEl.textContent = "场景已切换或正在预览分享面板，请关闭后重试。";
+      }
+      return;
+    }
+    const items = importDlg.parseRes?.items || [];
+    const applied = [];
+    for (const it of items) {
+      const st = importDlg.rowStates.get(it.key);
+      if (!st || !st.checked) continue;
+      const check = validateImportValue(it.key, st.valueText);
+      if (!check.valid) return;
+      applied.push([it.key, check.value]);
+    }
+    if (applied.length === 0) return;
+
+    const appliedKeys = applied.map(([k]) => k);
+    let undoRecord;
+
+    if (tInfo.targetKey === "myOffense" || tInfo.targetKey === "myDefense") {
+      const targetObj = state[tInfo.targetKey];
+      const otherKey = tInfo.targetKey === "myOffense" ? "myDefense" : "myOffense";
+      const otherObj = state[otherKey];
+      const hasDiv = appliedKeys.includes("divinity");
+      const hadMirroredDivinity = Object.prototype.hasOwnProperty.call(otherObj, "divinity");
+      undoRecord = {
+        prevPanel: clone(targetObj),
+        prevImportMeta: state.importMeta[tInfo.targetKey] ? clone(state.importMeta[tInfo.targetKey]) : null,
+        mirroredDivinityChanged: hasDiv,
+        hadMirroredDivinity,
+        prevMirroredDivinity: otherObj.divinity,
+      };
+      applied.forEach(([k, v]) => {
+        targetObj[k] = v;
+        if (k === "divinity") otherObj.divinity = v;
+      });
+      if (hasDiv && state.importMeta[otherKey]?.carryKeys) {
+        const idx = state.importMeta[otherKey].carryKeys.indexOf("divinity");
+        if (idx >= 0) {
+          state.importMeta[otherKey].carryKeys.splice(idx, 1);
+          if (state.importMeta[otherKey].carryKeys.length === 0) {
+            state.importMeta[otherKey].reviewed = true;
+          }
+        }
+      }
+      isSampleBannerVisible = false;
+      isUsingDefaultOffenseSample = false;
+      if (IMP && typeof IMP.buildImportMeta === "function") {
+        state.importMeta[tInfo.targetKey] = IMP.buildImportMeta({
+          source: importDlg.activeSource,
+          importMode: state.mode,
+          prevPanel: undoRecord.prevPanel,
+          importedKeys: appliedKeys,
+          skippedKeys: importDlg.parseRes?.meta?.skippedKeys || [],
+          timestamp: Date.now(),
+        });
+      }
+    } else if (tInfo.targetKey === "oppDef") {
+      undoRecord = {
+        prevSource: clone(state.opponent.defSource),
+        prevCustomDef: state.opponent.customDef ? clone(state.opponent.customDef) : null,
+        prevCustomDefNote: state.opponent.customDefNote,
+      };
+      const base = sanitizeMap(resolveOpponentDef().stats, OPP_DEF_KEYS);
+      applied.forEach(([k, v]) => {
+        if (OPP_DEF_KEYS.includes(k)) base[k] = v;
+      });
+      state.opponent.customDef = base;
+      state.opponent.customDefNote = importDlg.activeSource === "ocr" ? "截图导入" : "粘贴导入";
+      state.opponent.defSource = { kind: "custom" };
+    } else {
+      const curOpp = resolveOpponentAtk();
+      undoRecord = {
+        prevSource: clone(state.opponent.atkSource),
+        prevCustomAtk: state.opponent.customAtk ? clone(state.opponent.customAtk) : null,
+        prevCustomAtkNote: state.opponent.customAtkNote,
+        prevCustomAtkPathwayId: state.opponent.customAtkPathwayId,
+      };
+      const base = sanitizeMap(curOpp.stats, OPP_ATK_KEYS);
+      applied.forEach(([k, v]) => {
+        if (OPP_ATK_KEYS.includes(k)) base[k] = v;
+      });
+      state.opponent.customAtk = base;
+      state.opponent.customAtkPathwayId = curOpp.pathwayId || "demoness";
+      state.opponent.customAtkNote = importDlg.activeSource === "ocr" ? "截图导入" : "粘贴导入";
+      state.opponent.atkSource = { kind: "custom" };
+    }
+
+    importUndoByTarget[tInfo.targetKey] = undoRecord;
+    panelNotice = { tone: "ok", text: `已填入 ${applied.length} 项属性。`, undoTargetKey: tInfo.targetKey };
+    persist();
+    importDlg.dialogEl?.close();
+    renderBanners();
+    renderToolbar();
+    renderInputColumn();
+    renderResultColumn();
+  }
+
+  function ensureImportDialog() {
+    if (importDlg.dialogEl) return importDlg.dialogEl;
+
+    const dialog = document.createElement("dialog");
+    dialog.className = "calc-import-dialog";
+    dialog.setAttribute("closedby", "any");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", "calc-import-dialog-title");
+
+    const frame = el("div", "calc-import-frame");
+
+    const head = el("div", "calc-import-head");
+    const headCopy = el("div", "calc-import-head__copy");
+    const title = el("h2", "calc-import-title", "导入面板属性");
+    title.id = "calc-import-dialog-title";
+    const targetBadge = el("span", "calc-import-target");
+    headCopy.append(title, targetBadge);
+    const closeBtn = el("button", "calc-action-btn calc-action-btn--sm", "关闭");
+    closeBtn.type = "button";
+    closeBtn.addEventListener("click", () => dialog.close());
+    head.append(headCopy, closeBtn);
+
+    const tabs = el("div", "calc-import-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "导入方式");
+    const tabPaste = el("button", "calc-panel-tab is-active", "粘贴文字");
+    tabPaste.type = "button";
+    tabPaste.id = "calc-import-tab-paste";
+    tabPaste.setAttribute("role", "tab");
+    tabPaste.setAttribute("aria-controls", "calc-import-pane-paste");
+    tabPaste.setAttribute("aria-selected", "true");
+    tabPaste.tabIndex = 0;
+    tabPaste.addEventListener("click", () => switchImportTab("paste"));
+
+    const tabOcr = el("button", "calc-panel-tab", OCR_REF_HREF ? "截图识别" : "截图识别（待校准）");
+    tabOcr.type = "button";
+    tabOcr.id = "calc-import-tab-ocr";
+    tabOcr.setAttribute("role", "tab");
+    tabOcr.setAttribute("aria-controls", "calc-import-pane-ocr");
+    tabOcr.setAttribute("aria-selected", "false");
+    tabOcr.tabIndex = -1;
+    tabOcr.addEventListener("click", () => switchImportTab("ocr"));
+    tabs.append(tabPaste, tabOcr);
+    bindTablistKeys(tabs);
+
+    const body = el("div", "calc-import-body");
+
+    const pastePane = el("div", "calc-import-paste");
+    pastePane.id = "calc-import-pane-paste";
+    pastePane.setAttribute("role", "tabpanel");
+    pastePane.setAttribute("aria-labelledby", "calc-import-tab-paste");
+    const textarea = document.createElement("textarea");
+    textarea.className = "calc-input calc-import-textarea";
+    textarea.rows = 5;
+    textarea.maxLength = IMP?.MAX_PASTE_CHARS || 10000;
+    textarea.placeholder =
+      "直接粘贴属性文字，如：\n攻击 14000-15000\n破防 4300/37%\n暴击 2800  暴伤 164.2%\n70(37)级";
+    textarea.setAttribute("aria-label", "粘贴角色面板属性文字");
+    const flushPasteParse = () => {
+      if (importDlg.parseTimer) {
+        clearTimeout(importDlg.parseTimer);
+        importDlg.parseTimer = null;
+      }
+      importDlg.rawText = textarea.value;
+      runPasteParse();
+    };
+    textarea.addEventListener("input", () => {
+      importDlg.rawText = textarea.value;
+      if (importDlg.parseTimer) clearTimeout(importDlg.parseTimer);
+      importDlg.parseTimer = setTimeout(() => {
+        importDlg.parseTimer = null;
+        runPasteParse();
+      }, 100);
+    });
+    textarea.addEventListener("change", flushPasteParse);
+    textarea.addEventListener("paste", () => {
+      setTimeout(flushPasteParse, 0);
+    });
+
+    const dmgPillWrap = el("div", "calc-import-dmg-row");
+    dmgPillWrap.hidden = true;
+    dmgPillWrap.appendChild(el("span", "calc-import-hint", "攻击/防御类型："));
+    const dmgSwitch = el("div", "calc-mini-switch");
+    const dmgBtns = [
+      { id: "auto", label: "自动" },
+      { id: "phys", label: "物理" },
+      { id: "magic", label: "魔法" },
+    ].map((d) => {
+      const b = el("button", `calc-mini-btn ${d.id === "auto" ? "is-active" : ""}`, d.label);
+      b.type = "button";
+      b.dataset.dmg = d.id;
+      b.addEventListener("click", () => {
+        importDlg.dmgType = d.id;
+        runPasteParse();
+      });
+      dmgSwitch.appendChild(b);
+      return b;
+    });
+    dmgPillWrap.appendChild(dmgSwitch);
+    pastePane.append(textarea, dmgPillWrap);
+
+    const ocrPane = el("div", "calc-import-ocr");
+    ocrPane.id = "calc-import-pane-ocr";
+    ocrPane.setAttribute("role", "tabpanel");
+    ocrPane.setAttribute("aria-labelledby", "calc-import-tab-ocr");
+    ocrPane.hidden = true;
+
+    const statusEl = el("p", "calc-import-status tabular-nums");
+    statusEl.setAttribute("role", "status");
+    statusEl.setAttribute("aria-live", "polite");
+
+    const reviewEl = el("div", "calc-import-review");
+    body.append(pastePane, ocrPane, statusEl, reviewEl);
+
+    const footer = el("div", "calc-import-footer");
+    const cancelBtn = el("button", "btn-outline btn-outline--sm", "取消");
+    cancelBtn.type = "button";
+    cancelBtn.addEventListener("click", () => dialog.close());
+    const confirmBtn = el("button", "btn-primary btn-primary--sm", "确认填入 0 项");
+    confirmBtn.type = "button";
+    confirmBtn.disabled = true;
+    confirmBtn.addEventListener("click", confirmImportApply);
+    footer.append(cancelBtn, confirmBtn);
+
+    frame.append(head, tabs, body, footer);
+    dialog.appendChild(frame);
+
+    // Fallback backdrop click dismissal for browsers lacking closedby="any"
+    dialog.addEventListener("click", (ev) => {
+      if (ev.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      const inside =
+        ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+      if (!inside) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      importDlg.sessionId += 1;
+      if (importDlg.parseTimer) {
+        clearTimeout(importDlg.parseTimer);
+        importDlg.parseTimer = null;
+      }
+      importDlg.ocrBatches = [];
+      importDlg.previewCanvas = null;
+      importDlg.cropCanvas = null;
+      importDlg.cropRect = null;
+      importDlg.dragStart = null;
+      syncMobileBarVisibility();
+      const trig = importDlg.lastTriggerEl;
+      importDlg.lastTriggerEl = null;
+      if (trig && typeof trig.focus === "function" && trig.isConnected) {
+        trig.focus();
       }
     });
 
-    if (diffs.length) {
-      const wrap = el("div", "calc-table-wrap");
-      const table = el("table", "calc-table calc-table--compact");
-      const thead = el("thead");
-      const hr = el("tr");
-      ["改动属性", "换前", "换后", "变化"].forEach((t, i) => hr.appendChild(el("th", i === 0 ? "" : "is-num", t)));
-      thead.appendChild(hr);
-      const tbody = el("tbody");
-      diffs.forEach((row) => {
-        const tr = el("tr");
-        if (row.isText) {
-          tr.append(
-            el("td", "", row.label),
-            el("td", "is-num tabular-nums", row.a),
-            el("td", "is-num tabular-nums", row.b),
-            el("td", `is-num tabular-nums ${row.cls || ""}`, row.dText),
-          );
-        } else {
-          tr.append(
-            el("td", "", row.label),
-            el("td", "is-num tabular-nums", `${fmtNum(row.a)}${row.unit}`),
-            el("td", "is-num tabular-nums", `${fmtNum(row.b)}${row.unit}`),
-            el("td", `is-num tabular-nums ${row.d > 0 ? "is-ok" : "is-danger"}`, `${row.d > 0 ? "+" : ""}${fmtNum(row.d)}${row.unit}`),
-          );
-        }
-        tbody.appendChild(tr);
-      });
-      table.append(thead, tbody);
-      wrap.appendChild(table);
-      card.appendChild(wrap);
-    } else {
-      card.appendChild(el("p", "calc-ab-empty", "当前属性和换前一样，去左侧改几项数值就能看到变化。"));
-    }
+    rootEl.appendChild(dialog);
+    importDlg.dialogEl = dialog;
+    importDlg.refs = {
+      targetBadge,
+      tabPaste,
+      tabOcr,
+      pastePane,
+      ocrPane,
+      textarea,
+      dmgPillWrap,
+      dmgBtns,
+      statusEl,
+      reviewEl,
+      confirmBtn,
+      ocrCanvas: null,
+    };
+    return dialog;
+  }
 
-    return card;
+  function openImportDialog({ targetKey, tab = "paste", initialImageFile = null, triggerEl = null }) {
+    if (isPreviewBannerVisible || !IMP) return;
+    const dialog = ensureImportDialog();
+    importDlg.sessionId += 1;
+    importDlg.lastTriggerEl = triggerEl || document.activeElement;
+    importDlg.targetAtOpen = getTargetDescriptor(targetKey);
+    importDlg.dmgType = "auto";
+    importDlg.rawText = "";
+    importDlg.parseRes = null;
+    importDlg.rowStates = new Map();
+    importDlg.ocrStatus = "";
+    importDlg.ocrError = "";
+    importDlg.ocrBatches = [];
+    importDlg.previewCanvas = null;
+    importDlg.cropCanvas = null;
+    importDlg.cropRect = null;
+    importDlg.refs.textarea.value = "";
+    importDlg.refs.targetBadge.textContent = `目标：${importDlg.targetAtOpen.label}`;
+    importDlg.refs.dmgPillWrap.hidden = true;
+
+    if (!dialog.open) dialog.showModal();
+    syncMobileBarVisibility();
+    switchImportTab(tab);
+    if (tab === "ocr" && initialImageFile && OCR_REF_HREF) {
+      handleOcrImageFile(initialImageFile);
+    }
+  }
+
+  function bindGlobalPasteListener() {
+    document.addEventListener("paste", (ev) => {
+      const dlgOpen = Boolean(importDlg.dialogEl && importDlg.dialogEl.open);
+      if (dlgOpen && !OCR_REF_HREF) return;
+      if (isPreviewBannerVisible) return;
+      const active = document.activeElement;
+      if (
+        !dlgOpen &&
+        active &&
+        (["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName) || active.isContentEditable)
+      ) {
+        return;
+      }
+      const items = ev.clipboardData?.items;
+      if (!items) return;
+      let imgFile = null;
+      for (let i = 0; i < items.length; i += 1) {
+        if (items[i].type && items[i].type.startsWith("image/")) {
+          imgFile = items[i].getAsFile();
+          break;
+        }
+      }
+      if (!imgFile) return;
+      ev.preventDefault();
+      if (dlgOpen) {
+        if (importDlg.activeTab !== "ocr") switchImportTab("ocr");
+        handleOcrImageFiles([imgFile]);
+        return;
+      }
+      const targetKey =
+        state.mode === "pve"
+          ? "myOffense"
+          : leftTab === "opponent"
+            ? state.mode === "pvp-defense"
+              ? "oppAtk"
+              : "oppDef"
+            : state.mode === "pvp-defense"
+              ? "myDefense"
+              : "myOffense";
+      openImportDialog({ targetKey, tab: "ocr", initialImageFile: imgFile, triggerEl: active });
+    });
   }
 
   // Mobile sticky bottom bar
   let resultsInView = false;
   let lastMobileReady = false;
+  function syncMobileBarVisibility() {
+    if (!dom.mobileBar) return;
+    dom.mobileBar.hidden =
+      !lastMobileReady || resultsInView || window.innerWidth > 960 || Boolean(importDlg.dialogEl && importDlg.dialogEl.open);
+  }
   function updateMobileBar(res, ctx, ready) {
     lastMobileReady = ready;
     if (!ready || !res) {
@@ -3783,7 +5417,7 @@
         ),
       );
     }
-    dom.mobileBar.hidden = resultsInView || window.innerWidth > 960;
+    syncMobileBarVisibility();
   }
 
   function setupMobileBarObserver() {
@@ -3791,19 +5425,14 @@
     const obs = new IntersectionObserver(
       (entries) => {
         resultsInView = entries.some((e) => e.isIntersecting);
-        if (lastMobileReady) {
-          dom.mobileBar.hidden = resultsInView || window.innerWidth > 960;
-        }
+        syncMobileBarVisibility();
       },
       { threshold: 0.12 },
     );
     obs.observe(dom.resultCol);
-    window.addEventListener("resize", () => {
-      if (lastMobileReady) {
-        dom.mobileBar.hidden = resultsInView || window.innerWidth > 960;
-      }
-    });
+    window.addEventListener("resize", syncMobileBarVisibility);
   }
 
   buildShell();
+  bindGlobalPasteListener();
 })();

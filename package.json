@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node scripts/build-public.mjs",
     "check": "node scripts/check.mjs",
-    "test": "node --test scripts/tests/markdown.test.mjs scripts/tests/repository.test.mjs scripts/tests/calculator.test.mjs",
+    "test": "node --test scripts/tests/markdown.test.mjs scripts/tests/repository.test.mjs scripts/tests/calculator.test.mjs scripts/tests/importer.test.mjs",
     "dev": "node scripts/dev.mjs",
     "new": "node scripts/new-content.mjs"
   }

@@ -31,7 +31,7 @@ function refS2Output(dungeon, values, skillLv = 70, divinity = null, combatTable
   const w = 120 * skillLv * Math.max(0.05, Math.min(2.5, 1 + (skill - dungeon.skResist) / (40 * L)));
   const x = v * n + w;
   const y = 1.05 * (1 + sd / 100) * (1 + dm / 100) * (1 + ms / 100) * (p * (1 + r * (s - 1)) + (1 - p) * 0.3);
-  return Math.max(1, 0.005 * x, x * y + fi);
+  return Math.max(1, 0.005 * x * 1.05, x * y + fi);
 }
 
 test("unified S2 engine matches original S2 formula across all 8 dungeons (< 1e-9)", async () => {
@@ -443,5 +443,286 @@ test("analyzeStatRow, segment shares, armor penalty severity, survival alerts, a
   ].join("\n");
   for (const oldTerm of ["压穿", "爆伤", "抗爆伤"]) {
     assert.ok(!texts.includes(oldTerm), `Found residual old term '${oldTerm}' in engine output`);
+  }
+});
+
+test("Track 1 safe fixes: parseDivinity guards, armorHCap 3 branches, lastResistCap, monsterResist, PVP overcaps, hygiene scan", async () => {
+  const data = await loadData();
+  const engineSrc = await readFile(join(projectRoot, "src/js/calculator/engine.js"), "utf8");
+  const dataSrc = await readFile(join(projectRoot, "content/calculator/s2-data.json"), "utf8");
+
+  // 1. parseDivinity invalid-input guards on BOTH attacker & defender
+  const badValues = ["abc", NaN, Infinity, -Infinity, "", "   ", true, false, [], {}, null, undefined];
+  for (const bad of badValues) {
+    assert.equal(E.parseDivinity(bad), null, `parseDivinity(${String(bad)}) should be null`);
+  }
+  assert.equal(E.parseDivinity(0), 0);
+  assert.equal(E.parseDivinity("0"), 0);
+  assert.equal(E.parseDivinity(" 37 "), 37);
+
+  const baseAtk = { ...data.pvpOffenseSample };
+  const baseDef = { ...data.pvpDefenseSample };
+  const refBadAtk = E.evalCombat({ mode: "pvp", attacker: { ...baseAtk, divinity: undefined }, defender: baseDef, pathwayMul: 1.05, combatTable: data.combat });
+  const refBadDef = E.evalCombat({ mode: "pvp", attacker: baseAtk, defender: { ...baseDef, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat });
+  for (const bad of ["abc", NaN, "", "   ", true, []]) {
+    const rA = E.evalCombat({ mode: "pvp", attacker: { ...baseAtk, divinity: bad }, defender: baseDef, pathwayMul: 1.05, combatTable: data.combat });
+    assert.equal(rA.attackerCombat, refBadAtk.attackerCombat, `attacker.divinity=${String(bad)} must fall back to defenderCombat`);
+    const rD = E.evalCombat({ mode: "pvp", attacker: baseAtk, defender: { ...baseDef, divinity: bad }, pathwayMul: 1.05, combatTable: data.combat });
+    assert.equal(rD.defenderCombat, refBadDef.defenderCombat, `defender.divinity=${String(bad)} must fall back to 37`);
+  }
+  const lowClamp = E.evalCombat({ mode: "pvp", attacker: { ...baseAtk, divinity: -5 }, defender: { ...baseDef, divinity: 200 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(lowClamp.attackerCombat, data.combat[0]);
+  assert.equal(lowClamp.defenderCombat, data.combat[data.combat.length - 1]);
+
+  // 2. All 3 armorHCap branches (verify v === 0 at H = armorHCap)
+  const b1 = E.evalCombat({ mode: "pvp", attacker: { atk: 500, armorBreak: 1500, pathAtk: 0, divinity: 37 }, defender: { pathDef: 800, armor: 0, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(b1.armorHCap, 600); // au = -300 <= 0 -> P + 3*au
+  assert.equal(E.evalCombat({ mode: "pvp", attacker: { atk: 500, armorBreak: 1500, pathAtk: 0, divinity: 37 }, defender: { pathDef: 800, armor: b1.armorHCap, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat }).v, 0);
+
+  const b2 = E.evalCombat({ mode: "pvp", attacker: { atk: 1000, armorBreak: 1000, pathAtk: 0, divinity: 37 }, defender: { pathDef: 0, armor: 0, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(b2.armorHCap, 2500); // 0 < au=1000 < 2P=2000 -> P + 1.5*au
+  assert.equal(E.evalCombat({ mode: "pvp", attacker: { atk: 1000, armorBreak: 1000, pathAtk: 0, divinity: 37 }, defender: { pathDef: 0, armor: b2.armorHCap, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat }).v, 0);
+
+  const b3 = E.evalCombat({ mode: "pvp", attacker: { atk: 1000, armorBreak: 400, pathAtk: 0, divinity: 37 }, defender: { pathDef: 0, armor: 0, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(b3.armorHCap, 1800); // au=1000 >= 2P=800 -> 2P + au
+  assert.equal(E.evalCombat({ mode: "pvp", attacker: { atk: 1000, armorBreak: 400, pathAtk: 0, divinity: 37 }, defender: { pathDef: 0, armor: b3.armorHCap, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat }).v, 0);
+
+  // 3. lastResistCap when basePre === 0 and lastDmg > floorVal
+  const zeroPreAtk = { atk: 1000, skEnh: 0, lastDmg: 500, skillLv: 70, divinity: 37 };
+  const zeroPreDef = { def: 5000, dmgReduce: 100, lastResist: 0, divinity: 37 };
+  const zeroPreState = E.evalCombat({ mode: "pvp", attacker: zeroPreAtk, defender: zeroPreDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(zeroPreState.basePre, 0);
+  assert.ok(zeroPreState.lastResistCap > 0 && Math.abs(zeroPreState.lastResistCap - (500 - zeroPreState.floorVal)) < 1e-9);
+
+  // 4. Optional defender.monsterResist in PVE supMul
+  const dg = data.dungeons.find((d) => d.id === "sanctum-2-150");
+  const pveDefBase = { combatLv: dg.combatLv, def: dg.def, block: dg.block, antiCrit: dg.antiCrit, critDmgRed: dg.critDmgRed, armor: dg.armor, skResist: dg.skResist, monsterCut: dg.monsterCut };
+  const mr1 = E.evalCombat({ mode: "pve", attacker: { ...data.pveSample, monsterSup: 15 }, defender: { ...pveDefBase, monsterResist: 10 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(Math.abs(mr1.supMul - 1.05) < 1e-12);
+  const mr2 = E.evalCombat({ mode: "pve", attacker: { ...data.pveSample, monsterSup: 5 }, defender: { ...pveDefBase, monsterResist: 10 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(mr2.supMul, 1);
+
+  // 5. PVP overcap diagnostics: strict >, suppressed on defFloorMin, retained on floorVal > 1
+  const exactCapAtk = { atk: 12000, armorBreak: 0, pathAtk: 0, pathSup: 10, up: 10, lastDmg: 200, skillLv: 70, divinity: 37 };
+  const exactCapDef = { def: 5000, armor: 0, reduce: 110, dmgReduce: 100, pathDef: 12000, pathResist: 110, lastResist: 0, divinity: 37 };
+  const exactState = E.evalCombat({ mode: "pvp", attacker: exactCapAtk, defender: exactCapDef, pathwayMul: 1.05, combatTable: data.combat });
+  const exactDiags = E.buildDiagnostics({ side: "defense", mode: "pvp", state: exactState, attacker: exactCapAtk, defender: exactCapDef, pathwayMul: 1.05, combatTable: data.combat });
+  for (const id of ["reduce-overcap", "dmgreduce-overcap", "pathdef-overcap", "pathresist-overcap", "lastresist-overcap"]) {
+    assert.ok(!exactDiags.some((d) => d.id === id), `exact cap must NOT fire ${id}`);
+  }
+
+  const overDef = { ...exactCapDef, reduce: 120, dmgReduce: 125, pathDef: 13000, pathResist: 120, lastResist: 300 };
+  const overState = E.evalCombat({ mode: "pvp", attacker: exactCapAtk, defender: overDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(overState.floorVal > 1, "expected floorVal > 1 when basePre=0 and skillLv=70");
+  const overDiags = E.buildDiagnostics({ side: "defense", mode: "pvp", state: overState, attacker: exactCapAtk, defender: overDef, pathwayMul: 1.05, combatTable: data.combat });
+  for (const id of ["reduce-overcap", "dmgreduce-overcap", "pathdef-overcap", "pathresist-overcap", "lastresist-overcap"]) {
+    assert.ok(overDiags.some((d) => d.id === id), `expected ${id} when strictly over cap with floorVal > 1`);
+  }
+
+  const minFloorAtk = { atk: 100, skillLv: 1, up: 0, pathSup: 0, lastDmg: 0, divinity: 37 };
+  const minFloorDef = { def: 50000, reduce: 150, dmgReduce: 150, pathDef: 50000, pathResist: 150, lastResist: 500, divinity: 37 };
+  const minFloorState = E.evalCombat({ mode: "pvp", attacker: minFloorAtk, defender: minFloorDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(minFloorState.expected, 1);
+  const minFloorDiags = E.buildDiagnostics({ side: "defense", mode: "pvp", state: minFloorState, attacker: minFloorAtk, defender: minFloorDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(minFloorDiags.some((d) => d.id === "def-floor-min"));
+  for (const id of ["reduce-overcap", "dmgreduce-overcap", "pathdef-overcap", "pathresist-overcap", "lastresist-overcap"]) {
+    assert.ok(!minFloorDiags.some((d) => d.id === id), `def-floor-min must suppress ${id}`);
+  }
+
+  // 6. Legacy-term & forbidden token hygiene scan on engine.js and s2-data.json
+  for (const bad of ["白沐", "baimu", "500 评分", "抖音白沐", "ocrRef"]) {
+    assert.ok(!engineSrc.toLowerCase().includes(bad.toLowerCase()), `engine.js must not contain '${bad}'`);
+    assert.ok(!dataSrc.toLowerCase().includes(bad.toLowerCase()), `s2-data.json must not contain '${bad}'`);
+  }
+  for (const oldTerm of ["压穿", "爆伤", "抗爆伤"]) {
+    assert.ok(!dataSrc.includes(oldTerm), `s2-data.json must not contain '${oldTerm}'`);
+    assert.ok(!overDiags.flatMap((d) => [d.title, d.detail]).join("\n").includes(oldTerm), `diagnostics must not contain '${oldTerm}'`);
+  }
+  for (const jargon of ["Shapley", "夏普利", "合作博弈", "Jensen", "琴生"]) {
+    const diagText = overDiags.flatMap((d) => [d.title, d.detail]).join("\n");
+    assert.ok(!diagText.includes(jargon), `diagnostics must not contain academic jargon '${jargon}'`);
+  }
+});
+
+test("Track 3 Shapley swap attribution: axioms, floorVal, reconciliation, lockstep parity, perf & fallback", async () => {
+  const data = await loadData();
+  const dg = data.dungeons.find((d) => d.id === "sanctum-2-150");
+  const pveDef = { combatLv: dg.combatLv, def: dg.def, block: dg.block, antiCrit: dg.antiCrit, critDmgRed: dg.critDmgRed, armor: dg.armor, skResist: dg.skResist, monsterCut: dg.monsterCut };
+
+  // 1. Additivity / Efficiency across PVE offense (8+ stats), PVP offense (16 dims), PVP defense (ehp & equal_hp)
+  const pveAfter = { ...data.pveSample, atk: 15800, pd: 7100, ignorePct: 22, armorBreak: 1050, pen: 5100, crit: 3200, critDmg: 180, skEnh: 2100, deep: 10 };
+  const pveRes = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: data.pveSample, afterPanel: pveAfter, opponent: pveDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(pveRes.valid, true);
+  assert.equal(pveRes.method, "exact");
+  assert.equal(pveRes.changedCount, 9);
+  assert.ok(Math.abs(pveRes.parts.reduce((s, p) => s + p.contributionPct, 0) - pveRes.netPct) < 1e-9);
+  assert.ok(Math.abs((pveRes.standaloneSumPct + pveRes.interactionTotalPct) - pveRes.netPct) < 1e-9);
+  assert.equal(pveRes.parts.reduce((s, p) => s + p.displayUnits, 0), pveRes.netDisplayUnits);
+
+  // 2. Symmetry: deep 0->10 and up 0->10 (PVE, reduce=0, lastDmg=0)
+  const symBase = { ...data.pveSample, deep: 0, up: 0, lastDmg: 0 };
+  const symAfter = { ...symBase, deep: 10, up: 10 };
+  const symRes = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: symBase, afterPanel: symAfter, opponent: pveDef, pathwayMul: 1.05, combatTable: data.combat });
+  const pDeep = symRes.parts.find((p) => p.key === "deep");
+  const pUp = symRes.parts.find((p) => p.key === "up");
+  assert.ok(Math.abs(pDeep.contributionPct - pUp.contributionPct) < 1e-12);
+
+  // 3. Dummy-stat = 0 (capped pd, divinity plateau 89->150, mode-irrelevant stats)
+  const dummyBase = { ...data.pveSample, pd: 9000, divinity: 89, pathAtk: 100, pathSup: 5 };
+  const dummyAfter = { ...dummyBase, pd: 9600, divinity: 150, pathAtk: 900, pathSup: 20 };
+  const dummyRes = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: dummyBase, afterPanel: dummyAfter, opponent: pveDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(dummyRes.isZeroImpact, true);
+  assert.equal(dummyRes.verdict, "tie");
+  const pdPart = dummyRes.parts.find((p) => p.key === "pd");
+  assert.equal(pdPart.contributionPct, 0);
+  assert.equal(pdPart.displayUnits, 0);
+  assert.equal(pdPart.displayPct, "0.00%");
+  assert.equal(pdPart.isZeroImpact, true);
+  assert.ok(dummyRes.excludedZeroEffect.some((e) => e.key === "divinity" && e.reason === "same_combat_lv"));
+  assert.ok(dummyRes.excludedZeroEffect.some((e) => e.key === "pathAtk" && e.reason === "mode_irrelevant"));
+  assert.ok(dummyRes.excludedZeroEffect.some((e) => e.key === "pathSup" && e.reason === "mode_irrelevant"));
+
+  // 4. Cap-crossing asymmetry (pd: 7500->6000, ignorePct: 10->28) & compareSwap order-independent fields
+  const capBase = { ...data.pveSample, pd: 7500, ignorePct: 10 };
+  const capSwapSingle = E.compareSwap({ side: "offense", mode: "pve", removeOpt: { statKey: "pd", amount: 1500 }, addOpt: { statKey: "ignorePct", amount: 18 }, attacker: capBase, defender: pveDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(Math.abs((capSwapSingle.shapleyRemovePct + capSwapSingle.shapleyAddPct) - capSwapSingle.netPct) < 1e-9);
+  assert.ok(Math.abs((capSwapSingle.removePct + capSwapSingle.addPct) - capSwapSingle.netPct) > 0.1, "sequential sum must differ from exact netPct");
+  assert.ok(Math.abs(capSwapSingle.interactionPct) > 0.01);
+
+  const capPanel = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: capBase, afterPanel: { ...capBase, pd: 6000, ignorePct: 28 }, opponent: pveDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(Math.abs(capPanel.parts.find((p) => p.key === "pd").contributionPct - capSwapSingle.shapleyRemovePct) < 1e-9);
+  assert.ok(Math.abs(capPanel.parts.find((p) => p.key === "ignorePct").contributionPct - capSwapSingle.shapleyAddPct) < 1e-9);
+  assert.ok(Math.abs((capPanel.standaloneSumPct + capPanel.interactionTotalPct) - capPanel.netPct) < 1e-9);
+
+  // 5. Defense maxHp + def + dmgReduce across all 3 hpMode cases
+  const oppBurst = data.pvpDefensePresets[0].stats;
+  const defAfter = { ...data.pvpDefenseSample, maxHp: 60000, def: 7000, dmgReduce: 22 };
+  const ehpRes = E.comparePanelSwap({ side: "defense", mode: "pvp", beforePanel: data.pvpDefenseSample, afterPanel: defAfter, opponent: oppBurst, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(ehpRes.hpMode, "ehp");
+  assert.equal(ehpRes.hpMismatch, false);
+  const expectedEhpNet = ((60000 / ehpRes.afterExpected) / (53000 / ehpRes.baseExpected) - 1) * 100;
+  assert.ok(Math.abs(ehpRes.netPct - expectedEhpNet) < 1e-9);
+  assert.ok(Math.abs(ehpRes.parts.reduce((s, p) => s + p.contributionPct, 0) - ehpRes.netPct) < 1e-9);
+  assert.ok(ehpRes.parts.find((p) => p.key === "maxHp").contributionPct > 0);
+  assert.ok(ehpRes.interactionTotalPct > 0, "maxHp multiplies with mitigation -> positive synergy");
+
+  const eqRes = E.comparePanelSwap({ side: "defense", mode: "pvp", beforePanel: { ...data.pvpDefenseSample, maxHp: 0 }, afterPanel: { ...defAfter, maxHp: 0 }, opponent: oppBurst, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(eqRes.hpMode, "equal_hp");
+  assert.ok(!eqRes.parts.some((p) => p.key === "maxHp"));
+  assert.ok(Math.abs(eqRes.netPct - (eqRes.baseExpected / eqRes.afterExpected - 1) * 100) < 1e-9);
+  assert.ok(Math.abs(eqRes.parts.reduce((s, p) => s + p.contributionPct, 0) - eqRes.netPct) < 1e-9);
+
+  const partBefore = E.comparePanelSwap({ side: "defense", mode: "pvp", beforePanel: data.pvpDefenseSample, afterPanel: { ...defAfter, maxHp: 0 }, opponent: oppBurst, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(partBefore.hpMode, "partial_hp_fallback");
+  assert.equal(partBefore.hpMismatch, true);
+  assert.equal(partBefore.hpFallbackReason, "only_before");
+  assert.ok(!partBefore.parts.some((p) => p.key === "maxHp"));
+  assert.ok(partBefore.excludedZeroEffect.some((e) => e.key === "maxHp" && e.reason === "partial_hp"));
+
+  const partAfter = E.comparePanelSwap({ side: "defense", mode: "pvp", beforePanel: { ...data.pvpDefenseSample, maxHp: 0 }, afterPanel: defAfter, opponent: oppBurst, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(partAfter.hpMode, "partial_hp_fallback");
+  assert.equal(partAfter.hpMismatch, true);
+  assert.equal(partAfter.hpFallbackReason, "only_after");
+
+  // 6. floorVal clamping (offense -> floorVal; defense -> floorVal=1 and floorVal>1)
+  const flAtkB = { atk: 2000, skEnh: 500, lastDmg: 20, skillLv: 1, divinity: 37 };
+  const flAtkA = { atk: 2000, skEnh: 500, lastDmg: 40, skillLv: 1, divinity: 37 };
+  const flDef = { def: 50000, dmgReduce: 95, lastResist: 5000, divinity: 37 };
+  const flOffRes = E.comparePanelSwap({ side: "offense", mode: "pvp", beforePanel: flAtkB, afterPanel: flAtkA, opponent: flDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(flOffRes.baseExpected, flOffRes.afterExpected);
+  assert.equal(flOffRes.parts.find((p) => p.key === "lastDmg").contributionPct, 0);
+
+  const flDef1 = E.comparePanelSwap({ side: "defense", mode: "pvp", beforePanel: { def: 1000, lastResist: 0, maxHp: 10000, divinity: 37 }, afterPanel: { def: 1000, lastResist: 99999, maxHp: 10000, divinity: 37 }, opponent: { atk: 500, skillLv: 1, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(flDef1.afterExpected, 1);
+  assert.ok(Number.isFinite(flDef1.afterValue));
+  assert.ok(Math.abs(flDef1.parts.reduce((s, p) => s + p.contributionPct, 0) - flDef1.netPct) < 1e-9);
+
+  const flDefGt1 = E.comparePanelSwap({ side: "defense", mode: "pvp", beforePanel: { def: 5000, armor: 1000, skResist: 1000, dmgReduce: 100, lastResist: 0, divinity: 37 }, afterPanel: { def: 8000, armor: 1500, skResist: 1500, dmgReduce: 100, lastResist: 500, divinity: 37 }, opponent: { atk: 20000, skillLv: 70, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(flDefGt1.baseExpected > 1 && flDefGt1.afterExpected > 1);
+  assert.ok(flDefGt1.parts.find((p) => p.key === "def").contributionPct > 0);
+  assert.equal(flDefGt1.parts.find((p) => p.key === "lastResist").contributionPct, 0);
+
+  // 7. Largest-remainder signed reconciliation (3-way split, canceling swap, all-dummy, zero "-0.00%")
+  const rec3 = E.reconcileSignedDisplay([1 / 3, 1 / 3, 1 / 3], 1, 2);
+  assert.equal(rec3.units.reduce((a, b) => a + b, 0), rec3.targetUnits);
+  const recCancel = E.reconcileSignedDisplay([5.0, -4.996, 0], 0.004, 2);
+  assert.equal(recCancel.units[2], 0, "dummy stat must stay locked at 0");
+  assert.equal(recCancel.units.reduce((a, b) => a + b, 0), recCancel.targetUnits);
+  assert.ok(recCancel.texts.every((t) => t !== "-0.00%"));
+  const recEmpty = E.reconcileSignedDisplay([0, 0, 0], 0, 2);
+  assert.deepEqual(recEmpty.units, [0, 0, 0]);
+  assert.deepEqual(recEmpty.texts, ["0.00%", "0.00%", "0.00%"]);
+
+  // 8. Lockstep parity across all 8 dungeons + 3 PVP offense + 3 PVP defense presets
+  for (const d of data.dungeons) {
+    const opp = { combatLv: d.combatLv, def: d.def, block: d.block, antiCrit: d.antiCrit, critDmgRed: d.critDmgRed, armor: d.armor, skResist: d.skResist, monsterCut: d.monsterCut };
+    const r = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: data.pveSample, afterPanel: { ...data.pveSample, atk: 15500 }, opponent: opp, pathwayMul: 1.05, combatTable: data.combat });
+    const e0 = E.evalCombat({ mode: "pve", attacker: data.pveSample, defender: opp, pathwayMul: 1.05, combatTable: data.combat }).expected;
+    const e1 = E.evalCombat({ mode: "pve", attacker: { ...data.pveSample, atk: 15500 }, defender: opp, pathwayMul: 1.05, combatTable: data.combat }).expected;
+    assert.ok(Math.abs(r.baseExpected - e0) < 1e-9 && Math.abs(r.afterExpected - e1) < 1e-9);
+  }
+  for (const pr of data.pvpOffensePresets) {
+    const r = E.comparePanelSwap({ side: "offense", mode: "pvp", beforePanel: data.pvpOffenseSample, afterPanel: { ...data.pvpOffenseSample, pd: 4800 }, opponent: pr.stats, pathwayMul: 1.05, combatTable: data.combat });
+    const e0 = E.evalCombat({ mode: "pvp", attacker: data.pvpOffenseSample, defender: pr.stats, pathwayMul: 1.05, combatTable: data.combat }).expected;
+    const e1 = E.evalCombat({ mode: "pvp", attacker: { ...data.pvpOffenseSample, pd: 4800 }, defender: pr.stats, pathwayMul: 1.05, combatTable: data.combat }).expected;
+    assert.ok(Math.abs(r.baseExpected - e0) < 1e-9 && Math.abs(r.afterExpected - e1) < 1e-9);
+  }
+  for (const pr of data.pvpDefensePresets) {
+    const r = E.comparePanelSwap({ side: "defense", mode: "pvp", beforePanel: data.pvpDefenseSample, afterPanel: { ...data.pvpDefenseSample, def: 6800 }, opponent: pr.stats, pathwayMul: 1.05, combatTable: data.combat });
+    const e0 = E.evalCombat({ mode: "pvp", attacker: pr.stats, defender: data.pvpDefenseSample, pathwayMul: 1.05, combatTable: data.combat }).expected;
+    const e1 = E.evalCombat({ mode: "pvp", attacker: pr.stats, defender: { ...data.pvpDefenseSample, def: 6800 }, pathwayMul: 1.05, combatTable: data.combat }).expected;
+    assert.ok(Math.abs(r.baseExpected - e0) < 1e-9 && Math.abs(r.afterExpected - e1) < 1e-9);
+  }
+
+  // 9. Performance n=13 (<50ms CI guard) & n=16 deterministic sampled fallback
+  const n13After = { atk: 16200, pd: 8500, ignorePct: 24, armorBreak: 1050, pen: 5100, crit: 3250, critDmg: 178, skEnh: 2100, deep: 12, up: 8, monsterSpec: 600, monsterSup: 5, lastDmg: 240, divinity: 80 };
+  const t0 = performance.now();
+  const r13 = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: data.pveSample, afterPanel: n13After, opponent: pveDef, pathwayMul: 1.05, combatTable: data.combat });
+  const dt13 = performance.now() - t0;
+  assert.equal(r13.method, "exact");
+  assert.equal(r13.evalCount, 8192);
+  assert.ok(dt13 < 50, `Expected n=13 < 50ms (target <20ms), got ${dt13.toFixed(2)}ms`);
+
+  const n16Base = { ...data.pvpOffenseSample, divinity: 35, skillLv: 68 };
+  const n16After = { atk: 13200, pd: 5100, ignorePct: 40, armorBreak: 1350, pen: 4400, crit: 3900, critDmg: 178, skEnh: 1900, deep: 26, up: 6, pathAtk: 5300, pathSup: 16, lastDmg: 210, divinity: 40, skillLv: 72 };
+  const s1 = E.comparePanelSwap({ side: "offense", mode: "pvp", beforePanel: n16Base, afterPanel: n16After, opponent: data.pvpOffensePresets[1].stats, pathwayMul: 0.983, beforePathwayMul: 1.05, combatTable: data.combat });
+  const s2 = E.comparePanelSwap({ side: "offense", mode: "pvp", beforePanel: n16Base, afterPanel: n16After, opponent: data.pvpOffensePresets[1].stats, pathwayMul: 0.983, beforePathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(s1.changedCount, 16);
+  assert.equal(s1.method, "sampled");
+  assert.equal(s1.samplePermutations, 1024);
+  assert.deepEqual(s1.parts, s2.parts);
+  assert.ok(Math.abs(s1.parts.reduce((s, p) => s + p.contributionPct, 0) - s1.netPct) < 1e-9);
+  assert.equal(s1.parts.reduce((s, p) => s + p.displayUnits, 0), s1.netDisplayUnits);
+
+  // 10. environmentMode ("include" vs "fixedAfter"), PVE unset divinity (beforeVal: null), and noop
+  const envBase = { ...data.pveSample, atk: 14000, divinity: null };
+  const envAfter = { ...data.pveSample, atk: 15000, divinity: 37 };
+  const envInc = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: envBase, afterPanel: envAfter, opponent: pveDef, pathwayMul: 0.983, beforePathwayMul: 1.05, combatTable: data.combat, environmentMode: "include" });
+  const divPart = envInc.parts.find((p) => p.key === "divinity");
+  assert.ok(divPart && divPart.isMeta && divPart.beforeVal === null && divPart.afterVal === 37 && divPart.deltaVal === null);
+  assert.equal(divPart.beforeCombatLv, pveDef.combatLv);
+  assert.ok(envInc.parts.some((p) => p.key === "pathway" && p.isMeta));
+
+  const envFix = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: envBase, afterPanel: envAfter, opponent: pveDef, pathwayMul: 0.983, beforePathwayMul: 1.05, combatTable: data.combat, environmentMode: "fixedAfter" });
+  assert.ok(!envFix.parts.some((p) => p.key === "divinity"));
+  assert.ok(!envFix.parts.some((p) => p.key === "pathway"));
+  assert.equal(envFix.changedCount, 1);
+
+  const noopRes = E.comparePanelSwap({ side: "offense", mode: "pve", beforePanel: data.pveSample, afterPanel: { ...data.pveSample }, opponent: pveDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(noopRes.method, "noop");
+  assert.equal(noopRes.changedCount, 0);
+  assert.equal(noopRes.verdict, "tie");
+  assert.deepEqual(noopRes.parts, []);
+
+  // 11. Zero legacy wording / academic jargon in comparePanelSwap serialized output
+  const serialized = JSON.stringify({
+    netDisplayPct: envInc.netDisplayPct,
+    reason: envInc.reason,
+    hpFallbackReason: partBefore.hpFallbackReason,
+    excluded: dummyRes.excludedZeroEffect.map((e) => e.reason),
+    texts: envInc.parts.map((p) => p.displayPct),
+  });
+  for (const banned of ["压穿", "爆伤", "抗爆伤", "Shapley", "夏普利", "合作博弈", "Jensen", "琴生"]) {
+    assert.ok(!serialized.includes(banned), `comparePanelSwap output must not contain '${banned}'`);
   }
 });
