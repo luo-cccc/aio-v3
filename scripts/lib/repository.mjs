@@ -23,6 +23,7 @@ export const REQUIRED_CORE_PAGES = Object.freeze([
   "gvg.html",
   "pve.html",
   "combos.html",
+  "calculator.html",
   "singer.html",
   "videos.html",
   "about.html",
@@ -362,6 +363,43 @@ export function validateSiteModel(siteModel) {
       throw new Error(`Missing required legacy Singer combo id: ${legacyComboId}`);
     }
   }
+
+  // Validate S2 unified calculator configuration
+  const calc = siteModel.calculator;
+  if (!calc || typeof calc !== "object") {
+    throw new Error("Missing S2 calculator configuration (content/calculator/s2-data.json).");
+  }
+  if (!Array.isArray(calc.combat) || calc.combat.length !== 151) {
+    throw new Error("Calculator combat table must contain exactly 151 levels (0..150).");
+  }
+  if (!Array.isArray(calc.pathways) || calc.pathways.length !== 7) {
+    throw new Error("Calculator pathways must contain exactly 7 entries.");
+  }
+  for (const pw of calc.pathways) {
+    if (!pw?.id || !pw?.name || !Number.isFinite(pw.mul) || pw.mul <= 0) {
+      throw new Error(`Invalid calculator pathway entry: ${JSON.stringify(pw)}`);
+    }
+  }
+  if (!Array.isArray(calc.dungeons) || calc.dungeons.length !== 8) {
+    throw new Error("Calculator dungeons must contain exactly 8 S2 dungeons.");
+  }
+  for (const dg of calc.dungeons) {
+    if (!dg?.id || !dg?.name || !Number.isFinite(dg.combatLv) || !Number.isFinite(dg.def)) {
+      throw new Error(`Invalid calculator dungeon entry: ${JSON.stringify(dg)}`);
+    }
+  }
+  if (!Array.isArray(calc.pvpOffensePresets) || calc.pvpOffensePresets.length !== 3) {
+    throw new Error("Calculator pvpOffensePresets must contain exactly 3 presets.");
+  }
+  if (!Array.isArray(calc.pvpDefensePresets) || calc.pvpDefensePresets.length !== 3) {
+    throw new Error("Calculator pvpDefensePresets must contain exactly 3 presets.");
+  }
+  const calcRaw = JSON.stringify(calc);
+  for (const banned of ["白沐", "baimu", "500 评分"]) {
+    if (calcRaw.includes(banned)) {
+      throw new Error(`Calculator data must not contain forbidden term: ${banned}`);
+    }
+  }
 }
 
 function extractHtmlIds(html) {
@@ -429,6 +467,7 @@ export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, 
     ...pageMap.keys(),
     bundle.cssFile,
     bundle.jsFile,
+    ...(bundle.extraFiles || []).map((file) => file.relPath),
     ...assets.map((asset) => asset.relPath),
     ...staticFiles.map((file) => file.relPath),
   ]);
@@ -530,6 +569,7 @@ export async function validateBuiltOutput(outputDir, siteModel) {
   const pages = [];
   let cssFile = null;
   let jsFile = null;
+  const extraFiles = [];
   const assets = [];
   const staticFiles = [];
 
@@ -559,8 +599,10 @@ export async function validateBuiltOutput(outputDir, siteModel) {
         throw new Error(`JavaScript syntax error in built ${file.relPath}: ${syntax.stderr}`);
       }
       if (file.relPath.startsWith("static/site.")) jsFile = file.relPath;
-    } else if (ext === ".css" && file.relPath.startsWith("static/site.")) {
-      cssFile = file.relPath;
+      else extraFiles.push({ relPath: file.relPath });
+    } else if (ext === ".css") {
+      if (file.relPath.startsWith("static/site.")) cssFile = file.relPath;
+      else extraFiles.push({ relPath: file.relPath });
     } else if (file.relPath.startsWith("assets/")) {
       assets.push({ relPath: file.relPath, size: file.size });
     } else if (BUILT_SPECIAL_FILES.has(file.relPath) || file.relPath === "robots.txt") {
@@ -579,7 +621,7 @@ export async function validateBuiltOutput(outputDir, siteModel) {
 
   validateRenderedArtifacts({
     pages,
-    bundle: { cssFile, jsFile },
+    bundle: { cssFile, jsFile, extraFiles },
     assets,
     staticFiles,
     siteModel,
@@ -611,6 +653,8 @@ export async function checkRepository({ root = projectRoot, renderPages } = {}) 
   const pages = renderer(siteModel, {
     cssHref: bundle.cssHref,
     jsHref: bundle.jsHref,
+    calcCssHref: bundle.calcCssHref,
+    calcJsHref: bundle.calcJsHref,
     buildDate,
     imageDimensions,
   });
@@ -618,7 +662,7 @@ export async function checkRepository({ root = projectRoot, renderPages } = {}) 
     root,
     siteModel,
     pages,
-    cssContent: bundle.cssContent,
+    cssContent: `${bundle.cssContent}\n${bundle.calcCssContent || ""}`,
   });
 
   validateRenderedArtifacts({
@@ -640,10 +684,11 @@ export async function buildSite({ root = projectRoot, requestedOutput = "public"
   await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
 
-  // Write fingerprinted CSS & JS bundles
+  // Write fingerprinted CSS & JS bundles (including page-scoped extra bundles)
   for (const [relPath, content] of [
     [bundle.cssFile, bundle.cssContent],
     [bundle.jsFile, bundle.jsContent],
+    ...(bundle.extraFiles || []).map((file) => [file.relPath, file.content]),
   ]) {
     const dest = join(output, relPath);
     await mkdir(dirname(dest), { recursive: true });

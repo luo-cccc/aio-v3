@@ -264,6 +264,7 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       "gvg.html",
       "pve.html",
       "combos.html",
+      "calculator.html",
       "singer.html",
       "videos.html",
       "about.html",
@@ -278,12 +279,16 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     }
     assert.ok(emitted.has(result.bundle.cssFile));
     assert.ok(emitted.has(result.bundle.jsFile));
+    assert.ok(emitted.has(result.bundle.calcCssFile));
+    assert.ok(emitted.has(result.bundle.calcJsFile));
 
     const { readFile } = await import("node:fs/promises");
-    const [indexHtml, gvgHtml, pveHtml, dims] = await Promise.all([
+    const [indexHtml, gvgHtml, pveHtml, calcHtml, calcJs, dims] = await Promise.all([
       readFile(join(releaseAbs, "index.html"), "utf8"),
       readFile(join(releaseAbs, "gvg.html"), "utf8"),
       readFile(join(releaseAbs, "pve.html"), "utf8"),
+      readFile(join(releaseAbs, "calculator.html"), "utf8"),
+      readFile(join(releaseAbs, result.bundle.calcJsFile), "utf8"),
       collectAssetImageDimensions(projectRoot),
     ]);
     const demonessGuideHtmls = await Promise.all(
@@ -338,9 +343,15 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       assert.ok(!indexHtml.includes(forbidden), `index.html must not contain ${forbidden}`);
       assert.ok(!gvgHtml.includes(forbidden), `gvg.html must not contain ${forbidden}`);
       assert.ok(!pveHtml.includes(forbidden), `pve.html must not contain ${forbidden}`);
+      assert.ok(!calcHtml.includes(forbidden), `calculator.html must not contain ${forbidden}`);
+      assert.ok(!calcJs.includes(forbidden), `${result.bundle.calcJsFile} must not contain ${forbidden}`);
       for (const { url, html } of demonessGuideHtmls) {
         assert.ok(!html.includes(forbidden), `${url} must not contain ${forbidden}`);
       }
+    }
+    for (const calcBanned of ["baimu", "500 评分", "抖音白沐"]) {
+      assert.ok(!calcHtml.includes(calcBanned), `calculator.html must not contain ${calcBanned}`);
+      assert.ok(!calcJs.includes(calcBanned), `${result.bundle.calcJsFile} must not contain ${calcBanned}`);
     }
   } finally {
     await rm(releaseAbs, { recursive: true, force: true });

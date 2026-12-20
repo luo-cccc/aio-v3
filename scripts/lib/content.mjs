@@ -182,6 +182,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     demonessPveSection,
     demonessCombos,
     demonessMechanics,
+    calculator,
     singerSection,
     singerCombos,
   ] = await Promise.all([
@@ -190,6 +191,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     readJsonFile(join(contentDir, "demoness/pve/_section.json"), "content/demoness/pve/_section.json"),
     loadComboFile(join(contentDir, "demoness/combos.json"), "demoness", "content/demoness/combos.json"),
     readJsonFile(join(contentDir, "demoness/mechanics.json"), "content/demoness/mechanics.json"),
+    readJsonFile(join(contentDir, "calculator/s2-data.json"), "content/calculator/s2-data.json"),
     readJsonFile(join(contentDir, "archive/singer/_section.json"), "content/archive/singer/_section.json"),
     loadComboFile(join(contentDir, "archive/singer/combos.json"), "singer", "content/archive/singer/combos.json"),
   ]);
@@ -240,6 +242,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
       combos: demonessCombos,
       mechanics: demonessMechanics,
     },
+    calculator,
     singer: {
       section: singerSection,
       guides: singerGuides,

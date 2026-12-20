@@ -195,6 +195,10 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
         ${icon("code", "btn-icon")}
         <span>一键连招码</span>
       </a>
+      <a class="btn-outline" data-magnetic href="calculator.html">
+        ${icon("sliders", "btn-icon")}
+        <span>属性计算器</span>
+      </a>
     </div>
   </div>
 </section>

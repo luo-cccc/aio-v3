@@ -6,6 +6,7 @@ export const PRIMARY_NAV = [
   { id: "gvg", label: "GVG", href: "gvg.html" },
   { id: "pve", label: "PVE", href: "pve.html" },
   { id: "combos", label: "连招码", href: "combos.html" },
+  { id: "calculator", label: "计算器", href: "calculator.html" },
 ];
 
 export const ARCHIVE_NAV = {
@@ -38,7 +39,8 @@ function renderHeader(site, activeNav, { theme = "demoness", overlayHeader = fal
   const mobileLinks = [
     ...PRIMARY_NAV.map((item) => {
       const current = activeNav === item.id ? ' aria-current="page"' : "";
-      return `<a class="drawer-link" href="${item.href}"${current}><span>${escapeHtml(item.label)}</span></a>`;
+      const fullClass = item.id === "calculator" ? " drawer-link--full" : "";
+      return `<a class="drawer-link${fullClass}" href="${item.href}"${current}><span>${escapeHtml(item.label)}</span></a>`;
     }),
     `<a class="drawer-link drawer-link--archive" href="${ARCHIVE_NAV.href}"${archiveCurrent}>
       <span>${escapeHtml(ARCHIVE_NAV.archiveLabel)}</span>
@@ -165,6 +167,8 @@ export function renderDocument({
   overlayHeader = false,
   cssHref = "static/site.css",
   jsHref = "static/site.js",
+  extraCss = [],
+  extraJs = [],
   buildDate = "",
   headExtra = "",
   mainHtml = "",
@@ -203,8 +207,10 @@ export function renderDocument({
   <title>${escapeHtml(title)}</title>
   <link rel="icon" type="image/svg+xml" href="${faviconHref}" />
   <link rel="stylesheet" href="${escapeAttr(cssHref)}" />
+  ${extraCss.map((href) => `<link rel="stylesheet" href="${escapeAttr(href)}" />`).join("\n  ")}
   ${headExtra}
   <script defer src="${escapeAttr(jsHref)}"></script>
+  ${extraJs.map((href) => `<script defer src="${escapeAttr(href)}"></script>`).join("\n  ")}
 </head>
 <body data-page="${escapeAttr(pageId)}"${themeAttr}>
   <a class="skip-link" href="#main-content">跳至主要内容</a>

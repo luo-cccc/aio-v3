@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { Script } from "node:vm";
 import { lstat, readFile } from "node:fs/promises";
 import { extname, join, posix, resolve, relative, sep } from "node:path";
 
@@ -245,6 +246,44 @@ export async function bundleStaticCode(root) {
   const jsHash = shortHash(jsContent);
   const jsFile = `static/site.${jsHash}.js`;
 
+  // On-demand calculator bundle (zero bytes added to non-calculator pages)
+  const calcCssPath = join(root, "src/styles/calculator.css");
+  const calcCssRaw = await readFile(calcCssPath, "utf8");
+  if (/C:\\Users\\|file:\/\//i.test(calcCssRaw)) {
+    throw new Error("Local path exposed in src/styles/calculator.css");
+  }
+  const calcCssContent = minifyCss(`/* === calculator.css === */\n${calcCssRaw.trimEnd()}\n`);
+  const calcCssHash = shortHash(calcCssContent);
+  const calcCssFile = `static/calculator.${calcCssHash}.css`;
+
+  const calcDataPath = join(root, "content/calculator/s2-data.json");
+  const calcEnginePath = join(root, "src/js/calculator/engine.js");
+  const calcUiPath = join(root, "src/js/calculator/ui.js");
+  const [calcDataRaw, calcEngineSrc, calcUiSrc] = await Promise.all([
+    readFile(calcDataPath, "utf8"),
+    readFile(calcEnginePath, "utf8"),
+    readFile(calcUiPath, "utf8"),
+  ]);
+  for (const [label, text] of [
+    ["content/calculator/s2-data.json", calcDataRaw],
+    ["src/js/calculator/engine.js", calcEngineSrc],
+    ["src/js/calculator/ui.js", calcUiSrc],
+  ]) {
+    if (/C:\\Users\\|file:\/\//i.test(text)) {
+      throw new Error(`Local path exposed in ${label}`);
+    }
+  }
+  const calcDataObj = JSON.parse(calcDataRaw);
+  const calcJsContent = `(function () {\n"use strict";\nconst CALC_DATA = ${JSON.stringify(calcDataObj)};\nconst CALC_ENGINE = (function () {\nconst module = { exports: {} };\nconst exports = module.exports;\n${calcEngineSrc}\nreturn module.exports;\n})();\nwindow.__LAOLUO_CALC_BOOTSTRAP__ = { data: CALC_DATA, engine: CALC_ENGINE };\n${calcUiSrc}\n})();\n`;
+  try {
+    // Verify combined classic-script syntax in memory before writing.
+    new Script(calcJsContent, { filename: "static/calculator.js" });
+  } catch (error) {
+    throw new Error(`JavaScript syntax error in bundled calculator.js: ${error.message}`);
+  }
+  const calcJsHash = shortHash(calcJsContent);
+  const calcJsFile = `static/calculator.${calcJsHash}.js`;
+
   return {
     cssContent,
     cssFile,
@@ -252,6 +291,16 @@ export async function bundleStaticCode(root) {
     jsContent,
     jsFile,
     jsHref: jsFile,
+    calcCssContent,
+    calcCssFile,
+    calcCssHref: calcCssFile,
+    calcJsContent,
+    calcJsFile,
+    calcJsHref: calcJsFile,
+    extraFiles: [
+      { relPath: calcCssFile, content: calcCssContent },
+      { relPath: calcJsFile, content: calcJsContent },
+    ],
   };
 }
 

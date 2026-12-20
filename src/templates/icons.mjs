@@ -128,6 +128,34 @@ const ICON_PATHS = {
     <line x1="12" y1="8" x2="12" y2="12.5"></line>
     <line x1="12" y1="16" x2="12.01" y2="16"></line>
   `,
+  sliders: `
+    <line x1="4" y1="6" x2="20" y2="6"></line>
+    <line x1="4" y1="12" x2="20" y2="12"></line>
+    <line x1="4" y1="18" x2="20" y2="18"></line>
+    <circle cx="9" cy="6" r="2"></circle>
+    <circle cx="15" cy="12" r="2"></circle>
+    <circle cx="10" cy="18" r="2"></circle>
+  `,
+  shield: `
+    <path d="M12 3l8 3.5v5.5c0 4.8-3.4 8-8 9.5-4.6-1.5-8-4.7-8-9.5V6.5L12 3z"></path>
+  `,
+  swap: `
+    <polyline points="17 3 21 7 17 11"></polyline>
+    <line x1="3" y1="7" x2="21" y2="7"></line>
+    <polyline points="7 21 3 17 7 13"></polyline>
+    <line x1="21" y1="17" x2="3" y2="17"></line>
+  `,
+  share: `
+    <circle cx="18" cy="5" r="2.5"></circle>
+    <circle cx="6" cy="12" r="2.5"></circle>
+    <circle cx="18" cy="19" r="2.5"></circle>
+    <line x1="8.2" y1="10.8" x2="15.8" y2="6.2"></line>
+    <line x1="8.2" y1="13.2" x2="15.8" y2="17.8"></line>
+  `,
+  rotateCcw: `
+    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+    <polyline points="3 3 3 8 8 8"></polyline>
+  `,
 };
 
 export function icon(name, className = "", attrs = "") {
