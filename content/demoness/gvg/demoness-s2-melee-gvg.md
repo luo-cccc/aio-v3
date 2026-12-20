@@ -34,7 +34,7 @@ published: "2026年12月17日"
 updated: "2026年12月17日发布｜机制整理版"
 applicability: "S2「渎神者」｜GVG｜近战杀机"
 featured: false
-order: 2
+order: 3
 comboIds: []
 ---
 
