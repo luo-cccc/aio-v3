@@ -5,6 +5,7 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  Link: <https://zephyr-eyes.com/llms.txt>; rel="alternate"; type="text/markdown"
 
 /static/*
   ! Cache-Control
@@ -18,3 +19,23 @@
 /assets/fonts/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+
+/llms.txt
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, must-revalidate
+  Content-Type: text/markdown; charset=utf-8
+
+/llms-full.txt
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, must-revalidate
+  Content-Type: text/markdown; charset=utf-8
+
+/sitemap.xml
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, must-revalidate
+  Content-Type: application/xml; charset=utf-8
+
+/feed.xml
+  ! Cache-Control
+  Cache-Control: public, max-age=3600, must-revalidate
+  Content-Type: application/rss+xml; charset=utf-8

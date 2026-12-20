@@ -228,7 +228,9 @@ export function renderDocument({
     ? `<dialog class="search-dialog" id="site-search-dialog" aria-label="全站搜索" closedby="any"></dialog>`
     : "";
 
-  const robotsMeta = robots ? `\n  <meta name="robots" content="${escapeAttr(robots)}" />` : "";
+  const effectiveRobots =
+    robots || "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1";
+  const robotsMeta = `\n  <meta name="robots" content="${escapeAttr(effectiveRobots)}" />`;
   const canonicalLink = canonicalHref
     ? `\n  <link rel="canonical" href="${escapeAttr(safeHref(canonicalHref))}" />`
     : "";

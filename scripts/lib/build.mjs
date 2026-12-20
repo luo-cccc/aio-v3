@@ -6,7 +6,13 @@ import { bundleStaticCode, collectAndValidateAssets, readStaticEdgeFiles } from 
 import { DEFAULT_PHASE_GATES, projectRoot } from "./config.mjs";
 import { loadSiteModel } from "./content.mjs";
 import { collectAssetImageDimensions } from "./image-dimensions.mjs";
-import { buildSearchIndex, buildSitemapXml } from "./search-seo.mjs";
+import {
+  buildLlmsFullTxt,
+  buildLlmsTxt,
+  buildRssFeedXml,
+  buildSearchIndex,
+  buildSitemapXml,
+} from "./search-seo.mjs";
 import {
   checkWranglerConfig,
   validateBuiltOutput,
@@ -120,12 +126,22 @@ export async function checkRepository({ root = projectRoot, renderPages, gates =
     imageDimensions,
   });
 
+  const siteUrl = siteModel.site?.siteUrl;
   const sitemapXml = buildSitemapXml({
     pages,
-    siteUrl: siteModel.site?.siteUrl,
+    siteUrl,
     buildDate,
+    siteModel,
   });
-  staticFiles.push({ relPath: "sitemap.xml", content: sitemapXml });
+  const llmsTxt = buildLlmsTxt(siteModel, { siteUrl, buildDate });
+  const llmsFullTxt = buildLlmsFullTxt(siteModel, { siteUrl, buildDate });
+  const feedXml = buildRssFeedXml(siteModel, { siteUrl, buildDate });
+  staticFiles.push(
+    { relPath: "sitemap.xml", content: sitemapXml },
+    { relPath: "llms.txt", content: llmsTxt },
+    { relPath: "llms-full.txt", content: llmsFullTxt },
+    { relPath: "feed.xml", content: feedXml },
+  );
   const assets = await collectAndValidateAssets({
     root,
     siteModel,

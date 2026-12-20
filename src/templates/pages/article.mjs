@@ -5,7 +5,12 @@ import { renderFigurePlate } from "../partials/cinema-plate.mjs";
 import { renderComboCard } from "../partials/combo-card.mjs";
 import { getCanonicalComboCodeId, getUnembeddedRelatedCombos } from "../../../scripts/lib/content.mjs";
 import { buildCalculatorHref } from "../../../scripts/lib/markdown.mjs";
-import { buildGuideJsonLd, buildSeoHeadMeta } from "../../../scripts/lib/search-seo.mjs";
+import {
+  buildBreadcrumbJsonLd,
+  buildGuideJsonLd,
+  buildSeoHeadMeta,
+  parseChineseDateToIso,
+} from "../../../scripts/lib/search-seo.mjs";
 
 const SINGER_ARTICLE_SANCTUARY_SVG = `<svg class="article-cinema-hero__sanctuary-art" viewBox="0 0 640 320" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true" focusable="false">
   <circle cx="480" cy="160" r="142" opacity="0.22"></circle>
@@ -308,7 +313,17 @@ export function renderGuideArticlePage(guide, siteModel, buildMeta) {
     Number.isFinite(guide.readingMinutes) && guide.readingMinutes > 0
       ? `约 ${guide.readingMinutes} 分钟阅读`
       : "";
-  const metaItems = [guide.applicability, guide.updated || guide.published, readingText].filter(Boolean);
+  const dateLabel = guide.updated || guide.published || "";
+  const dateIso = parseChineseDateToIso(dateLabel);
+  const metaHtmlItems = [
+    guide.applicability ? `<span class="tabular-nums">${escapeHtml(guide.applicability)}</span>` : "",
+    dateLabel
+      ? dateIso
+        ? `<time class="tabular-nums" datetime="${escapeAttr(dateIso)}">${escapeHtml(dateLabel)}</time>`
+        : `<span class="tabular-nums">${escapeHtml(dateLabel)}</span>`
+      : "",
+    readingText ? `<span class="tabular-nums">${escapeHtml(readingText)}</span>` : "",
+  ].filter(Boolean);
 
   // Mobile bottom combat dock (default `hidden`, revealed by `page-article.js`, mutually exclusive with `#mobile-nav-drawer`)
   const mobileBarHtml = `<div class="article-mobile-bar${isSinger ? " article-mobile-bar--gold" : ""}" data-article-mobile-bar hidden>
@@ -359,6 +374,15 @@ ${
     : ""
 }`;
 
+  const sectionLabel = isSinger ? "歌颂者" : guide.category === "pve" ? "魔女 PVE" : "魔女 GVG";
+  const breadcrumbLd = buildBreadcrumbJsonLd(
+    [
+      { name: "首页", path: "index.html" },
+      { name: sectionLabel, path: backHref },
+      { name: guide.title, path: guide.url },
+    ],
+    site?.siteUrl,
+  );
   const seo = buildSeoHeadMeta({
     siteUrl: site?.siteUrl,
     pagePath: guide.url,
@@ -367,7 +391,7 @@ ${
     type: "article",
     siteName: site?.profile?.name || "老洛MMO",
     image: heroBgImg || "",
-    jsonLd: buildGuideJsonLd(guide, site, site?.siteUrl),
+    jsonLd: [buildGuideJsonLd(guide, site, site?.siteUrl), breadcrumbLd].filter(Boolean),
   });
 
   const mainHtml = `
@@ -392,10 +416,10 @@ ${
     ${archiveBannerHtml}
     <h1 class="article-title">${formatArticleTitle(guide.title)}</h1>
     ${
-      guide.status || metaItems.length
+      guide.status || metaHtmlItems.length
         ? `<div class="article-meta">
             ${guide.status ? `<span class="meta-tag ${isSinger ? "meta-tag--gold" : "meta-tag--crimson"}">${escapeHtml(guide.status)}</span>` : ""}
-            ${metaItems.map((m) => `<span class="tabular-nums">${escapeHtml(m)}</span>`).join("")}
+            ${metaHtmlItems.join("")}
           </div>`
         : ""
     }

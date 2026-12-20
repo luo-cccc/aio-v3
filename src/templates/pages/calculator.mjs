@@ -1,7 +1,11 @@
 import { icon } from "../icons.mjs";
 import { asArray, escapeAttr, escapeHtml } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
-import { buildSeoHeadMeta } from "../../../scripts/lib/search-seo.mjs";
+import {
+  buildBreadcrumbJsonLd,
+  buildCalculatorJsonLd,
+  buildSeoHeadMeta,
+} from "../../../scripts/lib/search-seo.mjs";
 
 /**
  * Pure Tactical Instrument page (`calculator.html`).
@@ -27,6 +31,13 @@ export function renderCalculatorPage(siteModel, buildMeta) {
   const description =
     "《诡秘之主》S2 属性计算器：支持 8 个副本 PVE、PVP 测输出与测坦度、全 7 途径切换，直接对比词条收益、命中暴击概率与换装前后变化，本地 OCR 识别 0 上传。";
 
+  const breadcrumbLd = buildBreadcrumbJsonLd(
+    [
+      { name: "首页", path: "index.html" },
+      { name: "S2 属性计算器", path: "calculator.html" },
+    ],
+    site?.siteUrl,
+  );
   const seo = buildSeoHeadMeta({
     siteUrl: site?.siteUrl,
     pagePath: "calculator.html",
@@ -35,6 +46,7 @@ export function renderCalculatorPage(siteModel, buildMeta) {
     type: "website",
     siteName: site?.profile?.name || "老洛MMO",
     image: "assets/demoness/portal-pve-art.webp",
+    jsonLd: [buildCalculatorJsonLd(siteModel, site?.siteUrl), breadcrumbLd].filter(Boolean),
   });
 
   const mainHtml = `

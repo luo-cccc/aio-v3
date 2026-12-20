@@ -2,7 +2,11 @@ import { icon } from "../icons.mjs";
 import { asArray, escapeAttr, escapeHtml, getComboItems } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
 import { renderComboCard } from "../partials/combo-card.mjs";
-import { buildSeoHeadMeta } from "../../../scripts/lib/search-seo.mjs";
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionJsonLd,
+  buildSeoHeadMeta,
+} from "../../../scripts/lib/search-seo.mjs";
 
 const COMBO_FILTER_TAGS = ["全部", "PVP", "PVE", "GVG"];
 const DEMONESS_FILTER_TAGS = ["全部", "GVG", "PVE", "近战杀机", "远程灾厄"];
@@ -111,14 +115,35 @@ export function renderCombosPage(siteModel, buildMeta) {
     })
     .join("");
 
+  const allComboItems = [...demonessItems, ...singerItems];
+  const combosDescription = `${demonessNotice} 另完整收纳过往歌颂者 ${singerItems.length} 套一键连招码。`;
+  const collectionLd = buildCollectionJsonLd({
+    name: "一键连招码",
+    description: combosDescription,
+    pagePath: "combos.html",
+    items: allComboItems.map((c) => ({
+      name: c.title,
+      url: `combos.html#combo-${c.id}`,
+    })),
+    site,
+    siteUrl: site?.siteUrl,
+  });
+  const breadcrumbLd = buildBreadcrumbJsonLd(
+    [
+      { name: "首页", path: "index.html" },
+      { name: "一键连招码", path: "combos.html" },
+    ],
+    site?.siteUrl,
+  );
   const seo = buildSeoHeadMeta({
     siteUrl: site?.siteUrl,
     pagePath: "combos.html",
     title: `一键连招码｜${site?.profile?.name || "老洛MMO"}`,
-    description: `${demonessNotice} 另完整收纳过往歌颂者 ${singerItems.length} 套一键连招码。`,
+    description: combosDescription,
     type: "website",
     siteName: site?.profile?.name || "老洛MMO",
     image: "assets/demoness/portal-combo-art.webp",
+    jsonLd: [collectionLd, breadcrumbLd].filter(Boolean),
   });
 
   const mainHtml = `

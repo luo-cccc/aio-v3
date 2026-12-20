@@ -810,6 +810,92 @@ function resolveLocalUrl(pagePath, rawUrl, emittedFiles, idsByPage, kind) {
   }
 }
 
+const REQUIRED_SEARCH_CRAWLERS = Object.freeze([
+  "OAI-SearchBot",
+  "PerplexityBot",
+  "Claude-SearchBot",
+  "Googlebot",
+  "Bytespider",
+]);
+
+function matchesRobotsPattern(path, pattern) {
+  if (!pattern) return false;
+  const anchored = pattern.endsWith("$");
+  const core = anchored ? pattern.slice(0, -1) : pattern;
+  const escaped = core.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*");
+  const re = new RegExp(`^${escaped}${anchored ? "$" : ""}`);
+  return re.test(path);
+}
+
+/**
+ * Validate RFC 9309 robots.txt groups so search crawlers are never blocked from `/`
+ * and a valid `Sitemap:` directive is present.
+ */
+export function validateRobotsTxt(content) {
+  const source = String(content ?? "");
+  if (!/^Sitemap:\s*https:\/\/\S+/im.test(source)) {
+    throw new Error("robots.txt must declare an HTTPS Sitemap: directive.");
+  }
+
+  const groups = [];
+  let current = null;
+  let seenRule = false;
+  for (const rawLine of source.split(/\r?\n/)) {
+    const line = rawLine.split("#")[0].trim();
+    if (!line) continue;
+    const colonIdx = line.indexOf(":");
+    if (colonIdx <= 0) continue;
+    const field = line.slice(0, colonIdx).trim().toLowerCase();
+    const value = line.slice(colonIdx + 1).trim();
+
+    if (field === "user-agent") {
+      if (!current || seenRule) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+        seenRule = false;
+      }
+      current.agents.push(value.toLowerCase());
+    } else if (field === "allow" || field === "disallow") {
+      if (!current) continue;
+      seenRule = true;
+      if (value) {
+        current.rules.push({ allow: field === "allow", pattern: value });
+      }
+    }
+  }
+
+  const evaluateRootAllowed = (botName) => {
+    const token = botName.toLowerCase();
+    const exactRules = [];
+    const wildcardRules = [];
+    for (const group of groups) {
+      if (group.agents.includes(token)) {
+        exactRules.push(...group.rules);
+      } else if (group.agents.includes("*")) {
+        wildcardRules.push(...group.rules);
+      }
+    }
+    const rules = exactRules.length > 0 ? exactRules : wildcardRules;
+    let bestAllowLen = -1;
+    let bestDisallowLen = -1;
+    for (const rule of rules) {
+      if (!matchesRobotsPattern("/", rule.pattern)) continue;
+      const len = rule.pattern.length;
+      if (rule.allow && len > bestAllowLen) bestAllowLen = len;
+      if (!rule.allow && len > bestDisallowLen) bestDisallowLen = len;
+    }
+    // RFC 9309 §2.2.2: longest match wins; equal length resolves to Allow.
+    if (bestDisallowLen > bestAllowLen) return false;
+    return true;
+  };
+
+  for (const bot of REQUIRED_SEARCH_CRAWLERS) {
+    if (!evaluateRootAllowed(bot)) {
+      throw new Error(`robots.txt must not Disallow: / for ${bot}.`);
+    }
+  }
+}
+
 export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, siteModel, gates = DEFAULT_PHASE_GATES }) {
   const activeGates = { ...DEFAULT_PHASE_GATES, ...gates };
   const pageMap = new Map();
@@ -990,14 +1076,21 @@ export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, 
   }
 
   // Validate sitemap.xml (if emitted): excludes compat redirect stubs and covers all indexable pages
-  const sitemapEntry = (staticFiles || []).find((f) => f.relPath === "sitemap.xml");
-  if (sitemapEntry && typeof sitemapEntry.content === "string") {
-    const xml = sitemapEntry.content;
-    if (!xml.includes("<urlset") || !xml.includes("</urlset>")) {
+  const staticMap = new Map(
+    (staticFiles || [])
+      .filter((f) => f && typeof f.relPath === "string" && typeof f.content === "string")
+      .map((f) => [f.relPath, f.content]),
+  );
+  const allBannedTerms = [...BANNED_TERMS.global, ...BANNED_TERMS.calculator];
+  const siteBaseUrl = String(siteModel?.site?.siteUrl || "https://zephyr-eyes.com").replace(/\/+$/, "");
+
+  const sitemapXml = staticMap.get("sitemap.xml");
+  if (sitemapXml !== undefined) {
+    if (!sitemapXml.includes("<urlset") || !sitemapXml.includes("</urlset>")) {
       throw new Error("sitemap.xml is malformed (missing <urlset> root).");
     }
     for (const excluded of ["videos.html", "about.html", "guides.html"]) {
-      if (xml.includes(`/${excluded}</loc>`)) {
+      if (sitemapXml.includes(`/${excluded}</loc>`)) {
         throw new Error(`sitemap.xml must exclude compat redirect page: ${excluded}`);
       }
     }
@@ -1005,8 +1098,84 @@ export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, 
       if (["videos.html", "about.html", "guides.html"].includes(pagePath)) continue;
       if (/<meta\b[^>]*name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(html)) continue;
       const expectedLocTail = pagePath === "index.html" ? "/</loc>" : `/${pagePath}</loc>`;
-      if (!xml.includes(expectedLocTail)) {
+      if (!sitemapXml.includes(expectedLocTail)) {
         throw new Error(`sitemap.xml is missing indexable page: ${pagePath}`);
+      }
+    }
+  }
+
+  // Validate robots.txt (if present): RFC 9309 groups permit search crawlers and include Sitemap:
+  const robotsTxt = staticMap.get("robots.txt");
+  if (robotsTxt !== undefined) {
+    if (hasLocalPathLeak(robotsTxt)) {
+      throw new Error("Local path exposed in robots.txt");
+    }
+    validateRobotsTxt(robotsTxt);
+  }
+
+  // Validate llms.txt (if emitted): llmstxt.org index header, required references, canonical URLs
+  const llmsTxt = staticMap.get("llms.txt");
+  if (llmsTxt !== undefined) {
+    if (hasLocalPathLeak(llmsTxt)) {
+      throw new Error("Local path exposed in llms.txt");
+    }
+    if (!llmsTxt.startsWith("# ")) {
+      throw new Error("llms.txt must start with an H1 heading ('# ').");
+    }
+    for (const requiredRef of ["llms-full.txt", "sitemap.xml", "feed.xml", `${siteBaseUrl}/`]) {
+      if (!llmsTxt.includes(requiredRef)) {
+        throw new Error(`llms.txt is missing required reference: ${requiredRef}`);
+      }
+    }
+    for (const banned of allBannedTerms) {
+      if (llmsTxt.includes(banned)) {
+        throw new Error(`llms.txt contains forbidden term: ${banned}`);
+      }
+    }
+  }
+
+  // Validate llms-full.txt (if emitted): all guide URLs, all verbatim combo codes, zero leaks/banned terms
+  const llmsFullTxt = staticMap.get("llms-full.txt");
+  if (llmsFullTxt !== undefined) {
+    if (hasLocalPathLeak(llmsFullTxt)) {
+      throw new Error("Local path exposed in llms-full.txt");
+    }
+    for (const guide of siteModel.allGuides || []) {
+      const expectedUrl = `${siteBaseUrl}/${guide.url}`;
+      if (!llmsFullTxt.includes(expectedUrl)) {
+        throw new Error(`llms-full.txt is missing guide URL: ${expectedUrl}`);
+      }
+    }
+    for (const combo of siteModel.allCombos || []) {
+      if (combo.code && !llmsFullTxt.includes(combo.code)) {
+        throw new Error(`llms-full.txt is missing verbatim combo code: ${combo.id}`);
+      }
+    }
+    for (const banned of allBannedTerms) {
+      if (llmsFullTxt.includes(banned)) {
+        throw new Error(`llms-full.txt contains forbidden term: ${banned}`);
+      }
+    }
+  }
+
+  // Validate feed.xml (if emitted): RSS 2.0 root, channel, and <item> for every guide
+  const feedXml = staticMap.get("feed.xml");
+  if (feedXml !== undefined) {
+    if (hasLocalPathLeak(feedXml)) {
+      throw new Error("Local path exposed in feed.xml");
+    }
+    if (!feedXml.includes("<rss") || !feedXml.includes("<channel>") || !feedXml.includes("</channel>") || !feedXml.includes("</rss>")) {
+      throw new Error("feed.xml is malformed (expected RSS 2.0 <rss> and <channel>).");
+    }
+    const itemCount = (feedXml.match(/<item\b/g) || []).length;
+    const expectedGuides = siteModel.allGuides || [];
+    if (itemCount < expectedGuides.length) {
+      throw new Error(`feed.xml has ${itemCount} <item> entries, expected at least ${expectedGuides.length}.`);
+    }
+    for (const guide of expectedGuides) {
+      const expectedUrl = `${siteBaseUrl}/${guide.url}`;
+      if (!feedXml.includes(`<link>${expectedUrl}</link>`)) {
+        throw new Error(`feed.xml is missing <item> link for guide: ${guide.id}`);
       }
     }
   }
@@ -1077,7 +1246,11 @@ export async function validateBuiltOutput(outputDir, siteModel, gates = DEFAULT_
     }
 
     let text = null;
-    if (/\.(html|css|js|json|svg|xml)$/i.test(file.relPath) || BUILT_SPECIAL_FILES.has(file.relPath)) {
+    if (
+      /\.(html|css|js|json|svg|xml)$/i.test(file.relPath) ||
+      BUILT_SPECIAL_FILES.has(file.relPath) ||
+      file.relPath === "robots.txt"
+    ) {
       text = await readFile(file.fullPath, "utf8");
       if (hasLocalPathLeak(text)) {
         throw new Error(`Local path exposed in built file: ${file.relPath}`);
@@ -1136,7 +1309,15 @@ export async function validateBuiltOutput(outputDir, siteModel, gates = DEFAULT_
     }
   }
 
-  for (const requiredStatic of ["_headers", "_redirects", "robots.txt", "sitemap.xml"]) {
+  for (const requiredStatic of [
+    "_headers",
+    "_redirects",
+    "robots.txt",
+    "sitemap.xml",
+    "llms.txt",
+    "llms-full.txt",
+    "feed.xml",
+  ]) {
     if (!fileSet.has(requiredStatic)) {
       throw new Error(`Missing required edge static file in built output: ${requiredStatic}`);
     }

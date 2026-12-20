@@ -3,7 +3,11 @@ import { asArray, escapeAttr, escapeHtml, safeHref } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
 import { renderGuideLedger } from "../partials/guide-ledger.mjs";
 import { buildCalculatorHref } from "../../../scripts/lib/markdown.mjs";
-import { buildSeoHeadMeta } from "../../../scripts/lib/search-seo.mjs";
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionJsonLd,
+  buildSeoHeadMeta,
+} from "../../../scripts/lib/search-seo.mjs";
 
 function pickDims(imageDimensions, src, fallbackW = 1280, fallbackH = 720) {
   const dims = imageDimensions?.get?.(src) ?? imageDimensions?.[src];
@@ -278,6 +282,21 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
   </div>
 </section>`;
 
+  const collectionLd = buildCollectionJsonLd({
+    name: pageTitle,
+    description: subtitle,
+    pagePath: `${mode}.html`,
+    items: guides.map((g) => ({ name: g.title, url: g.url })),
+    site,
+    siteUrl: site?.siteUrl,
+  });
+  const breadcrumbLd = buildBreadcrumbJsonLd(
+    [
+      { name: "首页", path: "index.html" },
+      { name: pageTitle, path: `${mode}.html` },
+    ],
+    site?.siteUrl,
+  );
   const seo = buildSeoHeadMeta({
     siteUrl: site?.siteUrl,
     pagePath: `${mode}.html`,
@@ -286,6 +305,7 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
     type: "website",
     siteName: site?.profile?.name || "老洛MMO",
     image: heroArt,
+    jsonLd: [collectionLd, breadcrumbLd].filter(Boolean),
   });
 
   const mainHtml = `

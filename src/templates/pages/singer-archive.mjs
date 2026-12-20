@@ -3,7 +3,11 @@ import { asArray, escapeAttr, escapeHtml, getComboItems } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
 import { renderComboCard } from "../partials/combo-card.mjs";
 import { renderGuideLedger } from "../partials/guide-ledger.mjs";
-import { buildSeoHeadMeta } from "../../../scripts/lib/search-seo.mjs";
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionJsonLd,
+  buildSeoHeadMeta,
+} from "../../../scripts/lib/search-seo.mjs";
 
 const SINGER_SUN_CREST_SVG = `<svg class="sanctuary-sun-etch sanctuary-sun-etch--hero" viewBox="0 0 240 240" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true" focusable="false">
   <circle cx="120" cy="120" r="88"></circle>
@@ -68,6 +72,21 @@ export function renderSingerArchivePage(siteModel, buildMeta) {
     })
     .join("");
 
+  const collectionLd = buildCollectionJsonLd({
+    name: `${title}（过往留档）`,
+    description: subtitle,
+    pagePath: "singer.html",
+    items: guides.map((g) => ({ name: g.title, url: g.url })),
+    site,
+    siteUrl: site?.siteUrl,
+  });
+  const breadcrumbLd = buildBreadcrumbJsonLd(
+    [
+      { name: "首页", path: "index.html" },
+      { name: `${title}（过往留档）`, path: "singer.html" },
+    ],
+    site?.siteUrl,
+  );
   const seo = buildSeoHeadMeta({
     siteUrl: site?.siteUrl,
     pagePath: "singer.html",
@@ -75,6 +94,7 @@ export function renderSingerArchivePage(siteModel, buildMeta) {
     description: subtitle,
     type: "website",
     siteName: site?.profile?.name || "老洛MMO",
+    jsonLd: [collectionLd, breadcrumbLd].filter(Boolean),
   });
 
   const mainHtml = `

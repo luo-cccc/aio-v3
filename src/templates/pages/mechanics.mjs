@@ -8,7 +8,11 @@ import {
   renderPvxMatrix,
   renderSkillLedger,
 } from "../partials/pathway-mechanics.mjs";
-import { buildSeoHeadMeta } from "../../../scripts/lib/search-seo.mjs";
+import {
+  buildBreadcrumbJsonLd,
+  buildMechanicsJsonLd,
+  buildSeoHeadMeta,
+} from "../../../scripts/lib/search-seo.mjs";
 
 /**
  * Dedicated AAA Reference Sanctuary (`mechanics.html`) housing the full client-verified
@@ -51,6 +55,13 @@ export function renderMechanicsPage(siteModel, buildMeta) {
   const pageDesc =
     "《诡秘之主》S2「渎神者」刺客（魔女）途径实装机制速查：官方 16:9 主视觉、序列 9→7 晋升、杀机近战与灾厄远程双天赋树、官方实机演示、2×2 对怪对人矩阵与 20 项技能倍率筛选表。";
 
+  const breadcrumbLd = buildBreadcrumbJsonLd(
+    [
+      { name: "首页", path: "index.html" },
+      { name: pageTitle, path: "mechanics.html" },
+    ],
+    site?.siteUrl,
+  );
   const seo = buildSeoHeadMeta({
     siteUrl: site?.siteUrl,
     pagePath: "mechanics.html",
@@ -59,6 +70,7 @@ export function renderMechanicsPage(siteModel, buildMeta) {
     type: "website",
     siteName: site?.profile?.name || "老洛MMO",
     image: keyArt,
+    jsonLd: [buildMechanicsJsonLd(siteModel, site?.siteUrl), breadcrumbLd].filter(Boolean),
   });
 
   const mainHtml = `

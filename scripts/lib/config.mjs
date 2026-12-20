@@ -70,6 +70,9 @@ export const BUILT_SPECIAL_FILES = new Set([
   "_headers",
   "_redirects",
   "sitemap.xml",
+  "llms.txt",
+  "llms-full.txt",
+  "feed.xml",
 ]);
 
 export const MAX_ASSET_BYTES = 20 * 1024 * 1024; // 20 MiB safety margin under Cloudflare's 25 MiB limit.

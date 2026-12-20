@@ -428,6 +428,9 @@ test("Phase 0 gates enforce 34 Singer anchors, unique IDs, single canonical, Str
   // 9. XML extension & sitemap.xml whitelisted, compat stubs use external page-compat CSS + noindex + single canonical
   assert.ok(BUILT_ALLOWED_EXTENSIONS.has(".xml"), "BUILT_ALLOWED_EXTENSIONS must allow .xml");
   assert.ok(BUILT_SPECIAL_FILES.has("sitemap.xml"), "BUILT_SPECIAL_FILES must allow sitemap.xml");
+  assert.ok(BUILT_SPECIAL_FILES.has("llms.txt"), "BUILT_SPECIAL_FILES must allow llms.txt");
+  assert.ok(BUILT_SPECIAL_FILES.has("llms-full.txt"), "BUILT_SPECIAL_FILES must allow llms-full.txt");
+  assert.ok(BUILT_SPECIAL_FILES.has("feed.xml"), "BUILT_SPECIAL_FILES must allow feed.xml");
   assert.ok(bundle.compatCssFile?.startsWith("static/page-compat."), "Expected static/page-compat.<hash>.css bundle");
   for (const stub of ["videos.html", "about.html", "guides.html"]) {
     const html = pages.find((p) => p.path === stub)?.html || "";
@@ -524,6 +527,9 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       "_redirects",
       "robots.txt",
       "sitemap.xml",
+      "llms.txt",
+      "llms-full.txt",
+      "feed.xml",
       ...LEGACY_SINGER_GUIDE_URLS,
       ...demonessGuides.map((g) => g.url),
     ]) {
