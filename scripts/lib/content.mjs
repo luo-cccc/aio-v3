@@ -133,12 +133,63 @@ function normalizeCalcPreset(raw, sourcePath) {
   };
 }
 
+function parseSingleTimestampMs(value) {
+  const str = String(value ?? "").trim();
+  if (!str) return 0;
+
+  const isoTz = str.match(
+    /^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/i,
+  );
+  if (isoTz) {
+    const normalized = `${isoTz[1]}-${isoTz[2]}-${isoTz[3]}T${isoTz[4]}:${isoTz[5]}:${isoTz[6] || "00"}${isoTz[7].toUpperCase()}`;
+    const ms = Date.parse(normalized);
+    return Number.isFinite(ms) ? ms : 0;
+  }
+
+  const localDt = str.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (localDt) {
+    const ms = Date.parse(
+      `${localDt[1]}-${localDt[2]}-${localDt[3]}T${localDt[4]}:${localDt[5]}:${localDt[6] || "00"}+08:00`,
+    );
+    return Number.isFinite(ms) ? ms : 0;
+  }
+
+  const cn = str.match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (cn) {
+    const ms = Date.parse(`${cn[1]}-${cn[2].padStart(2, "0")}-${cn[3].padStart(2, "0")}T00:00:00+08:00`);
+    return Number.isFinite(ms) ? ms : 0;
+  }
+
+  const bareIso = str.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+  if (bareIso) {
+    const ms = Date.parse(`${bareIso[1]}-${bareIso[2]}-${bareIso[3]}T00:00:00+08:00`);
+    return Number.isFinite(ms) ? ms : 0;
+  }
+
+  return 0;
+}
+
+export function parseGuideTimestampMs(guide) {
+  if (!guide || typeof guide !== "object") return 0;
+  return (
+    parseSingleTimestampMs(guide.publishedAt) ||
+    parseSingleTimestampMs(guide.published) ||
+    parseSingleTimestampMs(guide.updated) ||
+    0
+  );
+}
+
 export function sortGuides(guides) {
   return [...guides].sort((a, b) => {
+    const pinnedDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+    if (pinnedDiff !== 0) return pinnedDiff;
+    const tsA = Number.isFinite(a.publishedTs) && a.publishedTs > 0 ? a.publishedTs : parseGuideTimestampMs(a);
+    const tsB = Number.isFinite(b.publishedTs) && b.publishedTs > 0 ? b.publishedTs : parseGuideTimestampMs(b);
+    if (tsA !== tsB) return tsB - tsA;
     const orderA = Number.isFinite(a.order) ? a.order : Number.POSITIVE_INFINITY;
     const orderB = Number.isFinite(b.order) ? b.order : Number.POSITIVE_INFINITY;
     if (orderA !== orderB) return orderA - orderB;
-    return a.sourcePath.localeCompare(b.sourcePath, "en");
+    return String(a.sourcePath || a.id || "").localeCompare(String(b.sourcePath || b.id || ""), "en");
   });
 }
 
@@ -318,6 +369,14 @@ export async function loadGuideDirectory({ dirPath, root, defaultClassId, defaul
       referencedAssets.push(heroImage);
     }
 
+    const published = String(fm.published || "").trim();
+    const publishedAt = String(fm.publishedAt || "").trim();
+    if (publishedAt && parseSingleTimestampMs(publishedAt) === 0) {
+      throw new Error(`Invalid frontmatter 'publishedAt' in ${sourcePath}: ${publishedAt}`);
+    }
+    const updated = formatUpdated(fm);
+    const publishedTs = parseGuideTimestampMs({ publishedAt, published, updated });
+
     const highlights = normalizeStringArray(fm.highlights, "highlights", sourcePath);
     const stageCompare = normalizeStageCompare(fm.stageCompare, sourcePath);
     const calcPreset = normalizeCalcPreset(fm.calcPreset, sourcePath);
@@ -344,9 +403,12 @@ export async function loadGuideDirectory({ dirPath, root, defaultClassId, defaul
       figureCount: parsed.figureCount,
       tags: normalizeStringArray(fm.tags, "tags", sourcePath),
       status: String(fm.status || "已发布").trim(),
-      published: String(fm.published || "").trim(),
-      updated: formatUpdated(fm),
+      published,
+      publishedAt,
+      publishedTs,
+      updated,
       applicability: String(fm.applicability || "").trim(),
+      pinned: Boolean(fm.pinned),
       featured: Boolean(fm.featured),
       order: orderValue,
       comboIds: normalizeStringArray(fm.comboIds, "comboIds", sourcePath),

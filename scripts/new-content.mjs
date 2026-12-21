@@ -30,6 +30,11 @@ function formatChineseDate(date = new Date()) {
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
 }
 
+function formatLocalTimestamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 async function createGuide(flags) {
   const section = String(flags.section || "").trim().toLowerCase();
   if (section !== "gvg" && section !== "pve") {
@@ -76,7 +81,9 @@ async function createGuide(flags) {
     .filter((name) => name.endsWith(".md") && !name.startsWith("_"));
   const nextOrder = existingMd.length + 1;
 
-  const today = formatChineseDate();
+  const now = new Date();
+  const today = formatChineseDate(now);
+  const nowTimestamp = formatLocalTimestamp(now);
   const defaultTag = section.toUpperCase();
   const tags = flags.tags
     ? flags.tags.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean)
@@ -130,10 +137,11 @@ summary: "补充本篇攻略一句话摘要，将展示在栏目列表与首页�
 tags: [${tags.map((t) => JSON.stringify(t)).join(", ")}]
 status: ${JSON.stringify(status)}
 published: ${JSON.stringify(today)}
+publishedAt: ${JSON.stringify(nowTimestamp)}
 updated: ${JSON.stringify(`${today}发布｜待实测核验`)}
 applicability: ${JSON.stringify(applicability)}
-featured: false
-order: ${nextOrder}
+# pinned: true # 仅需跨天强置顶版本总纲时取消注释
+# order: ${nextOrder} # 仅同一发布时间并列时用于微调
 comboIds: []
 ${optionalLines.join("\n")}
 ---

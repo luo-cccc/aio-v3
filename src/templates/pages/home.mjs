@@ -4,8 +4,11 @@ import { renderDocument } from "../layout.mjs";
 import { renderChannelsBand } from "../partials/channels.mjs";
 import { renderCreatorSigil } from "../partials/creator-sigil.mjs";
 import { renderHomeDualMirrorPreview } from "../partials/pathway-mechanics.mjs";
+import { sortGuides } from "../../../scripts/lib/content.mjs";
 import { buildCalculatorHref } from "../../../scripts/lib/markdown.mjs";
 import { buildSeoHeadMeta, buildSiteJsonLd } from "../../../scripts/lib/search-seo.mjs";
+
+const HOME_SECONDARY_GUIDE_LIMIT = 3;
 
 const SANCTUARY_SUN_ETCH_SVG = `<svg class="sanctuary-sun-etch" viewBox="0 0 240 240" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true" focusable="false">
   <circle cx="120" cy="120" r="88"></circle>
@@ -84,18 +87,14 @@ export function renderHomePage(siteModel, buildMeta) {
 
   const gvgGuides = asArray(demoness?.gvg?.guides);
   const pveGuides = asArray(demoness?.pve?.guides);
-  const demonessGuides = [...gvgGuides, ...pveGuides].sort((a, b) => {
-    if (Boolean(b.featured) !== Boolean(a.featured)) return b.featured ? 1 : -1;
-    const ordA = Number.isFinite(a.order) ? a.order : Number.POSITIVE_INFINITY;
-    const ordB = Number.isFinite(b.order) ? b.order : Number.POSITIVE_INFINITY;
-    if (ordA !== ordB) return ordA - ordB;
-    return a.id.localeCompare(b.id, "en");
-  });
+  const demonessGuides = sortGuides([...gvgGuides, ...pveGuides]);
 
   const featuredGuide = demonessGuides[0] || null;
-  const secondaryGuides = featuredGuide
+  const allSecondaryGuides = featuredGuide
     ? demonessGuides.filter((g) => g.id !== featuredGuide.id)
     : [];
+  const secondaryGuides = allSecondaryGuides.slice(0, HOME_SECONDARY_GUIDE_LIMIT);
+  const hiddenSecondaryCount = Math.max(0, allSecondaryGuides.length - secondaryGuides.length);
 
   const demonessCombos = getComboItems(demoness?.combos);
   const singerGuides = asArray(singer?.guides);
@@ -106,7 +105,9 @@ export function renderHomePage(siteModel, buildMeta) {
   const featuredLinkedCombos = featuredGuide
     ? graph?.combosByGuideId?.get(featuredGuide.id) || []
     : [];
-  const primaryCombo = featuredLinkedCombos[0] || demonessCombos[0] || singerCombos[0] || null;
+  const featuredDirectCombo = featuredLinkedCombos[0] || null;
+  const featuredDirectCodeId = featuredDirectCombo ? `combo-code-${featuredDirectCombo.id}` : "";
+  const primaryCombo = featuredDirectCombo || demonessCombos[0] || singerCombos[0] || null;
   const primaryCodeId = primaryCombo ? `combo-code-${primaryCombo.id}` : "";
   const primaryComboGuide = primaryCombo
     ? (graph?.guidesByComboId?.get(primaryCombo.id) || [])[0] ||
@@ -226,13 +227,13 @@ export function renderHomePage(siteModel, buildMeta) {
               ${icon("arrowRight", "btn-icon")}
             </a>
             ${
-              primaryCombo?.code
+              featuredDirectCombo?.code
                 ? `<span class="copy-control">
                     <button
                       type="button"
                       class="btn-copy"
-                      data-copy-target="${escapeAttr(primaryCodeId)}"
-                      aria-label="直抄本篇连招码：${escapeAttr(primaryCombo.title)}"
+                      data-copy-target="${escapeAttr(featuredDirectCodeId)}"
+                      aria-label="直抄本篇连招码：${escapeAttr(featuredDirectCombo.title)}"
                     >
                       ${icon("copy", "btn-copy__icon btn-copy__icon--default")}
                       ${icon("check", "btn-copy__icon btn-copy__icon--done")}
@@ -268,6 +269,18 @@ export function renderHomePage(siteModel, buildMeta) {
         </span>
       </a>`;
     }),
+    hiddenSecondaryCount > 0
+      ? `<a class="codex-strip-row" data-sheen href="gvg.html#section-guides">
+          <div class="codex-strip-row__main">
+            <span class="codex-strip-row__title">查看其余 ${hiddenSecondaryCount} 篇攻略</span>
+            <span class="codex-strip-row__meta">进入 GVG / PVE 栏目浏览全部历史实测</span>
+          </div>
+          <span class="codex-strip-row__cta">
+            <span>全部攻略</span>
+            ${icon("arrowRight", "codex-strip-row__arrow")}
+          </span>
+        </a>`
+      : "",
     pveGuides.length === 0
       ? `<a class="codex-strip-row codex-strip-row--calc" data-sheen href="calculator.html?mode=pve">
           <div class="codex-strip-row__main">

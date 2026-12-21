@@ -70,6 +70,7 @@ export function resolveDeterministicBuildDate(siteModel) {
   };
 
   for (const guide of siteModel?.allGuides || []) {
+    scanText(guide.publishedAt);
     scanText(guide.published);
     scanText(guide.updated);
   }

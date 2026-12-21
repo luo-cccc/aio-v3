@@ -53,7 +53,7 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
   // Guide-First Block (#section-guides)
   let guideBlockHtml = "";
   if (guides.length) {
-    const featured = guides.find((g) => g.featured) || guides[0];
+    const featured = guides[0];
     const remaining = guides.filter((g) => g.id !== featured.id);
     const firstFig = asArray(featured.sections).flatMap((s) => asArray(s.figures))[0] || null;
     const featImg = safeHref(featured.heroImage || firstFig?.src || heroArt);

@@ -65,10 +65,11 @@ tags:
   - "远程灾厄"
 status: "最新发布"
 published: "2026年12月20日"
+publishedAt: "2026-12-20 12:00" # 精确发布时间（YYYY-MM-DD HH:mm，按 +08:00 自动倒序置顶；新发文章无需改动旧文件）
 updated: "2026年12月20日发布｜12月20日实测"
 applicability: "S2「渎神者」｜序列 7｜GVG 远近双天赋"
-featured: true
-order: 1
+# pinned: true            # 可选：仅需跨天强置顶版本总纲时取消注释
+# order: 1                # 可选：仅同一发布时间并列时用于微调
 comboIds:
   - "demoness-gvg-ranged-manual-whip"
 ---
@@ -79,7 +80,7 @@ comboIds:
 - **已废弃 `tldr` 字段**：请统一使用 `verdict`（一句话作战结论）与 `highlights`（`"标签｜值"` 列表），填写 `tldr` 会被 `npm run check` 拒绝。
 - **`heroImage` 选图原则**：仅填清晰 16:9 电影原画（如 `assets/demoness/portal-gvg-art.webp`）；不要把文字密集的 UI 截图或窄图（如 `1024×402`）填作头图。不填时魔女攻略自动回退对应专区电影图，歌颂者攻略回退暖金圣殿底图。
 - **`calcPreset` 真实性校验**：`pathway` 与 `target` 必须在 `content/calculator/s2-data.json` 真实存在（PVE 目标见 `dungeons[].id`；PVP 输出目标为 `squishy` / `balanced` / `tank`；PVP 坦度目标为 `burst-demoness` / `balanced-dps` / `high-pierce-melee`）。深链带入时**仅切换观察视角，永不覆写玩家 `localStorage` 面板数值**。
-- **排序与关联**：`order` 越小越靠前；`comboIds` 与正文 `:::combo` 会自动汇总进全站双向内容图谱（`siteModel.graph`），无需在连招 JSON 重复手工维护也能双向互指。
+- **排序与关联**：全站统一按 **`pinned: true`（可选硬置顶）→ `publishedAt` / `published` 发布时间倒序 → `order` 升序 → 路径** 排序，发新文章时无需回头取消旧稿的 `featured`；`comboIds` 与正文 `:::combo` 会自动汇总进全站双向内容图谱（`siteModel.graph`），无需在连招 JSON 重复手工维护也能双向互指。
 
 ---
 

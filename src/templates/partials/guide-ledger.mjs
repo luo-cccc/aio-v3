@@ -24,7 +24,7 @@ export function renderGuideLedger(guides, { theme = "demoness", graph = null } =
             <span>对应连招码</span>
           </a>`
         : "";
-      const isHighlighted = guide.status === "最新发布" || guide.featured;
+      const isHighlighted = guide.status === "最新发布" || guide.pinned;
       const statusCls = isSinger
         ? "meta-tag meta-tag--gold"
         : isHighlighted

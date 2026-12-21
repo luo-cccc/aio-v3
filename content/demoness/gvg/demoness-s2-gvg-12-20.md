@@ -33,9 +33,10 @@ tags:
   - "12月20日"
 status: "最新发布"
 published: "2026年12月20日"
+publishedAt: "2026-12-20 12:00"
 updated: "2026年12月20日发布｜12月20日实测"
 applicability: "S2「渎神者」｜序列 7｜GVG 远近双天赋"
-featured: true
+featured: false
 order: 1
 comboIds:
   - "demoness-gvg-ranged-manual-whip"

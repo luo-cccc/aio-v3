@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { DEFAULT_SITE_URL, shortHash } from "./config.mjs";
+import { parseGuideTimestampMs } from "./content.mjs";
 import { escapeHtml } from "./markdown.mjs";
 
 export const SITEMAP_EXCLUDED_PAGES = Object.freeze(
@@ -157,8 +158,8 @@ export function buildGuideJsonLd(guide, site, siteUrl) {
   const authorName = String(site?.profile?.name || "老洛MMO");
   const sameAs = extractPlatformUrls(site);
   const canonicalUrl = buildCanonicalUrl(base, guide.url);
-  const datePublished = parseChineseDateToIso(guide.published);
-  const dateModified = extractLatestIsoDate(guide.updated, guide.published) || datePublished;
+  const datePublished = parseChineseDateToIso(guide.publishedAt) || parseChineseDateToIso(guide.published);
+  const dateModified = extractLatestIsoDate(guide.updated, guide.publishedAt, guide.published) || datePublished;
   const abstract = String(guide.verdict || guide.summary || "").trim();
   const payload = {
     "@context": "https://schema.org",
@@ -695,7 +696,7 @@ export function buildSitemapXml({
   let combosLastmod = "";
   if (siteModel) {
     for (const guide of siteModel.allGuides || []) {
-      const iso = extractLatestIsoDate(guide.updated, guide.published);
+      const iso = extractLatestIsoDate(guide.updated, guide.publishedAt, guide.published);
       if (iso && guide.url) {
         guideLastmodByUrl.set(guide.url, iso);
       }
@@ -1223,16 +1224,23 @@ export function buildRssFeedXml(siteModel, { siteUrl = DEFAULT_SITE_URL, buildDa
   const resolvedBuildDate = getBuildDateLabel(siteModel, buildDate);
 
   const sortedGuides = [...(siteModel?.allGuides || [])].sort((a, b) => {
-    const dateA = extractLatestIsoDate(a.updated, a.published);
-    const dateB = extractLatestIsoDate(b.updated, b.published);
-    if (dateA !== dateB) return dateB.localeCompare(dateA, "en");
+    const tsA = Number.isFinite(a.publishedTs) && a.publishedTs > 0 ? a.publishedTs : parseGuideTimestampMs(a);
+    const tsB = Number.isFinite(b.publishedTs) && b.publishedTs > 0 ? b.publishedTs : parseGuideTimestampMs(b);
+    if (tsA !== tsB) return tsB - tsA;
+    const orderA = Number.isFinite(a.order) ? a.order : Number.POSITIVE_INFINITY;
+    const orderB = Number.isFinite(b.order) ? b.order : Number.POSITIVE_INFINITY;
+    if (orderA !== orderB) return orderA - orderB;
     return String(a.id || "").localeCompare(String(b.id || ""), "en");
   });
 
   const itemsXml = sortedGuides
     .map((guide) => {
       const url = buildCanonicalUrl(base, guide.url);
-      const itemDate = parseChineseDateToIso(guide.published) || parseChineseDateToIso(guide.updated) || resolvedBuildDate;
+      const itemDate =
+        parseChineseDateToIso(guide.publishedAt) ||
+        parseChineseDateToIso(guide.published) ||
+        parseChineseDateToIso(guide.updated) ||
+        resolvedBuildDate;
       const desc = String(guide.verdict || guide.summary || guide.intro || "").trim();
       return [
         "    <item>",

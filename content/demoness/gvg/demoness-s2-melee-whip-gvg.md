@@ -35,6 +35,7 @@ tags:
   - "12月20日"
 status: "最新发布"
 published: "2026年12月20日"
+publishedAt: "2026-12-20 23:45"
 updated: "2026年12月20日发布｜12月20日实测"
 applicability: "S2「渎神者」｜序列 7｜GVG 近战杀机（无隐匿变体）"
 featured: false

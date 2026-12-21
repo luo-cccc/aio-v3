@@ -11,7 +11,7 @@ import {
   readStaticEdgeFiles,
   validateAssetRelPath,
 } from "../lib/bundler.mjs";
-import { LEGACY_SINGER_COMBO_IDS, LEGACY_SINGER_GUIDE_URLS, loadSiteModel } from "../lib/content.mjs";
+import { LEGACY_SINGER_COMBO_IDS, LEGACY_SINGER_GUIDE_URLS, loadSiteModel, sortGuides } from "../lib/content.mjs";
 import { collectAssetImageDimensions } from "../lib/image-dimensions.mjs";
 import {
   BUILT_ALLOWED_EXTENSIONS,
@@ -718,4 +718,46 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     await rmdir(join(projectRoot, ".tmp/releases")).catch(() => {});
     await rmdir(join(projectRoot, ".tmp")).catch(() => {});
   }
+});
+
+test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Singer order, and homepage avoids mismatched combo button", async () => {
+  const sample = [
+    { id: "old-featured", published: "2026年12月17日", featured: true, order: 1, sourcePath: "a.md" },
+    { id: "day-early", published: "2026年12月20日", publishedAt: "2026-12-20 12:00", order: 1, sourcePath: "b.md" },
+    { id: "day-untimed", published: "2026年12月20日", order: 0, sourcePath: "c.md" },
+    { id: "day-late", published: "2026年12月20日", publishedAt: "2026-12-20 23:45", order: 9, sourcePath: "d.md" },
+    { id: "pinned-evergreen", published: "2026年12月01日", pinned: true, order: 99, sourcePath: "e.md" },
+  ];
+  const sorted = sortGuides(sample).map((g) => g.id);
+  assert.deepEqual(sorted, [
+    "pinned-evergreen",
+    "day-late",
+    "day-early",
+    "day-untimed",
+    "old-featured",
+  ]);
+
+  const { siteModel, pages } = await checkRepository({ root: projectRoot });
+  assert.deepEqual(
+    siteModel.singer.guides.map((g) => g.url),
+    LEGACY_SINGER_GUIDE_URLS,
+    "All 6 Singer legacy guides must preserve exact chronological order",
+  );
+  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-melee-whip-gvg");
+
+  const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
+  assert.ok(
+    indexHtml.includes('id="featured-dossier-title"') &&
+      indexHtml.includes('href="guide-demoness-s2-melee-whip-gvg.html"'),
+    "Homepage spotlight must auto-select newest guide (demoness-s2-melee-whip-gvg)",
+  );
+  assert.ok(
+    !indexHtml.includes("直抄本篇连招码"),
+    "Homepage Act II must omit 直抄本篇连招码 when featured guide has no direct combo",
+  );
+  assert.ok(
+    indexHtml.includes('id="combo-code-demoness-gvg-ranged-manual-whip"') &&
+      indexHtml.includes("PVP-远手动鞭"),
+    "Homepage Act III must continue showing PVP-远手动鞭 with its canonical code ID",
+  );
 });
