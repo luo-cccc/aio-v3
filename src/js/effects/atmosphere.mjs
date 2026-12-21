@@ -285,14 +285,16 @@ export function initHeroAtmosphere(root = document) {
       }
     };
 
-    resize();
     const onResize = () => {
       resize();
       sync();
     };
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
     if (ro) ro.observe(hero);
-    else window.addEventListener("resize", onResize, { passive: true });
+    else {
+      resize();
+      window.addEventListener("resize", onResize, { passive: true });
+    }
 
     const io =
       typeof IntersectionObserver === "function"

@@ -749,6 +749,27 @@
     text-decoration-color: var(--crimson);
   }
 
+  .armory-astral-bridge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #78b7eb;
+    font-size: var(--t-caption);
+    font-weight: 500;
+  }
+
+  .armory-astral-bridge:hover {
+    text-decoration: underline;
+    text-decoration-color: #78b7eb;
+  }
+
+  .armory-astral-bridge__icon {
+    width: 15px;
+    height: 15px;
+    color: #78b7eb;
+    flex-shrink: 0;
+  }
+
   .armory-gold-bridge {
     display: inline-flex;
     align-items: center;

@@ -127,6 +127,52 @@ test("validateSiteModel rejects duplicate IDs, broken cross-links, bad combo cod
   const badInlineCombo = structuredClone(model);
   badInlineCombo.allGuides[0].inlineComboIds = ["missing-inline-combo"];
   assert.throws(() => validateSiteModel(badInlineCombo), /:::combo references missing combos id/);
+
+  const dupEntryKey = structuredClone(model);
+  const multiCombo = dupEntryKey.allCombos.find((c) => c.id === "spectator-pve-heal");
+  multiCombo.codeEntries.push({ ...multiCombo.codeEntries[0] });
+  assert.throws(() => validateSiteModel(dupEntryKey), /duplicate codeEntries key/);
+
+  const badEntryType = structuredClone(model);
+  const multiCombo2 = badEntryType.allCombos.find((c) => c.id === "spectator-gvg-heal");
+  multiCombo2.codeEntries[0].importType = "unknown";
+  assert.throws(() => validateSiteModel(badEntryType), /Invalid codeEntries importType/);
+
+  const badEntryCode = structuredClone(model);
+  const multiCombo3 = badEntryCode.allCombos.find((c) => c.id === "spectator-gvg-heal");
+  multiCombo3.codeEntries[0].code = "[[bad code]]";
+  assert.throws(() => validateSiteModel(badEntryCode), /Invalid combo code format in spectator-gvg-heal/);
+});
+
+test("spectator combo column validates all 5 scenarios / 11 verbatim codes and renders subnav + prep guardrail", async () => {
+  const { siteModel, pages, staticFiles } = await checkRepository({ root: projectRoot });
+  assert.equal(siteModel.spectator.combos.items.length, 5);
+  const allSpectatorCodes = siteModel.spectator.combos.items.flatMap((c) =>
+    c.codeEntries.filter((e) => Boolean(e.code)),
+  );
+  assert.equal(allSpectatorCodes.length, 11);
+
+  const combosHtml = pages.find((p) => p.path === "combos.html")?.html || "";
+  const llmsFullTxt = staticFiles.find((f) => f.relPath === "llms-full.txt")?.content || "";
+  assert.ok(combosHtml.includes('id="spectator-combos"'));
+  assert.ok(combosHtml.includes('class="combos-subnav"'));
+  assert.ok(combosHtml.includes('class="spectator-prep"'));
+  assert.ok(combosHtml.includes("https://v.douyin.com/N8-XyPcy0PI/"));
+  assert.ok(combosHtml.includes("https://my.feishu.cn/wiki/UTzxw153BiZRuhkuESfcWHVE65b"));
+  const amberBtns = combosHtml.match(/<button\b[^>]*btn-copy--amber[^>]*>/g) || [];
+  assert.equal(amberBtns.length, 5);
+  for (const tag of amberBtns) {
+    assert.ok(tag.includes('aria-label="复制全套码（覆盖加点）：'), `WCAG 2.5.3 mismatch on preset button: ${tag}`);
+  }
+  assert.ok(Buffer.byteLength(combosHtml, "utf8") <= 80 * 1024);
+  assert.ok(gzipSync(combosHtml).length <= 18 * 1024);
+  for (const entry of allSpectatorCodes) {
+    assert.ok(combosHtml.includes(entry.code), "combos.html missing verbatim Spectator code");
+    assert.ok(llmsFullTxt.includes(entry.code), "llms-full.txt missing verbatim Spectator code");
+  }
+  const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
+  assert.ok(indexHtml.includes('href="combos.html#spectator-combos"'));
+  assert.ok(indexHtml.includes("armory-astral-bridge"));
 });
 
 test("asset validator blocks traversal, archived images, disallowed extensions and extracts srcset/poster/CSS refs", () => {

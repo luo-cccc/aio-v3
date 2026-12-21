@@ -42,13 +42,16 @@ export function initHeroMouseParallax(selector = ".hero-cinema, .section-cinema-
       { lerp: 0.085, eps: 0.001, isEligible: eligible },
     );
 
-    measure();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
     if (ro) ro.observe(hero);
-    else window.addEventListener("resize", measure, { passive: true });
+    else {
+      measure();
+      window.addEventListener("resize", measure, { passive: true });
+    }
 
     const onMove = (e) => {
       if (!eligible() || e.pointerType === "touch") return;
+      if (w <= 1) measure();
       ctrl.setTarget(
         clamp(((e.clientX - left) / w - 0.5) * 2, -1, 1),
         clamp(((e.clientY + (window.scrollY || 0) - docTop) / h - 0.5) * 2, -1, 1),

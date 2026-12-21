@@ -192,10 +192,16 @@ CD 拉到 60 秒，不搭魔女长轴持续输出。
 ### 方式 A：脚手架命令（推荐）
 
 ```powershell
+# 魔女连招码（默认）
 npm run new -- combo --branch demoness-gvg --id demoness-gvg-s2-main --title "魔女 GVG 一键连招码｜老洛方案" --tags "GVG,远程灾厄" --code "[[替换为游戏内完整导入码]]" --scenario "一键辅助：填入技能组合说明。" --version "S2 渎神者｜序列 7" --guide-id "demoness-s2-gvg-12-20"
+
+# 观众连招码（写入 content/spectator/combos.json）
+npm run new -- combo --pathway spectator --branch spectator-heal --id spectator-custom-heal --title "观众治疗连招码｜方案名" --tags "GVG,治疗形态" --code "[[替换为游戏内完整导入码]]"
 ```
 
-### 方式 B：直接编辑 `content/demoness/combos.json`
+### 方式 B：直接编辑 `content/demoness/combos.json` 或 `content/spectator/combos.json`
+
+单码条目使用 `"code"` 字段；如观众等方案需要同时收录「安全纯连招码（多密偶变体）」与「全套分享码（覆盖加点预警）」，可使用 `"codes": [{ "key", "importType": "combo"|"preset", "label", "importPath", "overwriteWarning", "code" }]`，构建会自动将首个 `importType: "combo"` 派生为搜索索引安全直抄码（无纯码方案派生为 `""`，不绕过覆盖预警）。
 
 ```json
 {

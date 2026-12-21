@@ -150,6 +150,8 @@ export const BUDGETS = Object.freeze({
   indexHtmlRawBytes: 58 * 1024,
   indexHtmlGzipBytes: 16 * 1024,
   mechanicsHtmlRawBytes: 85 * 1024,
+  combosHtmlRawBytes: 80 * 1024,
+  combosHtmlGzipBytes: 18 * 1024,
   innerPageHtmlRawBytes: 48 * 1024,
   // CSS budgets (8-layer core + 6 per-page splits)
   coreCssRawBytes: 98 * 1024,

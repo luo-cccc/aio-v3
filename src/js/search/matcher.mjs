@@ -11,7 +11,7 @@ export const OFFLINE_QUICK_LINKS = Object.freeze(
     ["offline-home", "首页 · 魔女攻略", "index.html", "最新实战攻略、连招码与计算器入口", "首页 魔女"],
     ["offline-gvg", "魔女 GVG 实战", "gvg.html", "远近双流派 GVG 攻略", "gvg pvp 血之花 杀机 灾厄"],
     ["offline-pve", "魔女 PVE 副本", "pve.html", "团本实测与对怪机制", "pve 副本 圣典"],
-    ["offline-combos", "一键连招码库", "combos.html", "魔女 + 歌颂者 6 套导入码", "连招 导入码 歌颂者"],
+    ["offline-combos", "一键连招码库", "combos.html", "魔女/观众/歌颂者连招码", "连招 导入码 观众 歌颂者"],
     ["offline-calc", "S2 属性计算器", "calculator.html", "8 副本收益、PVP 与 OCR", "计算器 破防 穿刺 ocr"],
     ["offline-mech", "魔女技能与机制速查", "mechanics.html", "实机演示与 20 技能倍率", "机制 技能 倍率 实机"],
     ["offline-singer", "歌颂者往期攻略", "singer.html", "6 篇留档与 5 套连招", "歌颂者 留档"],

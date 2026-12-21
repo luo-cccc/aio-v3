@@ -175,13 +175,22 @@ const ICON_PATHS = {
     <path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"></path>
     <line x1="6" y1="12" x2="18" y2="12"></line>
   `,
+  spectatorEye: `
+    <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5-9.5-6.5-9.5-6.5z"></path>
+    <circle cx="12" cy="12" r="3.2"></circle>
+    <line x1="12" y1="12" x2="12.01" y2="12"></line>
+  `,
 };
 
-export function icon(name, className = "", attrs = "") {
-  const body = (ICON_PATHS[name] ?? ICON_PATHS.mirrorPrism)
+function getIconBody(name) {
+  return (ICON_PATHS[name] ?? ICON_PATHS.mirrorPrism)
     .replace(/>\s+</g, "><")
     .replace(/><\/(?:line|path|circle|rect|polygon|polyline)>/g, "/>")
     .trim();
+}
+
+export function icon(name, className = "", attrs = "") {
+  const body = getIconBody(name);
   const clsList = className
     ? className.split(/\s+/).includes("ui-icon")
       ? className
@@ -189,4 +198,21 @@ export function icon(name, className = "", attrs = "") {
     : "ui-icon";
   const extra = attrs ? ` ${attrs}` : "";
   return `<svg class="${clsList}" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"${extra}>${body}</svg>`;
+}
+
+export function iconUse(name, className = "") {
+  const clsList = className
+    ? className.split(/\s+/).includes("ui-icon")
+      ? className
+      : `ui-icon ${className}`
+    : "ui-icon";
+  return `<svg class="${clsList}" width="18" height="18" aria-hidden="true"><use href="#ic-${name}"/></svg>`;
+}
+
+export function renderIconSprite(names = []) {
+  const symbols = names
+    .filter((name) => Boolean(ICON_PATHS[name]))
+    .map((name) => `<symbol id="ic-${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${getIconBody(name)}</symbol>`)
+    .join("");
+  return symbols ? `<svg class="sr-only" aria-hidden="true" focusable="false">${symbols}</svg>` : "";
 }

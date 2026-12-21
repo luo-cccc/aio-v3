@@ -31,9 +31,10 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
-### 2026-12-21（新增近战「杀机」鞭挞霸体流 GVG 攻略与 Chrome DevTools 全库收口）
+### 2026-12-21（新增观众途径一键连招码栏目、近战「杀机」鞭挞霸体流 GVG 攻略与全库收口）
 
-- 新增 `content/demoness/gvg/demoness-s2-melee-whip-gvg.md`（老洛第一人称实测口吻，`order: 2`）及 8 张 2K 去字幕、去聊天/账号 ID 并叠加双层水印的 `demoness-melee-whip-*.webp` 配图（合计 `985,732 B`）；`demoness-s2-melee-gvg.md` 顺延至 `order: 3`。全站现共 **19 页、104 项引用资产、3 篇魔女攻略、6 篇歌颂者留档、39 项搜索索引与 16 条 `sitemap.xml` URL**。
+- 新增 **观众途径一键连招码栏目**（`content/spectator/combos.json` → `combos.html#spectator-combos`）：收录「萧逸（诡秘之主）· 抖音 `68028403265`（<https://v.douyin.com/N8-XyPcy0PI/>）」11.00 方案全部 **5 套实战场景、11 组原样导入码**（6 组安全纯连招码按密偶变体直接堆叠一键复制；5 组全套分享码以琥珀 `<details>` 折叠预警防止误覆盖天赋与非凡物质，仅无纯码的 33 进阶版默认展开），配吸顶途径跳转条、紧凑可折叠「导前必看」战斗设置与队伍栏 `X` 解锁指南，局部星界湛蓝配色零改动 `core.css`/`core.js`；搜索索引仅收录安全纯连招码，避免快捷弹窗绕过覆盖预警。
+- 新增 `content/demoness/gvg/demoness-s2-melee-whip-gvg.md`（老洛第一人称实测口吻，`order: 2`）及 8 张 2K 去字幕、去聊天/账号 ID 并叠加双层水印的 `demoness-melee-whip-*.webp` 配图（合计 `985,732 B`）；`demoness-s2-melee-gvg.md` 顺延至 `order: 3`。
 - 替换 `demoness-s2-gvg-12-20.md` 封面图为 `1280×720` WebP（`demoness-gvg-1220-cover.webp`，`111 KB`），并完成 Chrome DevTools P1–P3 修复（计算器与移动端 CLS 降至 `0.001` / `0`，消除初始强制重排，补齐表单 `id`/`name` 与 WCAG 2.5.3 标签一致，修正首屏 `srcset` 宽度），桌面与移动端 Lighthouse 均为 `100/100/100/100`。
 
 ### 2026-12-20（全站「曜石战殿 · Obsidian War-Codex」架构与视觉排版重构）

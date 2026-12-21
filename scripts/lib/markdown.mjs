@@ -56,15 +56,18 @@ export function buildCalculatorHref(params = {}, guideId = "") {
 export function renderEmbeddedComboCard(combo, { codeId, theme = "demoness" } = {}) {
   const resolvedCodeId = codeId || `combo-code-${combo.id}`;
   const isSinger = theme === "singer" || combo.classId === "singer";
+  const isSpectator = theme === "spectator" || combo.classId === "spectator";
   const hasCode = Boolean(String(combo.code || "").trim());
   const summary = combo.scenario || combo.summary || "";
   const metaParts = [combo.version, combo.updated].filter(Boolean);
+  const cardMod = isSinger ? " md-combo-card--gold" : isSpectator ? " md-combo-card--spectator" : "";
+  const tagMod = isSinger ? "meta-tag--gold" : isSpectator ? "meta-tag--astral" : "meta-tag--crimson";
 
-  return `<aside class="md-combo-card${isSinger ? " md-combo-card--gold" : ""}" role="note" data-combo-embed="${escapeHtml(combo.id)}">
+  return `<aside class="md-combo-card${cardMod}" role="note" data-combo-embed="${escapeHtml(combo.id)}">
   <div class="md-combo-card__info">
     <div class="md-combo-card__head">
       <p class="md-combo-card__title">${escapeHtml(combo.title)}</p>
-      ${combo.status ? `<span class="meta-tag ${isSinger ? "meta-tag--gold" : "meta-tag--crimson"}">${escapeHtml(combo.status)}</span>` : ""}
+      ${combo.status ? `<span class="meta-tag ${tagMod}">${escapeHtml(combo.status)}</span>` : ""}
     </div>
     ${summary ? `<p class="md-combo-card__summary">${escapeHtml(summary)}</p>` : ""}
     <div class="md-combo-card__foot">

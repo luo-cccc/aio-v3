@@ -19,6 +19,33 @@ export const LEGACY_SINGER_COMBO_IDS = Object.freeze([
   "gvg-small-account-corpse",
 ]);
 
+export const COMBO_PATHWAYS = Object.freeze([
+  Object.freeze({
+    id: "demoness",
+    label: "魔女",
+    file: "demoness/combos.json",
+    sectionId: "demoness-combos",
+    theme: "demoness",
+    searchKeywords: "魔女 刺客 连招 一键辅助",
+  }),
+  Object.freeze({
+    id: "spectator",
+    label: "观众",
+    file: "spectator/combos.json",
+    sectionId: "spectator-combos",
+    theme: "spectator",
+    searchKeywords: "观众 治疗 输出 萧逸 连招 一键辅助",
+  }),
+  Object.freeze({
+    id: "singer",
+    label: "歌颂者",
+    file: "archive/singer/combos.json",
+    sectionId: "singer-combos-archive",
+    theme: "singer",
+    searchKeywords: "歌颂者 留档 连招 一键辅助",
+  }),
+]);
+
 export const ALLOWED_PLAYSTYLES = Object.freeze(
   new Set(["远程灾厄", "近战杀机", "远近混搭", "双流派", "通用"]),
 );
@@ -439,17 +466,62 @@ async function loadComboFile(filePath, classId, label) {
     throw new Error(`Missing 'combos' array in ${label}`);
   }
 
-  const items = raw.combos.map((entry) => ({
-    ...entry,
-    classId: entry.classId || classId,
-  }));
+  const items = raw.combos.map((entry) => {
+    const hasMulti = Array.isArray(entry.codes) && entry.codes.length > 0;
+    let codeEntries;
+    let primaryCode;
 
-  return {
+    if (hasMulti) {
+      codeEntries = entry.codes.map((c) => {
+        const importType = c?.importType === "preset" ? "preset" : String(c?.importType || "combo").trim();
+        return {
+          key: String(c?.key || "").trim(),
+          importType,
+          label: String(c?.label || "").trim(),
+          code: String(c?.code || "").trim(),
+          importPath: String(c?.importPath || "").trim(),
+          overwriteWarning: Boolean(c?.overwriteWarning ?? importType === "preset"),
+        };
+      });
+      const firstSafe = codeEntries.find((c) => c.importType === "combo" && c.code);
+      primaryCode = firstSafe ? firstSafe.code : "";
+    } else {
+      primaryCode = String(entry.code || "").trim();
+      codeEntries = primaryCode
+        ? [
+            {
+              key: "main",
+              importType: "combo",
+              label: "一键连招码",
+              code: primaryCode,
+              importPath: "一键辅助配置 → 导入",
+              overwriteWarning: false,
+            },
+          ]
+        : [];
+    }
+
+    return {
+      ...entry,
+      classId: entry.classId || classId,
+      code: primaryCode,
+      codeEntries,
+    };
+  });
+
+  const group = {
     notice: String(raw.notice || ""),
     branches: raw.branches,
     items,
     combos: items,
   };
+  if (raw.attribution && typeof raw.attribution === "object") {
+    group.attribution = raw.attribution;
+  }
+  if (raw.prepGuide && typeof raw.prepGuide === "object") {
+    group.prepGuide = raw.prepGuide;
+  }
+  return group;
 }
 
 export async function loadSiteModel(root, { imageDimensions } = {}) {
@@ -461,6 +533,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     demonessPveSection,
     demonessCombos,
     demonessMechanics,
+    spectatorCombos,
     calculator,
     singerSection,
     singerCombos,
@@ -470,12 +543,23 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     readJsonFile(join(contentDir, "demoness/pve/_section.json"), "content/demoness/pve/_section.json"),
     loadComboFile(join(contentDir, "demoness/combos.json"), "demoness", "content/demoness/combos.json"),
     readJsonFile(join(contentDir, "demoness/mechanics.json"), "content/demoness/mechanics.json"),
+    loadComboFile(join(contentDir, "spectator/combos.json"), "spectator", "content/spectator/combos.json"),
     readJsonFile(join(contentDir, "calculator/s2-data.json"), "content/calculator/s2-data.json"),
     readJsonFile(join(contentDir, "archive/singer/_section.json"), "content/archive/singer/_section.json"),
     loadComboFile(join(contentDir, "archive/singer/combos.json"), "singer", "content/archive/singer/combos.json"),
   ]);
 
-  const allCombos = [...demonessCombos.items, ...singerCombos.items];
+  const loadedComboById = {
+    demoness: demonessCombos,
+    spectator: spectatorCombos,
+    singer: singerCombos,
+  };
+  const comboGroups = COMBO_PATHWAYS.map((meta) => ({
+    ...meta,
+    group: loadedComboById[meta.id],
+  }));
+
+  const allCombos = [...demonessCombos.items, ...spectatorCombos.items, ...singerCombos.items];
   const combosById = new Map(allCombos.map((combo) => [combo.id, combo]));
 
   const [demonessGvgGuides, demonessPveGuides, singerGuides] = await Promise.all([
@@ -528,12 +612,16 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
       combos: demonessCombos,
       mechanics: demonessMechanics,
     },
+    spectator: {
+      combos: spectatorCombos,
+    },
     calculator,
     singer: {
       section: singerSection,
       guides: singerGuides,
       combos: singerCombos,
     },
+    comboGroups,
     allGuides,
     allCombos,
     graph,

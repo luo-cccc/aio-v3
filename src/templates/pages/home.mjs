@@ -71,7 +71,7 @@ function renderFeaturedStageCompare(guide) {
 }
 
 export function renderHomePage(siteModel, buildMeta) {
-  const { site, demoness, singer, calculator, graph } = siteModel;
+  const { site, demoness, spectator, singer, calculator, graph } = siteModel;
   const profile = site?.profile || {};
   const activeClass = site?.activeClass || {};
   const imageDimensions = buildMeta?.imageDimensions;
@@ -97,9 +97,10 @@ export function renderHomePage(siteModel, buildMeta) {
   const hiddenSecondaryCount = Math.max(0, allSecondaryGuides.length - secondaryGuides.length);
 
   const demonessCombos = getComboItems(demoness?.combos);
+  const spectatorCombos = getComboItems(spectator?.combos);
   const singerGuides = asArray(singer?.guides);
   const singerCombos = getComboItems(singer?.combos);
-  const allCombosCount = demonessCombos.length + singerCombos.length;
+  const allCombosCount = demonessCombos.length + spectatorCombos.length + singerCombos.length;
   const featuredSingerGuides = singerGuides.slice(0, 3);
 
   const featuredLinkedCombos = featuredGuide
@@ -337,6 +338,10 @@ export function renderHomePage(siteModel, buildMeta) {
               ? `<a class="armory-inline-link" href="${escapeAttr(safeHref(primaryComboGuide.url))}">对应攻略：${escapeHtml(primaryComboGuide.title)} →</a>`
               : ""
           }
+          <a class="armory-astral-bridge" href="combos.html#spectator-combos">
+            ${icon("spectatorEye", "armory-astral-bridge__icon")}
+            <span>观众途径 ${spectatorCombos.length} 套方案（治疗 / 输出 · 含纯连招与全套码）→</span>
+          </a>
           <a class="armory-gold-bridge" href="combos.html#singer-combos-archive">
             ${icon("sunMark", "armory-gold-bridge__icon")}
             <span>同步保留歌颂者 ${singerCombos.length} 套经典连招（PVP / PVE / 锤子 / 烧尸体）→</span>
@@ -524,7 +529,7 @@ export function renderHomePage(siteModel, buildMeta) {
         <h3 class="curtain-panel__title">一键连招库</h3>
         <span class="meta-tag meta-tag--crimson curtain-panel__status">
           <span class="meta-dot" aria-hidden="true"></span>
-          <span class="tabular-nums">${demonessCombos.length} 魔女 + ${singerCombos.length} 歌颂者</span>
+          <span class="tabular-nums">${demonessCombos.length} 魔女 · ${spectatorCombos.length} 观众 · ${singerCombos.length} 歌颂者</span>
         </span>
         <p class="curtain-panel__desc">现成导入码直接复制，实测新方案持续补充</p>
         <span class="curtain-panel__action">

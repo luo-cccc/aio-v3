@@ -1,0 +1,294 @@
+{
+  "notice": "收录「萧逸（诡秘之主）」观众一键连招大全 11.00（5 套实战场景 · 6 组安全纯连招码 + 5 组全套分享码），导入前请务必先切换至对应「治疗 / 输出」形态。",
+  "attribution": {
+    "author": "萧逸（诡秘之主）",
+    "douyinId": "68028403265",
+    "douyinUrl": "https://v.douyin.com/N8-XyPcy0PI/",
+    "sourceTitle": "抖音萧逸 观众一键连招大全 11.00",
+    "sourceUrl": "https://my.feishu.cn/wiki/UTzxw153BiZRuhkuESfcWHVE65b",
+    "updated": "2026年12月20日"
+  },
+  "prepGuide": {
+    "summary": "先切「治疗 / 输出」形态 · 纯连招不改加点 / 全套码覆盖天赋与非凡物质 · GVG 奶务必关闭「移动到范围内施法」",
+    "items": [
+      {
+        "title": "形态切换与双码导入路径",
+        "text": "治疗方案先切「治疗形态」、输出方案先切「输出形态」再导入。纯连招码走「一键辅助配置 → 导入」（安全，不改天赋与非凡物质）；全套分享码走「技能 → 我的方案 → 分享键 → 方案共享 → 方案导入」（会覆盖原有非凡物质与非凡天赋加点，建议先记录自身搭配）。"
+      },
+      {
+        "title": "基础战斗设置（设置 → 战斗）",
+        "text": "目标锁定方式：优先血量最低；锁定目标切换方式：单选；自动战斗模式：技能优先；跳跃/冲刺打断一键辅助：不可打断（可按习惯）；技能释放顺序：总是从头开始；技能冷却时普攻替补：开。"
+      },
+      {
+        "title": "关键差异项：移动到范围内施法",
+        "text": "PVE 副本治疗与 66/高分 12 进阶版设为「开」；GVG 一键奶务必设为「关」（防被自动拉进人群吃集火；导入后若一直平 A，进 12 人场即可按条件触发并记得勾选技能）。"
+      },
+      {
+        "title": "队伍栏解锁与手搓要点",
+        "text": "未手动点选时自动奶身边最低血队友；点击队伍栏队友后会持续锁人，点击队伍栏血量右侧的 X（非键盘 X 键）即可取消锁定恢复智能选残血。愈心全队共享 CD；33 与 66/12 进阶版需手搓愈心 / 心理暗示（攒 2 段配愈心群抬）/ 心灵洞察，留意平 A 奶量识别减疗。"
+      }
+    ]
+  },
+  "branches": [
+    {
+      "id": "spectator-heal",
+      "title": "观众 · 治疗形态",
+      "description": "导入前请先切换至「治疗形态」；长按平 A 开启一键辅助，按队友血量触发时请在队伍栏点选残血队友。"
+    },
+    {
+      "id": "spectator-dps",
+      "title": "观众 · 输出形态",
+      "description": "导入前请先切换至「输出形态」并单独建立方案，密偶请按实际等阶选择对应的纯连招码。"
+    }
+  ],
+  "combos": [
+    {
+      "id": "spectator-pve-heal",
+      "branch": "spectator-heal",
+      "title": "观众副本治疗｜萧逸方案",
+      "tags": [
+        "PVE",
+        "治疗形态",
+        "全自动"
+      ],
+      "status": "治疗形态",
+      "moveToCast": "开",
+      "scenario": "常规副本自动奶轴：通过队伍栏点选残血队友自动放大抬；特殊副本可改用圣光垂怜纯连招码。",
+      "version": "观众 11.00｜治疗形态｜PVE 副本",
+      "updated": "2026年12月19日更新｜12月20日校准",
+      "loadout": {
+        "skills": [
+          "愈心",
+          "意识操纵",
+          "心理暗示",
+          "心灵引导"
+        ],
+        "connection": "通灵仪式",
+        "marionette": "狒狒助阵（特殊副本换圣光垂怜）",
+        "artifacts": [
+          "公证书",
+          "绿华",
+          "许愿神灯"
+        ]
+      },
+      "codes": [
+        {
+          "key": "baboon",
+          "importType": "combo",
+          "label": "狒狒助阵（常规副本）",
+          "importPath": "一键辅助配置 → 导入",
+          "code": "[[01r3Zj0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfjGh25xbRF1r7F8b1eXRpa000000]]"
+        },
+        {
+          "key": "holylight",
+          "importType": "combo",
+          "label": "圣光垂怜（特殊副本）",
+          "importPath": "一键辅助配置 → 导入",
+          "code": "[[2d892e0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfjGi1vZath1r7F8b1eXRpb000000]]"
+        },
+        {
+          "key": "preset",
+          "importType": "preset",
+          "label": "全套分享码（狒狒助阵）",
+          "importPath": "技能 → 我的方案 → 分享键 → 方案共享 → 方案导入",
+          "overwriteWarning": true,
+          "code": "[[3qw8Na0000002XpR5D3UMR203TbtV14G7dCS2tyEkY0052As040Fpl0xCJd63lusap3xGCCT0rxgav3lusap4Jyehh0azLHt3lusap3aYLQZ3ltVIW32Ftvj3omymm0a7cl33kVxPG2iwzG23l6fiX1RBZ6M2eAM291R9A4g3l6fKp2ggCDY0HgIcI2XtFpV1RBuZ03l6fzu0ADqQn2xF3ty2OMVM328AruQ1TGQz320fl7w2lzRrt1ovACd21F3XB1qgNQP2fnGvg3ilp7p2oOkJd2pVCzN2flxQl00002M01mYWf2gPtTO00tc4e0009ir2fprne2OMVM328AruQ1TGQz31zqn1l1ovACd21F3XB1qgeLB2foNCL03QiUk38Rbls1viAPA1mdoWz3lusax1zNWrL28AruQ1Qzdbx01mgMV1CF3Pd22WEU525rsMw05ovzy37JDFc1viAP81mcRWb2fHNG92flxUt4HENwH2oOkNe2OMVM328AruQ1TGQz320fl7w2i0Ett1ovACd21F3XB1qgNIA2fpTJx3ilqBt2oOkJd2pV3R40lglbm38Rbls1viAPA1mdoWz3lusap3bIKe328AruQ1Qzdbx01mQJ00FPHu52gLfiz1ovACd21FbdK1mcYWD0azJGc1CF3Pd22WELp20Cskr2fHVUA022Hhb0w8FRD0w8Lmk38Rbls1viAPA1mdoWz3lusap4Ki9SN28AruQ1Qzdbx01mQN80FPHxL1AZ9Oz2oOkJe2foNC503QASo38Rbls1viAPA1mdoWz0K3XVr28AruQ1Qzdbx02uotO0ArzCm043LbW00ttBO1sGUsQ1sGXkQ38Rbls1viAPA1mdoWz3lusal3fpuj528AruQ1Qzdbx01qmO62xHeCn21rD6O2eF7dg3Nvt6N4Dq2oH329YiK2VRSLq4Etjld2XRIca3KZVPt2xFP9W4DnXIy3THtSY3Ukrmg4OCNrK2XG1Xn3Tcxkw4DnrcP2xd4A62dQTeM4DiMRK2nMTsJ2cFJ364CqOvN34EJfz2qlOVs2UJcWX4CmZyI2l8ROG2dQTeM4Bi20D2RcFLF2MMq1H4Dpzsa3TDq0D2akzCK2VjVH62U2Nq635lpkm4DoN7O35Sxa82dQTeM4Dl3042Pa1dM2nbEAy0oz6MN4Cch8v2VCQqy2Pkwj64CbYcI2l9XeN2kEqlu4CqOvL2LuNjN4CcQYo2rtEs13Khf7m2NNfM12rQ7VY000000]]"
+        }
+      ],
+      "note": "来自【萧逸（诡秘之主）】11.00 方案；设置：优先血量最低、单选、移动到范围内施法开、技能优先、总是从头开始。"
+    },
+    {
+      "id": "spectator-gvg-heal",
+      "branch": "spectator-heal",
+      "title": "观众 GVG 一键奶｜萧逸方案",
+      "tags": [
+        "GVG",
+        "治疗形态",
+        "全自动"
+      ],
+      "status": "治疗形态",
+      "moveToCast": "关",
+      "scenario": "大型团战一键治疗：务必关闭「移动到范围内施法」防止被拉进敌阵；导入后记得勾选技能，12 人场按条件触发。",
+      "version": "观众 11.00｜治疗形态｜GVG 团战",
+      "updated": "2026年12月19日更新｜12月20日校准",
+      "loadout": {
+        "skills": [
+          "梦境分析",
+          "愈心",
+          "心理暗示",
+          "意识操纵"
+        ],
+        "connection": "通灵仪式",
+        "marionette": "记录梦境",
+        "artifacts": [
+          "公证书",
+          "钱包（想偷换绿华）",
+          "许愿神灯"
+        ]
+      },
+      "codes": [
+        {
+          "key": "main",
+          "importType": "combo",
+          "label": "纯连招码（记录梦境）",
+          "importPath": "一键辅助配置 → 导入",
+          "code": "[[3ZC5wr0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfjGg1GlTtt1r7F8b1eXRlI000000]]"
+        },
+        {
+          "key": "preset",
+          "importType": "preset",
+          "label": "全套分享码（记录梦境）",
+          "importPath": "技能 → 我的方案 → 分享键 → 方案共享 → 方案导入",
+          "overwriteWarning": true,
+          "code": "[[30bb3b0000002XpR5D3UMR203TbtV14G7dCS2tyEkY0052As040Fpl0azFtR3lusap3xGCCT0rxgav3luttb3zbw7Z0azKYW3lusap4WSVxj3ltVIW32Ftvj3omymm0a7cl33kVxPG2iwzG23l6fiX1RBZ6M2eAM291R9A4g3l6fKp2ggCDY0HgIcI2XtFpV1RBuZ03l6fzu0ADqQn2xF4Ec2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2lzQDy2foeF104YHtx2fp2eY2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2lzQME2fnGvg3hdDBA00e9FC0DdB3K06K7nG19WumG2fmAjl01mQKr2flxUt3rnWgV0w8FSk2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2qT9cX2foeFG03PtPm37JDFc1viAP81mcRWb38Rbls1viAPA1mdoWz3lusap4X5iMc0FPI1T1AXOHz0w8FRD2fmRnG00eHqE1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ow0S2fHNG92flk4A2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hrgjx2fpTJx3ilr2k1sGUsQ1sScuY1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ow0m2fHNG92flxUt4Db7TS1sGUt82OMEJ128AruQ1Qzdbx031sl128AruQ1TGQz31zpwIs2foNC104YYxB2flxUt4HENwH2oOkNd2fnGvg3ilr2k1sGUsQ1sScuZ1CF3Pd22WEU525rsJt37JDFc1viAP81mcRWc2fHeJ72gvmya2foeFB03QASo37JDFc1viAP81mcRWb38Rbls1viAPA1mdoWz3lusap337g9a0FPHxL1Aa1xU3kWzkr2gLfer1ovACd21F3XB1qgg3F1ovACd21FbdK1mcMAT2gPtjv06pCZW0FPHxL1Aa1xU3kWzkr2gLfiz1ovACd21FbdK1mcMAs1CF3Pd22WELp20Csoz2gPtjv06pCZW0C0OOJ043TP01CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ow162fHeJB2flxUt4HENwH2oOkNe0ArzTH043TP11CF3Pd22WEU525rsMw05ow1637JDFc1viAP81mcRWb2fHeJ72gwc7h2foeFD03QAOg38Rbls1viAPA1mdoWz3lusal3fpuj528AruQ1Qzdbx01qmO62xHeCn21fsHI34eFr61Iznvw3NUDY43CHC7V3CaVCA4Dr6Xh2icFbi2psJPV4CqPvT3S8wZw2nbEAy4G8AAL2Tuxae2MLWN44AJ75D34RiJu35lYi84G2OKz2qn2jW2S20U94DwLPD3S8wdB3IFLn84G13gr2XR1Mu2nbWMR4DtKfF3S5vm02psIb24FzylA3S8OX72VTi0K4GEGdc3MMdyK2lKRDG4CcAFC2nMTvk33Um8V4Bhlos2WCqpC3BRJRo4HD2763UJxe636wlB44Bgv4f2d8vJR2hvXlV4AJ71f39bdhv4GGRQn2nOPP72UTTBu2NNfM12rQ7VY000000]]"
+        }
+      ],
+      "note": "来自【萧逸（诡秘之主）】11.00 方案；GVG 奶务必将「移动到范围内施法」设为关。"
+    },
+    {
+      "id": "spectator-33-heal",
+      "branch": "spectator-heal",
+      "title": "观众 33 进阶版｜萧逸方案",
+      "tags": [
+        "PVP",
+        "治疗形态",
+        "半自动+手搓"
+      ],
+      "status": "治疗形态",
+      "moveToCast": "",
+      "scenario": "3v3 半自动+手搓：愈心、心理暗示、心灵洞察不设一键，按集火节奏手动放（攒两段心理暗示配愈心群抬），留意平 A 奶量判断减疗。",
+      "version": "观众 11.00｜治疗形态｜3v3 进阶",
+      "updated": "2026年12月19日更新｜12月20日校准",
+      "loadout": {
+        "skills": [
+          "愈心",
+          "心灵引导",
+          "心理暗示",
+          "意识操纵"
+        ],
+        "connection": "心灵洞察（被集火前手动给）",
+        "marionette": "先祖庇护 / 安西娅",
+        "artifacts": [
+          "幸运草",
+          "绿华",
+          "生命手杖"
+        ]
+      },
+      "codes": [
+        {
+          "key": "preset",
+          "importType": "preset",
+          "label": "全套分享码（无独立纯连招码）",
+          "importPath": "技能 → 我的方案 → 分享键 → 方案共享 → 方案导入",
+          "overwriteWarning": true,
+          "code": "[[3WJ5mI0000002XpR5D3UMR203TbtV14G7dCS2tyEkY0052As040Fpl0ry7EX3luttc2PxvNN0azLHt3lusap3aYptN0azKYU3lusap3xGFpj3ltVIW2ixB5L3otIuW0a7bl73kVxPG2iwzG23l6fiX1RBZ6M2eAM291R9A4g3l6fKp2ggCDY0HgIcI2XtFpV1RBuZ03l6fzu0ADqQn2xGYLJ1qVOgr2rh8v02NVFfz4Bi1Go2wIqeo3P4b7r4G8AAL2nI59D2YqMjF4Bi28U2it1aW34dRN64Dl3042Pa2Mm2Zz3VO4Dr6Xh2icFbi2psJPV4CqPvT3S8wZw2nbEAy4G8AAL2Tuxae2MLWN44AJ75D34RiJu35lYi84G2OKz2qn2jW2S20U94DwLPD3S8we42MLBFy4G13gr2XR1Mu2nbWMR4DtKfF3S5vm02psIb24FzylA3S8OX72VQLQ22xF46M2OMVM328AruQ1TGQz320fl7w2lzRrt1ovACd21F3XB1qgNMI2fnGvg3hdDBA00e9FC0ElZZa06K7nG19WumG2fmAjk01mPJT1CF3Pd22WEU525rsMw05owW437JDFc1viAP81mcRWb2gLfiz1ovACd21FbdK1mcMAs1CF3Pd22WELp20Csoz2fHUx800ttB50w8FRD0w8Lmk38Rbls1viAPA1mdoWz3lusap3bIKe328AruQ1Qzdbx01mQJ00FPHu52gLfiz1ovACd21FbdK1mcLyU1CF3Pd22WELp20Csoz2fHVUA022Hhh2oOkJd2oP0tO38Rbls1viAPA1mdoWz3lusap4XCVBD28AruQ1Qzdbx01mQJ00FPI1T1AYGqU1sGUsQ2gLfiz1ovACd21FbdK1mcYWD0azJGc1CF3Pd22WELp20Cskr2fHVUA022Hhe1sGUsQ1sGXoY38Rbls1viAPA1mdoWz3lusap3y0F3D28AruQ1Qzdbx01mQJ00FPI1T1AYGqU1sGUsQ2gLfiz1ovACd21FbdK1mcYWD0azKbC1CF3Pd22WELp20Cskr2fHVUA00ttBR2oOkJd2oP0tO38Rbls1viAPA1mdoWz3lusap4XCVBD28AruQ1Qzdbx01mQJ00FPHxL1AYGqU1sGUsQ2gLfiz1ovACd21FbdK1mcYWD0azJGc1CF3Pd22WELp20Cskr2fHVUA00ttBO1sGUsQ1sGXoY38Rbls1viAPA1mdoWz3lusap33ET2J28AruQ1Qzdbx01mQJ00FPHxL1Aa1xU3kWzkr2fDHCj1ovACd21FbdK1mcYWD0ayC0Q1CF3Pd22WELp20Csl721ea0J4GGRQn2nOPP72V8AtM0DCx3T0FDCiX3lu8qK1FDiWe000000]]"
+        }
+      ],
+      "note": "来自【萧逸（诡秘之主）】11.00 方案；需在队伍栏点选残血队友，本套仅提供全套分享码。"
+    },
+    {
+      "id": "spectator-66-heal",
+      "branch": "spectator-heal",
+      "title": "观众 66 / 高分 12 进阶版｜萧逸方案",
+      "tags": [
+        "PVP",
+        "GVG",
+        "治疗形态",
+        "半自动+手搓"
+      ],
+      "status": "治疗形态",
+      "moveToCast": "开",
+      "scenario": "6v6 / 高分 12 人半自动+手搓：队伍栏点残血自动辅助，愈心、心理暗示、心灵洞察手动配合打爆发群抬。",
+      "version": "观众 11.00｜治疗形态｜6v6 / 高分 12",
+      "updated": "2026年12月19日更新｜12月20日校准",
+      "loadout": {
+        "skills": [
+          "愈心",
+          "心灵引导",
+          "心理暗示",
+          "意识操纵"
+        ],
+        "connection": "心灵洞察（被集火前手动给）",
+        "marionette": "圣光垂怜",
+        "artifacts": [
+          "幸运草",
+          "钱包",
+          "神灯"
+        ]
+      },
+      "codes": [
+        {
+          "key": "main",
+          "importType": "combo",
+          "label": "纯连招码（圣光垂怜）",
+          "importPath": "一键辅助配置 → 导入",
+          "code": "[[1E0P770000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfjGg1kDdh71r7F8b1eXRlJ000000]]"
+        },
+        {
+          "key": "preset",
+          "importType": "preset",
+          "label": "全套分享码（圣光垂怜）",
+          "importPath": "技能 → 我的方案 → 分享键 → 方案共享 → 方案导入",
+          "overwriteWarning": true,
+          "code": "[[2PI0vV0000002XpR5D3UMR203TbtV14G7dCS2tyEkY0052As040Fpl0ry7EX3luttc2PxvNN0azJDv3lusap3aYHnJ0azLHt3lusap4JyRHv3ltVIW2ixB5L3omymm0a7cl33kVxPG2iwzG23l6fiX1RBZ6M2eAM291R9A4g3l6fKp2ggCDY0HgIcI2XtFpV1RBuZ03l6fzu0ADqQn2xF3y62OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2lzQME2fnGvg3hdDBA00e9FC0DdB3K06K7nG19WumG2fmAjl01mQKr2flxUt3rnWgV0w8FSk2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2qT9cX2foeFG03PtPm37JDFc1viAP81mcRWc38Rbls1viAPA1mdoWz0NLwBu0FPHxL1ASzVT0w8FRD2gLfer1ovACd21F3XB1qgP0D1ovACd21FbdK1mcYWD0azLKD2gPu0Q022HhR2oOkJd2oP0rK2fxI3O2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hmBlJ2fpTJw01mgMU1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ow0m2fHNG92fmEXv4Db7TS1sGUt82OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hrgjx2fpTJw3ilr2k1sGUsQ1sScuY1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ow162fHeJB2flxUt4HENwH2oOkNe0ArzTH043TP01CF3Pd22WELp20CspP1CF3Pd22WEU525rsJt2fHNG92flxUt4HENwH2oOkNe2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hdwIL2fpTJw3ilrFx2oOkJd2pUuuw1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ovk02xGYLJ1zlYVi2yAyZ71qVPHz2qlOVs2UJcWX4CmZyI2l8ROG2dQTeM4Bi20D2RcFLF2MMq1H4Dpzsa3TE2Qi2Od76Z4Cch8v2VCQqy2Pkwj64CbYcI2l9XeN2kEqlu4CbKd92LucRL382Lsm4DkWV42kz5my2xoqWV4OCNrK2XG1Xn3Tbe2q4CbHln3S569v3IGmhP4DkWMn2SwBi43QCyBr4CeLIr2d8vBz32MeG34DoOaC3NUDY43CaoZ34CchDD3S8wZs2b6t834DknDS2l58ee2Nebyg0zN2Wk2NNfM12rQOgq]]"
+        }
+      ],
+      "note": "来自【萧逸（诡秘之主）】11.00 方案；设置：优先血量最低、移动到范围内施法开、技能优先。"
+    },
+    {
+      "id": "spectator-pve-dps",
+      "branch": "spectator-dps",
+      "title": "观众副本输出｜萧逸方案",
+      "tags": [
+        "PVE",
+        "输出形态",
+        "全自动"
+      ],
+      "status": "输出形态",
+      "moveToCast": "",
+      "scenario": "需切至输出形态并单独设置方案；按自身密偶等阶选对应纯连招码（密偶优先级：黄金树灵 ＞ 丑戏谢幕 ＞ 记录·放逐 ＞ 幽魂索命）。",
+      "version": "观众 11.00｜输出形态｜PVE 副本",
+      "updated": "2026年12月19日更新｜12月20日校准",
+      "loadout": {
+        "skills": [
+          "洞察",
+          "震慑",
+          "梦境编织",
+          "精神瘟疫"
+        ],
+        "connection": "戏法表演",
+        "marionette": "黄金树灵(夫人/西尔维娅) ＞ 丑戏谢幕 ＞ 记录·放逐 ＞ 幽魂索命",
+        "artifacts": [
+          "攻：蠕动的饥饿/公证书/幸运草",
+          "防：荣耀之证",
+          "特：月冕2 ＞ 神灯2 ＞ 月冕3"
+        ]
+      },
+      "codes": [
+        {
+          "key": "spirit",
+          "importType": "combo",
+          "label": "夫人 / 西尔维娅（黄金树灵）",
+          "importPath": "一键辅助配置 → 导入",
+          "code": "[[4deeUI0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfjKe1vZath1r7F8b1eXMue000000]]"
+        },
+        {
+          "key": "clown",
+          "importType": "combo",
+          "label": "丑戏谢幕 / 记录·放逐",
+          "importPath": "一键辅助配置 → 导入",
+          "code": "[[0i0hWP0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfjKe1b8TX31r7F8b1eXMud000000]]"
+        },
+        {
+          "key": "preset",
+          "importType": "preset",
+          "label": "全套分享码（密偶按实际等阶调整）",
+          "importPath": "技能 → 我的方案 → 分享键 → 方案共享 → 方案导入",
+          "overwriteWarning": true,
+          "code": "[[3FaVWv0000002XpQU32eEqKt3HFYwq0Kmyt12T3e8O2hYHk605uJVY0NcYoy2homoI05t30w0KDNGC2hjHlW05ovzo04Yq7S008kPV3ltVIW2ggO2p3orRHg3hNh9Y3l6m6v1RcVtW4PPN9Y2kxgr84FU2DV1Raw0w3l6mC72ggCFD0HgIcI4QpzQ51RdfbN02JgQb1qFibL41n1tp2OMEJ128AruQ1Qzdbx04AHHH28AruQ1TGQz31zmMfC37JDFc1viAP81mcRWc38Rbls1viAPA1mdoWz0NLwBu0C0OOJ01mgMU1CF3Pd22WELp20CspP1CF3Pd22WEU525rsJt2fHNG62gyGPp2gLfer1ovACd21F3XB1qgP0D1ovACd21FbdK1mcYWD0azEbB2fHVHn0H2l3S2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hbBo12foeFD03PcMk37JDFc1viAP81mcRWb38Rbls1viAPA1mdoWz3lusax1numm20C0OOJ01mgMU1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ow0c2fHNG62gyGPp2gLfer1ovACd21F3XB1qgP0D1ovACd21FbdK1mcYWD0azIav2fHVHn0H2l3S2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hxBib2foeF703PcMk37JDFc1viAP81mcRWb38Rbls1viAPA1mdoWz3lusap3PpaYk0C0OOJ01mgMU1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ovjW2fHNG62gyGPp2gLfer1ovACd21F3XB1qgP0D1ovACd21FbdK1mcYWD0azEbB2fHVHn0H2l3S2OMEJ128AruQ1Qzdbx031sl128AruQ1TGQz31zqlNp2foeFD03PcMk37JDFc1viAP81mcRWb38Rbls1viAPA1mdoWz3lusap2gPlkQ0C0OOJ01mgMU1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ovzo2fHNG62gyGPp2gLfer1ovACd21F3XB1qgP0D1ovACd21FbdK1mcYWD0b1NnF2fHVHn0H2l3S2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2howFd2foeFD03PcMk37JDFc1viAP81mcRWb38Rbls1viAPA1mdoWz3lusap3PpaYk0C0OOJ01mgMU1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ovjW2fHNG62gyGPp2gLfer1ovACd21F3XB1qgg3F1ovACd21FbdK1mcMAT2fHVHn0H2l3S2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2d7SPR2foeFD03PdML01qmm90fuBi34H7XlI1ZxEcQ2hvFik4HNiDx2TvVgm2feEst4EwEfk3NUDY43CHCOf0DEFLC2hvFik0FDCiX3lu8qK1GM72u000000]]"
+        }
+      ],
+      "note": "来自【萧逸（诡秘之主）】11.00 方案；切输出形态后单独设方案再导入。"
+    }
+  ]
+}

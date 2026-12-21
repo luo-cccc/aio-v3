@@ -201,10 +201,20 @@ export function validateSiteModel(siteModel) {
   // Validate combo branches & combos
   const allBranchIds = new Set();
   const branchSetsByClass = new Map();
-  for (const [classId, comboGroup] of [
-    ["demoness", demoness?.combos],
-    ["singer", singer?.combos],
-  ]) {
+  const comboGroupEntries = Array.isArray(siteModel.comboGroups) && siteModel.comboGroups.length
+    ? siteModel.comboGroups.map((entry) => [entry.id, entry.group])
+    : [
+        ["demoness", demoness?.combos],
+        ["spectator", siteModel.spectator?.combos],
+        ["singer", singer?.combos],
+      ].filter(([, group]) => Boolean(group));
+  for (const [classId, comboGroup] of comboGroupEntries) {
+    if (comboGroup?.attribution?.douyinUrl) {
+      requireHttpsUrl(comboGroup.attribution.douyinUrl, `${classId} attribution.douyinUrl`);
+    }
+    if (comboGroup?.attribution?.sourceUrl) {
+      requireHttpsUrl(comboGroup.attribution.sourceUrl, `${classId} attribution.sourceUrl`);
+    }
     const classBranches = new Set();
     for (const branch of comboGroup?.branches || []) {
       if (!branch?.id || allBranchIds.has(branch.id)) {
@@ -245,6 +255,22 @@ export function validateSiteModel(siteModel) {
 
     if (combo.code && !/^\[\[[A-Za-z0-9]+\]\]$/.test(combo.code)) {
       throw new Error(`Invalid combo code format: ${combo.id}`);
+    }
+    if (Array.isArray(combo.codeEntries)) {
+      const seenKeys = new Set();
+      for (const entry of combo.codeEntries) {
+        const key = String(entry?.key || "").trim();
+        if (!key || !/^[a-z0-9_-]+$/i.test(key) || seenKeys.has(key)) {
+          throw new Error(`Invalid or duplicate codeEntries key '${key}' in combo: ${combo.id}`);
+        }
+        seenKeys.add(key);
+        if (entry.importType !== "combo" && entry.importType !== "preset") {
+          throw new Error(`Invalid codeEntries importType '${entry.importType}' in combo: ${combo.id}`);
+        }
+        if (entry.code && !/^\[\[[A-Za-z0-9]+\]\]$/.test(entry.code)) {
+          throw new Error(`Invalid combo code format in ${combo.id}.${key}`);
+        }
+      }
     }
   }
 
@@ -716,7 +742,10 @@ export function validateBudgets({ pages, bundle, assets }) {
       checkGzip("index.html", page.html, BUDGETS.indexHtmlGzipBytes);
     } else if (page.path === "mechanics.html") {
       checkRaw("mechanics.html", page.html, BUDGETS.mechanicsHtmlRawBytes);
-    } else if (["gvg.html", "pve.html", "combos.html", "calculator.html", "singer.html"].includes(page.path)) {
+    } else if (page.path === "combos.html") {
+      checkRaw("combos.html", page.html, BUDGETS.combosHtmlRawBytes);
+      checkGzip("combos.html", page.html, BUDGETS.combosHtmlGzipBytes);
+    } else if (["gvg.html", "pve.html", "calculator.html", "singer.html"].includes(page.path)) {
       checkRaw(page.path, page.html, BUDGETS.innerPageHtmlRawBytes);
     }
   }
@@ -1010,7 +1039,7 @@ export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, 
     validateLegacySingerAnchors(pageMap, idsByPage);
   }
 
-  // Verify Singer legacy combo codes and #combo-* anchors are preserved verbatim
+  // Verify Singer legacy combo codes and all combo #combo-* anchors & verbatim codes are preserved
   const combosHtml = pageMap.get("combos.html");
   const combosIds = idsByPage.get("combos.html");
   const singerHtml = pageMap.get("singer.html");
@@ -1025,6 +1054,19 @@ export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, 
     }
     if (!combosIds.has(`combo-${combo.id}`)) {
       throw new Error(`combos.html is missing legacy anchor id="combo-${combo.id}"`);
+    }
+  }
+  for (const combo of siteModel.allCombos || []) {
+    if (!combosIds.has(`combo-${combo.id}`)) {
+      throw new Error(`combos.html is missing combo anchor id="combo-${combo.id}"`);
+    }
+    const entries = Array.isArray(combo.codeEntries) && combo.codeEntries.length
+      ? combo.codeEntries
+      : combo.code ? [{ key: "main", code: combo.code }] : [];
+    for (const entry of entries) {
+      if (entry.code && !combosHtml.includes(entry.code)) {
+        throw new Error(`combos.html is missing verbatim combo code: ${combo.id}.${entry.key}`);
+      }
     }
   }
 
@@ -1066,6 +1108,15 @@ export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, 
       }
       if (combo.code && indexed.code !== combo.code) {
         throw new Error(`${bundle.searchIndexFile || "search-index.json"} altered verbatim Singer combo code: ${combo.id}`);
+      }
+    }
+    for (const combo of siteModel.allCombos || []) {
+      const indexed = comboIndexById.get(combo.id);
+      if (!indexed) {
+        throw new Error(`${bundle.searchIndexFile || "search-index.json"} is missing combo: ${combo.id}`);
+      }
+      if (String(indexed.code || "") !== String(combo.code || "")) {
+        throw new Error(`${bundle.searchIndexFile || "search-index.json"} altered safe combo code: ${combo.id}`);
       }
     }
     for (const banned of [...BANNED_TERMS.global, ...BANNED_TERMS.calculator]) {
@@ -1147,8 +1198,13 @@ export function validateRenderedArtifacts({ pages, bundle, assets, staticFiles, 
       }
     }
     for (const combo of siteModel.allCombos || []) {
-      if (combo.code && !llmsFullTxt.includes(combo.code)) {
-        throw new Error(`llms-full.txt is missing verbatim combo code: ${combo.id}`);
+      const entries = Array.isArray(combo.codeEntries) && combo.codeEntries.length
+        ? combo.codeEntries
+        : combo.code ? [{ key: "main", code: combo.code }] : [];
+      for (const entry of entries) {
+        if (entry.code && !llmsFullTxt.includes(entry.code)) {
+          throw new Error(`llms-full.txt is missing verbatim combo code: ${combo.id}.${entry.key}`);
+        }
       }
     }
     for (const banned of allBannedTerms) {

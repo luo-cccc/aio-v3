@@ -91,6 +91,14 @@ test("searchIndexItems performs NFKC normalization and weighted Chinese multi-te
   assert.equal(skillResults[0].id, "sk-torment-whip");
   assert.equal(skillResults[0].url, "mechanics.html#sk-torment-whip");
 
+  // Spectator combo queries: pure code indexed safely, preset-only 33 has empty code
+  const spectatorPve = searchIndexItems(index.data, "观众 狒狒助阵", { type: "combo" });
+  assert.equal(spectatorPve[0]?.id, "spectator-pve-heal");
+  assert.equal(spectatorPve[0]?.code, model.byId.combos.get("spectator-pve-heal").code);
+  const spectator33 = searchIndexItems(index.data, "观众 33", { type: "combo" });
+  assert.equal(spectator33[0]?.id, "spectator-33-heal");
+  assert.equal(spectator33[0]?.code, "", "preset-only Spectator scenario must not leak destructive code into search-index");
+
   // Calculator dungeon keyword surfaces PVE tool entry
   const calcResults = searchIndexItems(index.data, "圣典 计算器");
   assert.ok(calcResults.some((r) => r.type === "tool" && r.url === "calculator.html?mode=pve"));
@@ -280,14 +288,25 @@ test("sitemap per-page lastmod, llms.txt, llms-full.txt, feed.xml, and robots.tx
     assert.ok(llmsTxt.includes(`combos.html#combo-${combo.id}`), `llms.txt missing combo deep link ${combo.id}`);
   }
 
-  // 3. llms-full.txt clean Markdown, zero HTML tags, all 6 verbatim combo codes & 34 Singer anchors
+  // 3. llms-full.txt clean Markdown, zero HTML tags, all verbatim combo codes (including multi-code entries) & 34 Singer anchors
   const llmsFullTxt = staticMap.get("llms-full.txt");
   assert.ok(llmsFullTxt);
   assert.equal(llmsFullTxt, buildLlmsFullTxt(siteModel, { siteUrl: siteModel.site.siteUrl, buildDate }));
   assert.ok(!/<\/?[a-z][a-z0-9:-]*(?:\s+[^>]*)?>/i.test(llmsFullTxt), "llms-full.txt must contain zero HTML tags");
   for (const combo of siteModel.allCombos) {
-    assert.ok(llmsFullTxt.includes(combo.code), `llms-full.txt missing verbatim combo code ${combo.id}`);
+    const entries = Array.isArray(combo.codeEntries) && combo.codeEntries.length
+      ? combo.codeEntries
+      : combo.code ? [{ key: "main", code: combo.code }] : [];
+    for (const entry of entries) {
+      if (entry.code) {
+        assert.ok(llmsFullTxt.includes(entry.code), `llms-full.txt missing verbatim combo code ${combo.id}.${entry.key}`);
+      }
+    }
   }
+  assert.ok(llmsTxt.includes("（观众）"), "llms.txt must label Spectator combos as （观众）");
+  assert.ok(!llmsTxt.includes("观众副本治疗｜萧逸方案](https://zephyr-eyes.com/combos.html#combo-spectator-pve-heal)（歌颂者）"));
+  assert.ok(llmsFullTxt.includes("观众途径导入前必看与战斗设置"));
+  assert.ok(llmsFullTxt.includes("https://v.douyin.com/N8-XyPcy0PI/"));
   for (const guide of siteModel.allGuides) {
     assert.ok(llmsFullTxt.includes(`https://zephyr-eyes.com/${guide.url}`), `llms-full.txt missing guide URL ${guide.url}`);
   }

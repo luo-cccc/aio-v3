@@ -2,6 +2,10 @@
 
 ### 2026-12-21
 
+- **新增观众途径一键连招码栏目（`combos.html#spectator-combos`）**：
+  - 新增 `content/spectator/combos.json`（与 `scripts/lib/content.mjs` 多途径注册表 `COMBO_PATHWAYS`），完整收录「萧逸（诡秘之主）· 抖音 `68028403265`（<https://v.douyin.com/N8-XyPcy0PI/>）」《观众一键连招大全 11.00》共 **5 套实战场景、11 组原样 `[[...]]` 导入码**（均通过 SHA-256 逐字节校验），附原飞书文档出处链接与观众 S2 计算器直达入口。
+  - 采用「阻力与风险成正比」双层场景卡：6 组安全纯连招码直接按密偶变体堆叠 1 键复制，5 组全套分享码收纳于琥珀色预警 `<details>` 折叠区（仅无独立纯码的 33 进阶版默认展开），搭配吸顶途径跳转条 `.combos-subnav`、默认折叠的「导前必看」2×2 设置与队伍栏 `X` 解锁指南，以及局部作用域星界湛蓝配色（`#2b5f8f` / `#78b7eb`，0 B 新增至 `core.css` / `core.js`）。
+  - 静态搜索索引仅收录安全的纯连招码（33 进阶版 `code: ""` 防误抄），`llms.txt` / `llms-full.txt` 自动按途径标识 `（观众）` 并完整输出 11 组原样导入码与导前必看；`combos.html` 设定独立预算 `80 KB raw / 18 KB gz`；首页 Act II 连招帘墙计数更新并在 Act III 新增观众直达桥接条。
 - **新增魔女近战「杀机」鞭挞霸体流 GVG 实测攻略**：
   - 新增 `content/demoness/gvg/demoness-s2-melee-whip-gvg.md`（生成 `guide-demoness-s2-melee-whip-gvg.html`，`order: 2`，老洛第一人称实测口吻），梳理下 `隐匿` 换 `痛苦鞭挞` 的 4 格装配、预叠霸体与减伤防 `蛛丝` 二段进场被控的 6 步循环、木桩爆发参考（标明 PVE 对怪黑焰翻倍差异）以及四方实测手感；原 12 月 17 日近战机制篇 `demoness-s2-melee-gvg.md` 顺延至 `order: 3`。
   - 新增 8 张 2K 去字幕、去公屏聊天与账号 ID 并叠加全站双层水印（斜向淡底 + 左下角曜石角标）的 WebP 配图（`demoness-melee-whip-*.webp`，合计 `985,732 B`）；全站扩展至 **19 页、104 项引用资产、3 篇魔女攻略、`sitemap.xml` 16 URL 与 39 项搜索索引**。

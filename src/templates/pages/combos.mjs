@@ -1,4 +1,4 @@
-import { icon } from "../icons.mjs";
+import { icon, renderIconSprite } from "../icons.mjs";
 import { asArray, escapeAttr, escapeHtml, getComboItems } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
 import { renderComboCard } from "../partials/combo-card.mjs";
@@ -10,9 +10,10 @@ import {
 
 const COMBO_FILTER_TAGS = ["全部", "PVP", "PVE", "GVG"];
 const DEMONESS_FILTER_TAGS = ["全部", "GVG", "PVE", "近战杀机", "远程灾厄"];
+const SPECTATOR_FILTER_TAGS = ["全部", "治疗形态", "输出形态", "PVE", "GVG", "PVP"];
 
 export function renderCombosPage(siteModel, buildMeta) {
-  const { site, demoness, singer, byId, graph } = siteModel;
+  const { site, demoness, spectator, singer, byId, graph } = siteModel;
   const guideMap =
     byId?.guides instanceof Map
       ? byId.guides
@@ -23,6 +24,15 @@ export function renderCombosPage(siteModel, buildMeta) {
     demoness?.combos?.notice || "S2 魔女实测一键连招码持续更新，点击直接复制导入游戏。";
   const demonessBranches = asArray(demoness?.combos?.branches);
   const demonessItems = getComboItems(demoness?.combos);
+
+  const spectatorBranches = asArray(spectator?.combos?.branches);
+  const spectatorItems = getComboItems(spectator?.combos);
+  const spectatorAttr = spectator?.combos?.attribution || null;
+  const spectatorPrep = spectator?.combos?.prepGuide || null;
+  const spectatorCodeCount = spectatorItems.reduce(
+    (sum, c) => sum + asArray(c.codeEntries).filter((e) => Boolean(e?.code)).length,
+    0,
+  );
 
   const singerBranches = asArray(singer?.combos?.branches);
   const singerItems = getComboItems(singer?.combos);
@@ -41,7 +51,7 @@ export function renderCombosPage(siteModel, buildMeta) {
           <h3 class="combo-branch__title" id="branch-title-${escapeAttr(branch.id)}">${escapeHtml(branch.title)}</h3>
           ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
         </div>
-        <div class="combo-ledger">${items.map((c, idx) => renderComboCard(c, { theme: "demoness", guideMap, guidesByComboId, index: idx, headingTag: "h4" })).join("")}</div>
+        <div class="combo-ledger">${items.map((c, idx) => renderComboCard(c, { theme: "demoness", guideMap, guidesByComboId, index: idx, headingTag: "h4", useSprite: true })).join("")}</div>
       </div>`;
     })
     .join("");
@@ -94,6 +104,106 @@ export function renderCombosPage(siteModel, buildMeta) {
         </div>
       </section>`;
 
+  const presentSpectatorTags = new Set(
+    spectatorItems.flatMap((c) => asArray(c.tags).map((t) => String(t).trim()).filter(Boolean)),
+  );
+  const spectatorFilterButtons = SPECTATOR_FILTER_TAGS.filter(
+    (tag, idx) => idx === 0 || presentSpectatorTags.has(tag),
+  )
+    .map((tag, idx) => {
+      const pressed = idx === 0 ? "true" : "false";
+      return `<button type="button" class="filter-btn" data-filter-tag="${escapeAttr(tag)}" aria-pressed="${pressed}">${escapeHtml(tag)}</button>`;
+    })
+    .join("");
+
+  const spectatorBranchHtml = spectatorBranches
+    .map((branch) => {
+      const items = spectatorItems.filter((c) => (c.branch || c.branchId) === branch.id);
+      if (!items.length) return "";
+      return `<div class="combo-branch" id="branch-${escapeAttr(branch.id)}" data-filter-branch>
+        <div class="combo-branch__head">
+          <h3 class="combo-branch__title" id="branch-title-${escapeAttr(branch.id)}">${escapeHtml(branch.title)}</h3>
+          ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
+        </div>
+        <div class="combo-ledger">${items.map((c, idx) => renderComboCard(c, { theme: "spectator", guideMap, guidesByComboId, index: idx, headingTag: "h4", useSprite: true })).join("")}</div>
+      </div>`;
+    })
+    .join("");
+
+  const spectatorPrepHtml =
+    spectatorPrep && asArray(spectatorPrep.items).length
+      ? `<details class="spectator-prep">
+          <summary class="spectator-prep__summary">
+            ${icon("alert", "spectator-prep__icon")}
+            <span class="spectator-prep__summary-text"><strong>导前必看</strong>：${escapeHtml(spectatorPrep.summary || "导入前请先切换对应形态并核对战斗设置。")}</span>
+            <span class="spectator-prep__toggle">
+              <span>展开设置与解锁说明</span>
+              ${icon("chevronDown", "spectator-prep__chevron")}
+            </span>
+          </summary>
+          <div class="spectator-prep__body">
+            <ul class="spectator-prep__grid" role="list">
+              ${asArray(spectatorPrep.items)
+                .map(
+                  (item) => `<li class="spectator-prep__item">
+                    <h3 class="spectator-prep__item-title">${escapeHtml(item.title || "")}</h3>
+                    <p class="spectator-prep__item-text">${escapeHtml(item.text || "")}</p>
+                  </li>`,
+                )
+                .join("")}
+            </ul>
+          </div>
+        </details>`
+      : "";
+
+  const spectatorAttributionLinks = [
+    spectatorAttr?.douyinUrl
+      ? `<a class="spectator-attr-link" href="${escapeAttr(spectatorAttr.douyinUrl)}" target="_blank" rel="noopener noreferrer">抖音主页（${escapeHtml(spectatorAttr.douyinId || "萧逸")}）↗</a>`
+      : "",
+    spectatorAttr?.sourceUrl
+      ? `<a class="spectator-attr-link" href="${escapeAttr(spectatorAttr.sourceUrl)}" target="_blank" rel="noopener noreferrer">原飞书文档 ↗</a>`
+      : "",
+    `<a class="spectator-attr-link" href="calculator.html?mode=pve&amp;pathway=spectator">观众 S2 计算器 →</a>`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const spectatorSectionHtml = spectatorItems.length
+    ? `<section class="stage-band stage-band--spectator" id="spectator-combos" data-pathway="spectator" aria-labelledby="spectator-combos-heading" data-filter-scope data-filter-unit="套方案">
+        <div class="container">
+          <div class="band-head band-head--split">
+            <div>
+              <h2 class="band-title" id="spectator-combos-heading">观众一键连招库</h2>
+              <p class="band-lead">收录 ${escapeHtml(spectatorAttr?.author || "萧逸")} 11.00 方案，共 <span class="tabular-nums">${spectatorItems.length}</span> 套场景 <span class="tabular-nums">${spectatorCodeCount}</span> 组导入码（含纯连招码与全套分享码）。${spectatorAttributionLinks ? `<span class="spectator-attr-sep"> · </span>${spectatorAttributionLinks}` : ""}</p>
+            </div>
+            <div class="filter-toolbar">
+              <div class="filter-bar" role="group" aria-label="按形态或玩法筛选观众连招码" data-filter-group>
+                ${spectatorFilterButtons}
+              </div>
+              <label class="filter-search-wrap">
+                ${icon("search", "filter-search__icon")}
+                <span class="sr-only">搜索观众连招码</span>
+                <input type="search" id="spectator-combo-search" name="spectatorComboSearch" class="filter-search" data-filter-search placeholder="搜索场景、密偶、技能或封印物…" />
+              </label>
+            </div>
+          </div>
+
+          ${spectatorPrepHtml}
+
+          <p class="filter-status" data-filter-status role="status" aria-live="polite">当前显示全部 ${spectatorItems.length} 套方案</p>
+
+          <div class="combo-archive-list" data-guide-list>
+            ${spectatorBranchHtml}
+          </div>
+
+          <div class="filter-empty" data-filter-empty hidden>
+            <p class="filter-empty__text">没有找到匹配的观众连招方案，可点击重置恢复全部 ${spectatorItems.length} 套方案。</p>
+            <button type="button" class="btn-outline btn-outline--sm" data-filter-reset>重置筛选条件</button>
+          </div>
+        </div>
+      </section>`
+    : "";
+
   const filterButtons = COMBO_FILTER_TAGS.map((tag, idx) => {
     const pressed = idx === 0 ? "true" : "false";
     return `<button type="button" class="filter-btn" data-filter-tag="${escapeAttr(tag)}" aria-pressed="${pressed}">${escapeHtml(tag)}</button>`;
@@ -109,14 +219,14 @@ export function renderCombosPage(siteModel, buildMeta) {
           ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
         </div>
         <div class="combo-ledger">
-          ${items.map((c, idx) => renderComboCard(c, { theme: "singer", guideMap, guidesByComboId, index: idx, headingTag: "h4" })).join("")}
+          ${items.map((c, idx) => renderComboCard(c, { theme: "singer", guideMap, guidesByComboId, index: idx, headingTag: "h4", useSprite: true })).join("")}
         </div>
       </div>`;
     })
     .join("");
 
-  const allComboItems = [...demonessItems, ...singerItems];
-  const combosDescription = `${demonessNotice} 另完整收纳过往歌颂者 ${singerItems.length} 套一键连招码。`;
+  const allComboItems = [...demonessItems, ...spectatorItems, ...singerItems];
+  const combosDescription = `魔女 ${demonessItems.length} 套、观众 ${spectatorItems.length} 套（${spectatorCodeCount} 组纯连招与全套分享码，萧逸 11.00）及歌颂者 ${singerItems.length} 套经典一键连招码。`;
   const collectionLd = buildCollectionJsonLd({
     name: "一键连招码",
     description: combosDescription,
@@ -147,6 +257,7 @@ export function renderCombosPage(siteModel, buildMeta) {
   });
 
   const mainHtml = `
+${renderIconSprite(["copy", "check", "alert", "chevronDown"])}
 <section class="section-cinema-hero section-cinema-hero--compact-ops" data-scroll-hero aria-labelledby="combos-hero-title">
   <div class="section-cinema-hero__bg" aria-hidden="true">
     <img class="section-cinema-hero__img" src="assets/demoness/portal-combo-art.webp" alt="" width="1280" height="720" fetchpriority="high" decoding="async" />
@@ -155,13 +266,13 @@ export function renderCombosPage(siteModel, buildMeta) {
   <canvas class="hero-atmosphere hero-atmosphere--inner" data-hero-atmosphere data-atmosphere-theme="crimson" aria-hidden="true"></canvas>
   <div class="container section-cinema-hero__inner">
     <h1 class="section-hero-title" id="combos-hero-title">一键连招码</h1>
-    <p class="section-hero-sub">${escapeHtml(demonessNotice)}</p>
+    <p class="section-hero-sub">汇总 S2 魔女、观众（萧逸 11.00 治疗 / 输出双形态）与过往歌颂者经典一键连招码，点击即可复制导入。</p>
     <div class="section-hero-meta">
       <span class="meta-tag meta-tag--crimson">
         <span class="meta-dot" aria-hidden="true"></span>
-        <span>${demonessItems.length ? `已上线 ${demonessItems.length} 套魔女连招` : "S2 魔女实测同步"}</span>
+        <span class="tabular-nums">魔女 ${demonessItems.length} · 观众 ${spectatorItems.length} · 歌颂者 ${singerItems.length}</span>
       </span>
-      <span class="section-hero-count tabular-nums">另含歌颂者 ${singerItems.length} 套经典连招</span>
+      <span class="section-hero-count tabular-nums">观众含 ${spectatorCodeCount} 组纯连招与全套码</span>
       <ol class="combo-steps combo-steps--inline" aria-label="3 步导入速览">
         <li class="combo-steps__item"><span class="combo-steps__num tabular-nums">1</span><span>复制连招码</span></li>
         <li class="combo-steps__item"><span class="combo-steps__num tabular-nums">2</span><span>打开一键辅助</span></li>
@@ -172,7 +283,32 @@ export function renderCombosPage(siteModel, buildMeta) {
   </div>
 </section>
 
+<nav class="combos-subnav" aria-label="按途径快速跳转">
+  <div class="container combos-subnav__inner">
+    <div class="combos-subnav__links">
+      <a class="combos-subnav__link combos-subnav__link--demoness" href="#demoness-combos">
+        ${icon("mirrorPrism", "combos-subnav__icon")}
+        <span>魔女</span>
+        <span class="combos-subnav__count tabular-nums">${demonessItems.length}</span>
+      </a>
+      <a class="combos-subnav__link combos-subnav__link--spectator" href="#spectator-combos">
+        ${icon("spectatorEye", "combos-subnav__icon")}
+        <span>观众</span>
+        <span class="combos-subnav__count tabular-nums">${spectatorItems.length}</span>
+      </a>
+      <a class="combos-subnav__link combos-subnav__link--singer" href="#singer-combos-archive">
+        ${icon("sunMark", "combos-subnav__icon")}
+        <span>歌颂者</span>
+        <span class="combos-subnav__count tabular-nums">${singerItems.length}</span>
+      </a>
+    </div>
+    <a class="combos-subnav__calc" href="calculator.html?mode=pve&amp;pathway=spectator">观众属性计算器 →</a>
+  </div>
+</nav>
+
 ${demonessSectionHtml}
+
+${spectatorSectionHtml}
 
 <section class="stage-band stage-band--singer archive-scope combos-archive-band" id="singer-combos-archive" aria-labelledby="singer-combos-heading" data-filter-scope data-filter-unit="套连招">
   <div class="container">
@@ -212,7 +348,7 @@ ${demonessSectionHtml}
     html: renderDocument({
       site,
       title: `一键连招码｜${site?.profile?.name || "老洛MMO"}`,
-      description: `${demonessNotice} 另完整收纳过往歌颂者 ${singerItems.length} 套一键连招码。`,
+      description: combosDescription,
       pageId: "combos",
       activeNav: "combos",
       theme: "demoness",

@@ -121,7 +121,8 @@ Windows 兼容封装：`powershell -ExecutionPolicy Bypass -File .\scripts\build
 | --- | --- | --- |
 | `index.html` | ≤ 58 KB | ≤ 16 KB |
 | `mechanics.html` | ≤ 85 KB | — |
-| 内页 HTML（`gvg`/`pve`/`combos`/`calculator`/`singer`） | ≤ 48 KB | — |
+| `combos.html`（含魔女 / 观众多码 / 歌颂者） | ≤ 80 KB | ≤ 18 KB |
+| 其余内页 HTML（`gvg`/`pve`/`calculator`/`singer`） | ≤ 48 KB | — |
 | `static/core.<hash>.css` | ≤ 98 KB | ≤ 21 KB |
 | `static/page-*.<hash>.css`（`compat` ≤ 4 KB） | ≤ 48 KB | — |
 | `static/core.<hash>.js` | ≤ 24 KB | ≤ 7.5 KB |

@@ -144,7 +144,7 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
             <span class="observatory-exit__title">一键连招库与导入指南</span>
             ${icon("arrowRight", "observatory-exit__arrow")}
           </span>
-          <span class="observatory-exit__desc">查看魔女已实测连招码及歌颂者 5 套经典 PVE / PVP 一键辅助方案</span>
+          <span class="observatory-exit__desc">查看魔女、观众与歌颂者全途径一键辅助连招方案</span>
         </a>
         <a class="observatory-exit" data-sheen href="#dual-compare">
           <span class="observatory-exit__head">

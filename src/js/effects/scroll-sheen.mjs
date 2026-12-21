@@ -68,7 +68,7 @@ export function initHeroScrollParallax(selector = "[data-scroll-hero], .article-
   if (!heroEl) return () => {};
 
   let ticking = false;
-  let heroRange = 1;
+  let heroRange = 0;
   let lastHeroP = "";
 
   const measure = () => {
@@ -78,6 +78,7 @@ export function initHeroScrollParallax(selector = "[data-scroll-hero], .article-
 
   const sync = () => {
     ticking = false;
+    if (heroRange <= 0) measure();
     const val = (isReducedMotion() ? 0 : clamp01((window.scrollY || 0) / heroRange)).toFixed(4);
     if (val !== lastHeroP) {
       heroEl.style.setProperty("--hero-p", val);
@@ -96,15 +97,21 @@ export function initHeroScrollParallax(selector = "[data-scroll-hero], .article-
     requestSync();
   };
 
-  measure();
-  sync();
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
+  if (ro) {
+    ro.observe(heroEl);
+  } else {
+    measure();
+    sync();
+    window.addEventListener("resize", onResize, { passive: true });
+  }
   window.addEventListener("scroll", requestSync, { passive: true });
-  window.addEventListener("resize", onResize, { passive: true });
   const offReduced = onMediaChange(queryMedia("(prefers-reduced-motion: reduce)"), requestSync);
 
   return () => {
     window.removeEventListener("scroll", requestSync);
-    window.removeEventListener("resize", onResize);
+    if (ro) ro.disconnect();
+    else window.removeEventListener("resize", onResize);
     offReduced();
   };
 }

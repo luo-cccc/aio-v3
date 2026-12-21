@@ -1,7 +1,9 @@
 import { gzipSync } from "node:zlib";
 import { DEFAULT_SITE_URL, shortHash } from "./config.mjs";
-import { parseGuideTimestampMs } from "./content.mjs";
+import { COMBO_PATHWAYS, parseGuideTimestampMs } from "./content.mjs";
 import { escapeHtml } from "./markdown.mjs";
+
+const COMBO_PATHWAY_MAP = new Map(COMBO_PATHWAYS.map((item) => [item.id, item]));
 
 export const SITEMAP_EXCLUDED_PAGES = Object.freeze(
   new Set(["videos.html", "about.html", "guides.html"]),
@@ -547,13 +549,29 @@ export function buildSearchIndex(siteModel) {
     });
   }
 
-  // 2. Combos (explicitly includes verbatim `code` for instant 1-click copy)
+  // 2. Combos (explicitly includes safe primary verbatim `code` only; destructive presets stay out of quick-copy)
+  const spectatorAuthor = siteModel.spectator?.combos?.attribution?.author || "";
   for (const combo of siteModel.allCombos || []) {
+    const pathwayMeta = COMBO_PATHWAY_MAP.get(combo.classId);
+    const loadoutParts = combo.loadout
+      ? [
+          ...(Array.isArray(combo.loadout.skills) ? combo.loadout.skills : []),
+          combo.loadout.connection,
+          combo.loadout.marionette,
+          ...(Array.isArray(combo.loadout.artifacts) ? combo.loadout.artifacts : []),
+        ]
+      : [];
+    const variantLabels = Array.isArray(combo.codeEntries)
+      ? combo.codeEntries.map((c) => c.label).filter(Boolean)
+      : [];
     const keywordParts = [
-      combo.classId === "demoness" ? "魔女 连招 一键辅助" : "歌颂者 连招 一键辅助",
+      pathwayMeta?.searchKeywords || `${combo.classId || ""} 连招 一键辅助`,
+      combo.classId === "spectator" ? spectatorAuthor : "",
       combo.branch,
       combo.version,
       combo.note,
+      ...variantLabels,
+      ...loadoutParts,
     ].filter(Boolean);
 
     items.push({
@@ -867,6 +885,12 @@ export function buildLlmsTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildDate 
   ];
   const singerGuides = siteModel?.singer?.guides || [];
   const allCombos = siteModel?.allCombos || [];
+  const totalCodeCount = allCombos.reduce((sum, combo) => {
+    if (Array.isArray(combo.codeEntries) && combo.codeEntries.length) {
+      return sum + combo.codeEntries.filter((e) => Boolean(e?.code)).length;
+    }
+    return sum + (combo.code ? 1 : 0);
+  }, 0);
 
   const lines = [
     `# ${siteName} · 《诡秘之主》攻略站`,
@@ -877,7 +901,7 @@ export function buildLlmsTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildDate 
     "",
     "## 索引与订阅",
     "",
-    `- [完整知识库（llms-full.txt）](${base}/llms-full.txt): 包含全部魔女攻略全文、6 组原样连招码、双流派机制与 20 技能倍率表、S2 计算器参数及 6 篇歌颂者留档索引`,
+    `- [完整知识库（llms-full.txt）](${base}/llms-full.txt): 包含全部魔女攻略全文、${allCombos.length} 套方案（${totalCodeCount} 组原样导入码）、双流派机制与 20 技能倍率表、S2 计算器参数及 6 篇歌颂者留档索引`,
     `- [XML 站点地图（sitemap.xml）](${base}/sitemap.xml): 全部可索引页面及逐页 lastmod 更新日期`,
     `- [RSS 更新订阅（feed.xml）](${base}/feed.xml): 全站攻略最新更新订阅源`,
     "",
@@ -887,7 +911,7 @@ export function buildLlmsTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildDate 
     `- [魔女机制与 20 技能倍率](${base}/mechanics.html): 序列 9→7 演进、「杀机（近战）」「灾厄（远程）」天赋抉择、PvE/PvP 差异与技能台账`,
     `- [魔女 GVG 实战专栏](${base}/gvg.html): S2 团战与单挑配装、双流派对人对比`,
     `- [魔女 PVE 副本专栏](${base}/pve.html): S2 团本与对怪对比`,
-    `- [一键连招码库](${base}/combos.html): 魔女与歌颂者全部一键辅助导入码（共 ${allCombos.length} 组）`,
+    `- [一键连招码库](${base}/combos.html): 魔女、观众与歌颂者全部一键辅助导入码（共 ${allCombos.length} 套方案 / ${totalCodeCount} 组导入码）`,
     `- [S2 属性收益计算器](${base}/calculator.html): 8 个 S2 副本、全 7 途径系数、PVE/PVP 输出与坦度测算及本地导入`,
     `- [歌颂者经典留档](${base}/singer.html): 过往主玩职业 6 篇攻略与 5 组连招完整留档`,
     "",
@@ -903,7 +927,7 @@ export function buildLlmsTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildDate 
 
   lines.push("", "## 一键连招码索引", "");
   for (const combo of allCombos) {
-    const classLabel = combo.classId === "demoness" ? "魔女" : "歌颂者";
+    const classLabel = COMBO_PATHWAY_MAP.get(combo.classId)?.label || combo.classId || "未知途径";
     const desc = String(combo.scenario || combo.note || "").replace(/\s+/g, " ").trim();
     lines.push(`- [${combo.title}](${base}/combos.html#combo-${combo.id})（${classLabel}）: ${desc}`);
   }
@@ -1022,8 +1046,32 @@ export function buildLlmsFullTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildD
   }
 
   lines.push("## 一键辅助连招码全集（原样保留）", "");
+  const spectatorPrep = siteModel?.spectator?.combos?.prepGuide;
+  const spectatorAttr = siteModel?.spectator?.combos?.attribution;
+  if (spectatorPrep) {
+    lines.push("### 观众途径导入前必看与战斗设置", "");
+    if (spectatorAttr?.author) {
+      lines.push(`- 方案来源：${spectatorAttr.author}${spectatorAttr.douyinId ? `（抖音号：${spectatorAttr.douyinId}）` : ""}${spectatorAttr.douyinUrl ? ` · ${spectatorAttr.douyinUrl}` : ""}`);
+    }
+    if (spectatorAttr?.sourceUrl) {
+      lines.push(`- 原始文档：${spectatorAttr.sourceTitle || "飞书云文档"}（${spectatorAttr.sourceUrl}）`);
+    }
+    if (spectatorPrep.summary) {
+      lines.push(`- 核心提醒：${spectatorPrep.summary}`);
+    }
+    for (const item of spectatorPrep.items || []) {
+      lines.push(`- **${item.title}**：${item.text}`);
+    }
+    lines.push("");
+  }
+
   for (const combo of allCombos) {
-    const classLabel = combo.classId === "demoness" ? "魔女" : "歌颂者";
+    const classLabel = COMBO_PATHWAY_MAP.get(combo.classId)?.label || combo.classId || "未知途径";
+    const entries = Array.isArray(combo.codeEntries) && combo.codeEntries.length
+      ? combo.codeEntries
+      : combo.code ? [{ key: "main", importType: "combo", label: "一键连招码", code: combo.code, importPath: "" }] : [];
+    const isMultiOrPreset = entries.length > 1 || entries[0]?.importType === "preset";
+
     lines.push(
       `### ${combo.title}`,
       "",
@@ -1031,14 +1079,28 @@ export function buildLlmsFullTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildD
       `- 职业 / 分支：${classLabel} / ${combo.branch || ""}`,
       ...(combo.version ? [`- 适用版本：${combo.version}`] : []),
       ...(combo.updated ? [`- 更新记录：${combo.updated}`] : []),
+      ...(combo.moveToCast ? [`- 移动到范围内施法：${combo.moveToCast}`] : []),
       ...(combo.scenario ? [`- 适用说明：${combo.scenario}`] : []),
+      ...(combo.loadout
+        ? [
+            `- 配装速览：技能「${(combo.loadout.skills || []).join(" / ")}」｜人脉「${combo.loadout.connection || ""}」｜密偶「${combo.loadout.marionette || ""}」｜封印物「${(combo.loadout.artifacts || []).join(" / ")}」`,
+          ]
+        : []),
       ...(combo.note ? [`- 导入方法：${combo.note}`] : []),
       "",
-      "```text",
-      String(combo.code || ""),
-      "```",
-      "",
     );
+
+    if (isMultiOrPreset) {
+      for (const entry of entries) {
+        if (!entry.code) continue;
+        const typeTag = entry.importType === "preset" ? "全套分享码（警告：会覆盖非凡物质与天赋加点）" : "纯连招码（安全，不改加点）";
+        lines.push(`#### ${entry.label || typeTag}｜${typeTag}`);
+        if (entry.importPath) lines.push(`- 导入路径：${entry.importPath}`);
+        lines.push("", "```text", entry.code, "```", "");
+      }
+    } else {
+      lines.push("```text", String(combo.code || ""), "```", "");
+    }
   }
 
   lines.push("## 魔女（刺客途径）双流派机制与 20 技能倍率台账", "");
