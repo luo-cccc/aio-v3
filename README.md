@@ -31,7 +31,9 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
-### 2026-12-22（新增魔女 PVE 近战连招码、补充 12 月 23 日前【刺客】调整预告提示条）
+### 2026-12-22（新增 12/23 技改 GVG 解读篇与 PVE 近战连招码、补充调整预告提示条）
+
+- 新增 `content/demoness/gvg/demoness-s2-gvg-patch-12-23.md`（生成 `guide-demoness-s2-gvg-patch-12-23.html`，自动置顶于 `gvg.html` 与首页精选战报）及 3 张去隐私区双层水印 WebP 实机证据图（`assets/demoness/demoness-gvg-1223-*.webp`）：实锤【末日印记】可由 `蛛丝 + 镜像绞杀` 双源 `+5 秒` 叠至 18 秒永续、明确停高频切人挂 1 层疫病与黑焰不空放原则、沿用 `PVP-远手动鞭` 并同步修正 `demoness-s2-gvg-12-20.md` 预告提示与 `mechanics.json` 的 `末日印记` 说明。
 
 - 在 `content/demoness/combos.json` 新增 `demoness-pve-melee`（【暴鲤龙】魔女 PVE 近战「杀机」方案，直达 `combos.html#combo-demoness-pve-melee`），并让 `pve.html` 观察台直链 `combos.html#branch-demoness-pve`；全站连招方案增至 12 套。
 

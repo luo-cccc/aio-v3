@@ -800,21 +800,35 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     LEGACY_SINGER_GUIDE_URLS,
     "All 6 Singer legacy guides must preserve exact chronological order",
   );
-  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-melee-whip-gvg");
+  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-gvg-patch-12-23");
 
   const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
   assert.ok(
     indexHtml.includes('id="featured-dossier-title"') &&
-      indexHtml.includes('href="guide-demoness-s2-melee-whip-gvg.html"'),
-    "Homepage spotlight must auto-select newest guide (demoness-s2-melee-whip-gvg)",
+      indexHtml.includes('href="guide-demoness-s2-gvg-patch-12-23.html"'),
+    "Homepage spotlight must auto-select newest guide (demoness-s2-gvg-patch-12-23)",
   );
   assert.ok(
-    !indexHtml.includes("直抄本篇连招码"),
-    "Homepage Act II must omit 直抄本篇连招码 when featured guide has no direct combo",
+    indexHtml.includes("直抄本篇连招码"),
+    "Homepage Act II must include 直抄本篇连招码 when featured guide links a combo",
+  );
+  assert.equal(
+    (indexHtml.match(/id="combo-code-demoness-gvg-ranged-manual-whip"/g) || []).length,
+    1,
+    "Homepage must keep exactly one canonical combo-code-demoness-gvg-ranged-manual-whip ID",
   );
   assert.ok(
-    indexHtml.includes('id="combo-code-demoness-gvg-ranged-manual-whip"') &&
-      indexHtml.includes("PVP-远手动鞭"),
-    "Homepage Act III must continue showing PVP-远手动鞭 with its canonical code ID",
+    indexHtml.includes("PVP-远手动鞭"),
+    "Homepage Act III must continue showing PVP-远手动鞭",
+  );
+
+  const patchGuideHtml = pages.find((p) => p.path === "guide-demoness-s2-gvg-patch-12-23.html")?.html || "";
+  assert.ok(
+    patchGuideHtml &&
+      patchGuideHtml.includes("demoness-gvg-1223-doom-stack.webp") &&
+      patchGuideHtml.includes("demoness-gvg-1223-blackflame-talent.webp") &&
+      patchGuideHtml.includes("demoness-gvg-1223-auto-meter.webp") &&
+      patchGuideHtml.includes('id="combo-code-demoness-gvg-ranged-manual-whip"'),
+    "New 12/23 patch GVG guide must render all 3 WebP assets and canonical inline combo ID",
   );
 });

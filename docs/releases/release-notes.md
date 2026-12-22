@@ -2,6 +2,11 @@
 
 ### 2026-12-22
 
+- **新增魔女 12月23日 技改 GVG 实战解读与实机机制实锤攻略（`demoness-s2-gvg-patch-12-23`）**：
+  - 新增 `content/demoness/gvg/demoness-s2-gvg-patch-12-23.md`（生成 `guide-demoness-s2-gvg-patch-12-23.html`，`publishedAt: 2026-12-22 12:00`，自动置顶于 `gvg.html` 与首页 `#guide-hub`），围绕 12 月 23 日前【刺客】8 项调整预告拆解 GVG 影响，零编造未实装倍率；重点实锤【末日印记】可由 `2 蛛丝` + `Q 镜像绞杀` 双源 `+5 秒` 叠加至 `00:18` 永续、解释停高频切人挂 1 层疫病与黑焰绝不空放原因、给出 0.25 秒精度 6 轮 `1 蛊惑` vs `黑焰印记` 对照表并内嵌 `PVP-远手动鞭`。
+  - 新增 3 张去世界聊天 / 账号 ID 并叠加全站双层水印的 WebP 实机证据图（`demoness-gvg-1223-doom-stack.webp`、`demoness-gvg-1223-auto-meter.webp`、`demoness-gvg-1223-blackflame-talent.webp`）。
+  - 同步修正 `demoness-s2-gvg-12-20.md` 预告栏中「预计转向黑焰 → 蛊惑」的偏草率表述并链至新篇，在 `content/demoness/mechanics.json` 的 `末日印记` 条目补注双源 `+5 秒` 叠加实测结论，并更新仓库回归断言。
+
 - **新增魔女 PVE 近战一键连招码（`demoness-pve-melee`）**：
   - 在 `content/demoness/combos.json` 的 `demoness-pve` 分支录入【暴鲤龙】方案「魔女 PVE 近战连招码」（标签：`PVE` / `近战杀机`，原样导入码 `[[...]]` 涵盖暗影突袭、人脉技能、秘偶技能、镜子替身等），保持 `demoness-gvg-ranged-manual-whip` 位于首位以兼容首页战术军械舱；全站连招方案增至 **12 套**。
   - `pve.html` 观察台第二入口改为直链 `combos.html#branch-demoness-pve`，并补充仓库与搜索索引回归断言。

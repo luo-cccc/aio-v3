@@ -8,7 +8,7 @@ import { sortGuides } from "../../../scripts/lib/content.mjs";
 import { buildCalculatorHref } from "../../../scripts/lib/markdown.mjs";
 import { buildSeoHeadMeta, buildSiteJsonLd } from "../../../scripts/lib/search-seo.mjs";
 
-const HOME_SECONDARY_GUIDE_LIMIT = 3;
+const HOME_SECONDARY_GUIDE_LIMIT = 2;
 
 const SANCTUARY_SUN_ETCH_SVG = `<svg class="sanctuary-sun-etch" viewBox="0 0 240 240" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true" focusable="false">
   <circle cx="120" cy="120" r="88"></circle>
