@@ -181,16 +181,24 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
 
   const dualCompare = section.dualCompare || null;
   const targetDiffs = asArray(section.targetDiffs);
+  const upcomingPatch = demoness?.mechanics?.upcomingPatch || null;
+  const patchItems = asArray(upcomingPatch?.items);
+  const patchBannerCopy = isGvg
+    ? `灾厄分支与痛苦鞭挞 / 蛊惑 ${patchItems.length} 项重调（预计最晚 12月23日前生效）；当前攻略保留现行实装版本，生效后复测更新。`
+    : "【疾病】将新增对怪疫病与溢出增伤被动，痛苦鞭挞与灾厄分支同步重调（预计最晚 12月23日前生效）；当前保留现行实装机制。";
+  const patchBannerHtml = patchItems.length
+    ? `<div class="patch-banner" role="note">${icon("alert", "patch-banner__icon")}<p class="patch-banner__text"><strong>${escapeHtml(upcomingPatch.title)}</strong>：${escapeHtml(patchBannerCopy)}</p><a class="patch-banner__link" href="mechanics.html#upcoming-patch">查看完整 ${patchItems.length} 项预告 →</a></div>`
+    : "";
   const drawerOpenAttr = guides.length === 0 ? " open" : "";
 
   const mechReferenceHtml = `<section class="stage-band stage-band--elevated" id="dual-compare" aria-labelledby="dual-compare-heading">
   <div class="container">
     <details class="mech-drawer"${drawerOpenAttr}>
       <summary class="mech-drawer__summary">
-        <div class="mech-drawer__head">
-          <h2 class="mech-drawer__title" id="dual-compare-heading">${escapeHtml(section.dualCompareTitle || (isGvg ? "对人双流派与底层机制参考" : "对怪双流派与底层机制参考"))}</h2>
-          <p class="mech-drawer__sub">${escapeHtml(section.dualCompareLead || (isGvg ? "按需展开核对对人双流派倍率分工与 4 项环境机制；完整技能表请看技能与机制速查页。" : "展开核对对怪双流派倍率分工、4 项团本机制与底层提醒。"))}</p>
-        </div>
+        <span class="mech-drawer__head">
+          <span class="mech-drawer__title" id="dual-compare-heading">${escapeHtml(section.dualCompareTitle || (isGvg ? "对人双流派与底层机制参考" : "对怪双流派与底层机制参考"))}</span>
+          <span class="mech-drawer__sub">${escapeHtml(section.dualCompareLead || (isGvg ? "按需展开核对对人双流派倍率分工与 4 项环境机制；完整技能表请看技能与机制速查页。" : "展开核对对怪双流派倍率分工、4 项团本机制与底层提醒。"))}</span>
+        </span>
         <span class="mech-drawer__toggle">
           <span>${guides.length ? "展开 / 收起机制参考" : "收起 / 展开机制参考"}</span>
           ${icon("chevronDown", "mech-drawer__chevron")}
@@ -348,6 +356,7 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
       <h2 class="band-title" id="section-guides-heading">${escapeHtml(pageTitle)} 实战攻略</h2>
       <p class="band-lead">${guides.length ? "最新实测攻略排在最前，点开直接看打法、封印物选择和一键连招。" : "PVE 攻略实测整理中，可以先用下面的 S2 计算器和对怪机制对照备战。"}</p>
     </div>
+    ${patchBannerHtml}
     ${guideBlockHtml}
   </div>
 </section>

@@ -82,6 +82,7 @@ export function initSurfaceTilt({ maxDeg = 4 } = {}) {
     let h = 1;
     let lastRx = "";
     let lastRy = "";
+    let measured = false;
 
     const measure = () => {
       const r = el.getBoundingClientRect();
@@ -89,6 +90,7 @@ export function initSurfaceTilt({ maxDeg = 4 } = {}) {
       docTop = r.top + (window.scrollY || 0);
       w = Math.max(1, r.width);
       h = Math.max(1, r.height);
+      measured = true;
     };
 
     const ctrl = createDamped2D(
@@ -108,7 +110,6 @@ export function initSurfaceTilt({ maxDeg = 4 } = {}) {
       { lerp: 0.14, eps: 0.02, isEligible: eligible },
     );
 
-    measure();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
     if (ro) ro.observe(el);
     else window.addEventListener("resize", measure, { passive: true });
@@ -118,6 +119,7 @@ export function initSurfaceTilt({ maxDeg = 4 } = {}) {
     };
     const onMove = (e) => {
       if (!eligible() || e.pointerType === "touch") return;
+      if (!measured) measure();
       const nx = clamp(((e.clientX - left) / w - 0.5) * 2, -1, 1);
       const ny = clamp(((e.clientY + (window.scrollY || 0) - docTop) / h - 0.5) * 2, -1, 1);
       ctrl.setTarget(-ny * MAX_DEG, nx * MAX_DEG);

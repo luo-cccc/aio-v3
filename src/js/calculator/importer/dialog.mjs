@@ -374,6 +374,8 @@ function renderImportOcrSection() {
     hasBatches ? "+ 追加截图" : "选择截图（可多选）",
   );
   const fileIn = document.createElement("input");
+  fileIn.id = "calc-import-file";
+  fileIn.name = "calcImportFile";
   fileIn.type = "file";
   fileIn.multiple = true;
   fileIn.className = "calc-sr-only";
@@ -568,6 +570,8 @@ function renderImportDialogReview() {
 
       const row = el("div", `calc-import-row ${it.warn ? "is-warn" : ""}`);
       const cb = document.createElement("input");
+      cb.id = `calc-import-check-${it.key}`;
+      cb.name = `calcImportCheck_${it.key}`;
       cb.type = "checkbox";
       cb.className = "calc-import-check";
       cb.checked = st.checked;
@@ -609,6 +613,8 @@ function renderImportDialogReview() {
       errEl.hidden = true;
 
       const valIn = document.createElement("input");
+      valIn.id = `calc-import-val-${it.key}`;
+      valIn.name = `calcImportVal_${it.key}`;
       valIn.type = "number";
       valIn.className = "calc-input calc-import-row__input tabular-nums";
       valIn.inputMode = FIELD_SPECS[it.key]?.integer ? "numeric" : "decimal";
@@ -793,6 +799,8 @@ function ensureImportDialog(rootEl) {
   pastePane.setAttribute("role", "tabpanel");
   pastePane.setAttribute("aria-labelledby", "calc-import-tab-paste");
   const textarea = document.createElement("textarea");
+  textarea.id = "calc-import-paste-text";
+  textarea.name = "calcImportPasteText";
   textarea.className = "calc-input calc-import-textarea";
   textarea.rows = 5;
   textarea.maxLength = MAX_PASTE_CHARS;

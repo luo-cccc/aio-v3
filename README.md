@@ -31,6 +31,10 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
+### 2026-12-22（补充 12 月 23 日前【刺客】调整预告提示条）
+
+- 在 `content/demoness/mechanics.json` 维护单一数据源 `upcomingPatch`（官方 8 项调整预告，预计最晚 12 月 23 日前生效），并于 `mechanics.html#upcoming-patch`（默认折叠）、`gvg.html`、`pve.html`、`combos.html` 魔女区以及 3 篇现有魔女 GVG 攻略内补充非破坏性琥珀提示条，现行实装倍率与连招码均完整保留，待生效复测后同步更新。
+
 ### 2026-12-21（新增观众途径一键连招码栏目、近战「杀机」鞭挞霸体流 GVG 攻略与全库收口）
 
 - 新增 **观众途径一键连招码栏目**（`content/spectator/combos.json` → `combos.html#spectator-combos`）：收录「萧逸（诡秘之主）· 抖音 `68028403265`（<https://v.douyin.com/N8-XyPcy0PI/>）」11.00 方案全部 **5 套实战场景、11 组原样导入码**（6 组安全纯连招码按密偶变体直接堆叠一键复制；5 组全套分享码以琥珀 `<details>` 折叠预警防止误覆盖天赋与非凡物质，仅无纯码的 33 进阶版默认展开），配吸顶途径跳转条、紧凑可折叠「导前必看」战斗设置与队伍栏 `X` 解锁指南，局部星界湛蓝配色零改动 `core.css`/`core.js`；搜索索引仅收录安全纯连招码，避免快捷弹窗绕过覆盖预警。

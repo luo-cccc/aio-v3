@@ -346,6 +346,23 @@ export function validateSiteModel(siteModel) {
       throw new Error(`Mechanics skill '${skill.id}' requires non-empty categories array.`);
     }
   }
+  if (mechanics.upcomingPatch !== undefined) {
+    const patch = mechanics.upcomingPatch;
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+      throw new Error("Demoness mechanics 'upcomingPatch' must be an object.");
+    }
+    if (!String(patch.title || "").trim() || !String(patch.summary || "").trim()) {
+      throw new Error("Demoness mechanics 'upcomingPatch' requires non-empty title and summary.");
+    }
+    if (!Array.isArray(patch.items) || patch.items.length === 0) {
+      throw new Error("Demoness mechanics 'upcomingPatch' requires non-empty 'items' array.");
+    }
+    for (const item of patch.items) {
+      if (!String(item?.scope || "").trim() || !String(item?.text || "").trim()) {
+        throw new Error("Each 'upcomingPatch.items' entry requires non-empty scope and text.");
+      }
+    }
+  }
 
   // Enforce legacy Singer guide URLs & combo IDs remain intact
   for (const legacyUrl of LEGACY_SINGER_GUIDE_URLS) {

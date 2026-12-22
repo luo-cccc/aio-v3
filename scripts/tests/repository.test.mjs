@@ -598,11 +598,12 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     }
 
     const { readFile } = await import("node:fs/promises");
-    const [indexHtml, mechanicsHtml, gvgHtml, pveHtml, calcHtml, calcJs, dims] = await Promise.all([
+    const [indexHtml, mechanicsHtml, gvgHtml, pveHtml, combosHtml, calcHtml, calcJs, dims] = await Promise.all([
       readFile(join(releaseAbs, "index.html"), "utf8"),
       readFile(join(releaseAbs, "mechanics.html"), "utf8"),
       readFile(join(releaseAbs, "gvg.html"), "utf8"),
       readFile(join(releaseAbs, "pve.html"), "utf8"),
+      readFile(join(releaseAbs, "combos.html"), "utf8"),
       readFile(join(releaseAbs, "calculator.html"), "utf8"),
       readFile(join(releaseAbs, result.bundle.calcJsFile), "utf8"),
       collectAssetImageDimensions(projectRoot),
@@ -618,9 +619,12 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       assert.ok(indexHtml.includes(marker), `index.html missing ${marker}`);
     }
     assert.ok(!indexHtml.includes("<video"), "index.html must not embed dual video theater (belongs to mechanics.html)");
-    for (const marker of ['id="keyart-theater"', 'id="sequence-grimoire"', 'id="clip-theater"', 'id="pvx-matrix"', 'id="skill-ledger"', "<video"]) {
+    for (const marker of ['id="keyart-theater"', 'id="upcoming-patch"', "12月23日前【刺客】调整预告", "547.5%", "409.4%", 'id="sequence-grimoire"', 'id="clip-theater"', 'id="pvx-matrix"', 'id="skill-ledger"', "<video"]) {
       assert.ok(mechanicsHtml.includes(marker), `mechanics.html missing ${marker}`);
     }
+    assert.ok(gvgHtml.includes("mechanics.html#upcoming-patch"), "gvg.html missing upcoming-patch banner link");
+    assert.ok(pveHtml.includes("mechanics.html#upcoming-patch"), "pve.html missing upcoming-patch banner link");
+    assert.ok(combosHtml.includes("mechanics.html#upcoming-patch"), "combos.html missing upcoming-patch banner link");
     assert.ok(gvgHtml.includes('id="section-guides"'), "gvg.html missing #section-guides");
     assert.ok(gvgHtml.includes('id="dual-compare"'), "gvg.html missing #dual-compare");
     assert.ok(

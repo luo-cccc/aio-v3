@@ -307,6 +307,8 @@ test("sitemap per-page lastmod, llms.txt, llms-full.txt, feed.xml, and robots.tx
   assert.ok(!llmsTxt.includes("观众副本治疗｜萧逸方案](https://zephyr-eyes.com/combos.html#combo-spectator-pve-heal)（歌颂者）"));
   assert.ok(llmsFullTxt.includes("观众途径导入前必看与战斗设置"));
   assert.ok(llmsFullTxt.includes("https://v.douyin.com/N8-XyPcy0PI/"));
+  assert.ok(llmsFullTxt.includes("12月23日前【刺客】调整预告"));
+  assert.ok(llmsFullTxt.includes("镜像袭杀"));
   for (const guide of siteModel.allGuides) {
     assert.ok(llmsFullTxt.includes(`https://zephyr-eyes.com/${guide.url}`), `llms-full.txt missing guide URL ${guide.url}`);
   }

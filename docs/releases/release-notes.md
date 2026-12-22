@@ -1,5 +1,15 @@
 # 更新记录
 
+### 2026-12-22
+
+- **新增 12 月 23 日前【刺客】调整预告提示条（保留现行实装数据）**：
+  - 在 `content/demoness/mechanics.json` 新增 `upcomingPatch` 单一数据源，收录官方【刺客】8 项调整预告（远程【镜像绞杀】更名【镜像袭杀】去霸体并由序列 7 增伤、【痛苦鞭挞】移除减益分档并提高基础伤害与目标上限、【蛊惑】上调目标数并在灾厄序列 8 改为挂疫病 / 消耗【黑焰印记】额外附加疫病、序列 6 改为鞭挞 1 秒减疗、序列 5 改由【疫病】触发、【疾病】新增对怪疫病及溢出增伤被动）。
+  - `mechanics.html` 新增默认折叠的琥珀预告框（`#upcoming-patch`）与吸顶导航直达入口；`gvg.html`、`pve.html`、`combos.html` 魔女区添加紧凑提示条并链至 `#upcoming-patch`；3 篇现有魔女 GVG 攻略首屏结论卡后补齐对应影响的 `:::warn` 提示，现行实装倍率、配图与连招码均完整保留；`llms-full.txt` 与 `validateSiteModel` 同步接入。
+- **Chrome DevTools 全仓审查 P1–P2 修复**：
+  - 为全站搜索弹窗输入框（`#site-search-input`）及计算器导入弹窗 4 类表单控件（文件上传、勾选框、数值框、粘贴文本域）补齐 `id` / `name`，并将搜索结果复制按钮 `aria-label` 统一为 `复制连招码：…` 以符合 WCAG 2.5.3。
+  - 消除首屏强制重排：`cinema-motion.mjs` 与 `curtain.mjs` 改为首次交互 / `ResizeObserver` 时懒测量；`tabs.mjs` 的 `syncSlider` 先集中读取几何尺寸再写样式变量；计算器 `mobile-bar.mjs` 改用 `matchMedia("(max-width: 960px)")` 替代每次渲染读取 `window.innerWidth`。
+  - 修复 `gvg.html` / `pve.html` 机制抽屉 `<summary>` 内嵌套 `<h2>` 的 HTML 语义问题（改为保留类名的 `<span>`）。
+
 ### 2026-12-21
 
 - **新增观众途径一键连招码栏目（`combos.html#spectator-combos`）**：

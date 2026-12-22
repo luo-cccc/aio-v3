@@ -1109,6 +1109,21 @@ export function buildLlmsFullTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildD
   if (mechanics.roleplayNote) lines.push(`- 扮演技能说明：${mechanics.roleplayNote}`);
   lines.push("");
 
+  if (Array.isArray(mechanics.upcomingPatch?.items) && mechanics.upcomingPatch.items.length) {
+    const patch = mechanics.upcomingPatch;
+    lines.push(
+      `### ${patch.title}${patch.effectiveBy ? `（${patch.effectiveBy}）` : ""}`,
+      "",
+      patch.summary,
+      "",
+    );
+    patch.items.forEach((item, idx) => {
+      lines.push(`${idx + 1}. **${item.scope}**：${item.text}`);
+    });
+    if (patch.note) lines.push("", patch.note);
+    lines.push("");
+  }
+
   if (Array.isArray(mechanics.progression) && mechanics.progression.length) {
     lines.push("### 序列晋升路线（9 → 8 → 7）", "");
     lines.push("| 序列 | 名称 | 武器 | 解锁方式 | 特点 |");

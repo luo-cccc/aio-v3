@@ -48,6 +48,7 @@ export function initCurtainPortals(root = document) {
       let h = 1;
       let lastX = "";
       let lastY = "";
+      let measured = false;
 
       const measure = () => {
         const r = item.getBoundingClientRect();
@@ -55,6 +56,7 @@ export function initCurtainPortals(root = document) {
         docTop = r.top + (window.scrollY || 0);
         w = Math.max(1, r.width);
         h = Math.max(1, r.height);
+        measured = true;
       };
 
       const ctrl = createDamped2D(
@@ -74,7 +76,6 @@ export function initCurtainPortals(root = document) {
         { lerp: 0.12, eps: 0.002, isEligible: eligible },
       );
 
-      measure();
       const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
       if (ro) ro.observe(item);
       else window.addEventListener("resize", measure, { passive: true });
@@ -91,6 +92,7 @@ export function initCurtainPortals(root = document) {
       };
       const onMove = (e) => {
         if (!eligible() || e.pointerType === "touch") return;
+        if (!measured) measure();
         ctrl.setTarget(
           clamp(((e.clientX - left) / w - 0.5) * 2, -1, 1),
           clamp(((e.clientY + (window.scrollY || 0) - docTop) / h - 0.5) * 2, -1, 1),

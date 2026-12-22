@@ -1,4 +1,4 @@
-import { icon, renderIconSprite } from "../icons.mjs";
+import { icon, iconUse, renderIconSprite } from "../icons.mjs";
 import { asArray, escapeAttr, escapeHtml, getComboItems } from "../escape.mjs";
 import { renderDocument } from "../layout.mjs";
 import { renderComboCard } from "../partials/combo-card.mjs";
@@ -24,6 +24,11 @@ export function renderCombosPage(siteModel, buildMeta) {
     demoness?.combos?.notice || "S2 魔女实测一键连招码持续更新，点击直接复制导入游戏。";
   const demonessBranches = asArray(demoness?.combos?.branches);
   const demonessItems = getComboItems(demoness?.combos);
+  const upcomingPatch = demoness?.mechanics?.upcomingPatch || null;
+  const patchItems = asArray(upcomingPatch?.items);
+  const demonessPatchBannerHtml = patchItems.length
+    ? `<div class="patch-banner" role="note">${iconUse("alert", "patch-banner__icon")}<p class="patch-banner__text"><strong>${escapeHtml(upcomingPatch.title)}</strong>：预计最晚 12月23日前调整灾厄分支与蛊惑 / 黑焰 / 痛苦鞭挞联动；现有魔女连招码对应现行版本，改版生效后实测更新。</p><a class="patch-banner__link" href="mechanics.html#upcoming-patch">查看 ${patchItems.length} 项预告 →</a></div>`
+    : "";
 
   const spectatorBranches = asArray(spectator?.combos?.branches);
   const spectatorItems = getComboItems(spectator?.combos);
@@ -76,6 +81,7 @@ export function renderCombosPage(siteModel, buildMeta) {
             </div>
           </div>
 
+          ${demonessPatchBannerHtml}
           <p class="filter-status" data-filter-status role="status" aria-live="polite">当前显示全部 ${demonessItems.length} 套连招</p>
 
           <div class="combo-archive-list" data-guide-list>

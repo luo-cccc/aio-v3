@@ -574,6 +574,155 @@
     color: var(--ink-primary);
   }
 
+  .mechanics-subnav__link--amber {
+    color: var(--amber-warn);
+  }
+
+  .mechanics-subnav__link--amber:hover {
+    color: var(--ink-primary);
+  }
+
+  /* Upcoming Balance Patch Preview Disclosure (<details id="upcoming-patch">) */
+  .pn-strip {
+    padding: 14px var(--gutter);
+    border-bottom: 1px solid var(--line-hair);
+    background: var(--bg-void);
+  }
+
+  .pn {
+    border: 1px solid var(--amber-line);
+    border-radius: var(--r-ctrl);
+    background: var(--bg-panel);
+    box-shadow: inset 0 1px 0 var(--bevel-top);
+    overflow: hidden;
+    scroll-margin-top: 40px;
+  }
+
+  .pn-sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    min-height: 48px;
+    padding: 11px 16px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--ink-secondary);
+    font-size: var(--t-caption);
+    line-height: 1.55;
+    transition: background-color var(--t-fast) var(--ease-smooth);
+  }
+
+  .pn-sum::-webkit-details-marker {
+    display: none;
+  }
+
+  .pn-sum:hover {
+    background: rgba(27, 31, 46, 0.56);
+  }
+
+  .pn-ic {
+    width: 16px;
+    height: 16px;
+    color: var(--amber-warn);
+    flex-shrink: 0;
+  }
+
+  .pn-txt {
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+
+  .pn-txt strong {
+    color: var(--amber-warn);
+  }
+
+  .pn-tog {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-primary);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .pn-chev {
+    width: 14px;
+    height: 14px;
+    color: var(--amber-warn);
+    transition: transform var(--t-fast) var(--ease-expo);
+  }
+
+  .pn[open] .pn-chev {
+    transform: rotate(180deg);
+  }
+
+  .pn-body {
+    border-top: 1px solid var(--line-hair);
+    background: var(--bg-stage);
+  }
+
+  .pn-list {
+    counter-reset: pn;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: var(--line-hair);
+  }
+
+  .pn-list > li {
+    counter-increment: pn;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 13px 16px;
+    background: var(--bg-panel);
+  }
+
+  .pn-list > li > b {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-primary);
+    font-size: var(--t-label);
+    font-weight: 600;
+  }
+
+  .pn-list > li > b::before {
+    content: counter(pn);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 1px solid var(--amber-line);
+    border-radius: var(--r-sharp);
+    background: var(--amber-soft);
+    color: var(--amber-warn);
+    font-size: var(--t-micro);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .pn-list > li > p {
+    color: var(--ink-secondary);
+    font-size: var(--t-caption);
+    line-height: 1.62;
+  }
+
+  .pn-note {
+    padding: 10px 16px;
+    border-top: 1px solid var(--line-hair);
+    color: var(--ink-muted);
+    font-size: var(--t-micro);
+    line-height: 1.55;
+  }
+
   /* ------------------------------------------------------------------------
      Official 16:9 Keyart Cinema Aperture (--aperture-p) & Lore Architecture
      ------------------------------------------------------------------------ */
@@ -1571,7 +1720,8 @@
     .grimoire-layout,
     .pvx-compare-grid,
     .lore-architecture,
-    .progression-strip {
+    .progression-strip,
+    .pn-list {
       grid-template-columns: minmax(0, 1fr);
     }
 

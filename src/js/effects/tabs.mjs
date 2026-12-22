@@ -38,8 +38,10 @@ export function initSequenceTabs(root = document) {
       const w = tab.offsetWidth || 0;
       const h = tab.offsetHeight || 0;
       if (w <= 0 || h <= 0) return;
-      slider.style.setProperty("--tab-x", `${tab.offsetLeft || 0}px`);
-      slider.style.setProperty("--tab-y", `${tab.offsetTop || 0}px`);
+      const x = tab.offsetLeft || 0;
+      const y = tab.offsetTop || 0;
+      slider.style.setProperty("--tab-x", `${x}px`);
+      slider.style.setProperty("--tab-y", `${y}px`);
       slider.style.setProperty("--tab-w", `${w}px`);
       slider.style.setProperty("--tab-h", `${h}px`);
     };

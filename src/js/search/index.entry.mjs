@@ -91,7 +91,7 @@ export function createSearchController({
 
     if (withCopy && item.type === "combo" && item.code) {
       let fb = null;
-      const btn = h("button", "search-copy-btn", { type: "button", "aria-label": `复制：${item.title}` }, "复制连招码");
+      const btn = h("button", "search-copy-btn", { type: "button", "aria-label": `复制连招码：${item.title}` }, "复制连招码");
       btn.addEventListener("click", async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -188,7 +188,7 @@ export function createSearchController({
     if (dlg?.dataset?.searchMounted === "true") return dlg;
     dlg = document.getElementById("site-search-dialog") || document.body.appendChild(h("dialog", D, { id: "site-search-dialog", closedby: "any", "aria-label": "全站检索" }));
     dlg.classList.add(D);
-    inputEl = h("input", `${D}__input`, { type: "search", placeholder: "搜攻略、连招码、技能倍率或 S2 副本…", autocomplete: "off", spellcheck: "false", "aria-label": "全站搜索关键词" });
+    inputEl = h("input", `${D}__input`, { id: "site-search-input", name: "siteSearch", type: "search", placeholder: "搜攻略、连招码、技能倍率或 S2 副本…", autocomplete: "off", spellcheck: "false", "aria-label": "全站搜索关键词" });
     const closeBtn = h("button", `${D}__close`, { type: "button", "aria-label": "关闭搜索" }, "Esc");
     closeBtn.addEventListener("click", close);
     tabsWrap = h("div", `${D}__tabs`, { role: "group", "aria-label": "按分类筛选" }, ...TABS.map((t) => {

@@ -8,13 +8,21 @@ import { el, fmtInt } from "./dom.mjs";
 export function createMobileBarController(app) {
   let resultsInView = false;
   let lastMobileReady = false;
+  const mobileMql =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 960px)")
+      : null;
+  const isNarrowViewport = () =>
+    mobileMql
+      ? Boolean(mobileMql.matches)
+      : (typeof window !== "undefined" ? window.innerWidth : 1280) <= 960;
 
   function syncMobileBarVisibility() {
     if (!app.dom.mobileBar) return;
     app.dom.mobileBar.hidden =
       !lastMobileReady ||
       resultsInView ||
-      window.innerWidth > 960 ||
+      !isNarrowViewport() ||
       Boolean(app.ui.importDialogOpen);
   }
 
@@ -55,7 +63,11 @@ export function createMobileBarController(app) {
       { threshold: 0.12 },
     );
     obs.observe(app.dom.resultCol);
-    window.addEventListener("resize", syncMobileBarVisibility);
+    if (mobileMql && typeof mobileMql.addEventListener === "function") {
+      mobileMql.addEventListener("change", syncMobileBarVisibility);
+    } else {
+      window.addEventListener("resize", syncMobileBarVisibility);
+    }
   }
 
   return {
