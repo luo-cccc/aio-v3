@@ -2,6 +2,9 @@
 
 ### 2026-12-22
 
+- **更新魔女 GVG 远程一键连招码（`demoness-gvg-ranged-manual-whip`）**：
+  - 将 `content/demoness/combos.json` 中【暴鲤龙】远程「灾厄」方案替换为最新实测导入码（`[[1ks4Js0000002OKbLB1LBl3J2DsCgw1T7cYP1oikri1TLJgh1LOa9w22XN4N22TVQ3000000]]`，涵盖人脉技能、秘偶技能、镜像绞杀、蛛丝等），并同步更新说明与仓库回归断言。
+
 - **新增魔女 12月23日 技改 GVG 实战解读与实机机制实锤攻略（`demoness-s2-gvg-patch-12-23`）**：
   - 新增 `content/demoness/gvg/demoness-s2-gvg-patch-12-23.md`（生成 `guide-demoness-s2-gvg-patch-12-23.html`，`publishedAt: 2026-12-22 12:00`，自动置顶于 `gvg.html` 与首页 `#guide-hub`），围绕 12 月 23 日前【刺客】8 项调整预告拆解 GVG 影响，零编造未实装倍率；重点实锤【末日印记】可由 `2 蛛丝` + `Q 镜像绞杀` 双源 `+5 秒` 叠加至 `00:18` 永续、解释停高频切人挂 1 层疫病与黑焰绝不空放原因、给出 0.25 秒精度 6 轮 `1 蛊惑` vs `黑焰印记` 对照表并内嵌 `PVP-远手动鞭`。
   - 新增 3 张去世界聊天 / 账号 ID 并叠加全站双层水印的 WebP 实机证据图（`demoness-gvg-1223-doom-stack.webp`、`demoness-gvg-1223-auto-meter.webp`、`demoness-gvg-1223-blackflame-talent.webp`）。

@@ -631,6 +631,11 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       combosHtml.includes("[[2WkefO0000002OKbLB1LBl3J2DsBgz2AGeKD1oikri1TL2q31LOa9w22XN4N22TVQ3000000]]"),
       "combos.html missing verbatim Demoness PVE melee combo code",
     );
+    assert.ok(
+      combosHtml.includes("[[1ks4Js0000002OKbLB1LBl3J2DsCgw1T7cYP1oikri1TLJgh1LOa9w22XN4N22TVQ3000000]]") &&
+        indexHtml.includes("[[1ks4Js0000002OKbLB1LBl3J2DsCgw1T7cYP1oikri1TLJgh1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html and index.html missing updated verbatim Demoness GVG ranged combo code",
+    );
     assert.ok(pveHtml.includes('href="combos.html#branch-demoness-pve"'), "pve.html missing direct link to #branch-demoness-pve");
     assert.ok(gvgHtml.includes('id="section-guides"'), "gvg.html missing #section-guides");
     assert.ok(gvgHtml.includes('id="dual-compare"'), "gvg.html missing #dual-compare");
