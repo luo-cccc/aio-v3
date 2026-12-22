@@ -625,6 +625,13 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     assert.ok(gvgHtml.includes("mechanics.html#upcoming-patch"), "gvg.html missing upcoming-patch banner link");
     assert.ok(pveHtml.includes("mechanics.html#upcoming-patch"), "pve.html missing upcoming-patch banner link");
     assert.ok(combosHtml.includes("mechanics.html#upcoming-patch"), "combos.html missing upcoming-patch banner link");
+    assert.ok(combosHtml.includes('id="branch-demoness-pve"'), "combos.html missing #branch-demoness-pve");
+    assert.ok(combosHtml.includes('id="combo-demoness-pve-melee"'), "combos.html missing #combo-demoness-pve-melee");
+    assert.ok(
+      combosHtml.includes("[[2WkefO0000002OKbLB1LBl3J2DsBgz2AGeKD1oikri1TL2q31LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html missing verbatim Demoness PVE melee combo code",
+    );
+    assert.ok(pveHtml.includes('href="combos.html#branch-demoness-pve"'), "pve.html missing direct link to #branch-demoness-pve");
     assert.ok(gvgHtml.includes('id="section-guides"'), "gvg.html missing #section-guides");
     assert.ok(gvgHtml.includes('id="dual-compare"'), "gvg.html missing #dual-compare");
     assert.ok(

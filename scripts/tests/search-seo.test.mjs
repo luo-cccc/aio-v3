@@ -63,6 +63,10 @@ test("buildSearchIndex covers all 4 entity types, preserves verbatim combo codes
   const demonessCombo = comboItems.get("demoness-gvg-ranged-manual-whip");
   assert.ok(demonessCombo);
   assert.equal(demonessCombo.code, model.byId.combos.get("demoness-gvg-ranged-manual-whip").code);
+  const demonessPveMelee = comboItems.get("demoness-pve-melee");
+  assert.ok(demonessPveMelee);
+  assert.equal(demonessPveMelee.code, model.byId.combos.get("demoness-pve-melee").code);
+  assert.equal(demonessPveMelee.url, "combos.html#combo-demoness-pve-melee");
 
   // Skills point to mechanics.html#<skill.id>
   const skillItems = index.data.items.filter((i) => i.type === "skill");
@@ -84,6 +88,9 @@ test("searchIndexItems performs NFKC normalization and weighted Chinese multi-te
   // Fullwidth Latin query matches seamlessly
   const fwResults = searchIndexItems(index.data, "ＧＶＧ 远程 连招");
   assert.ok(fwResults.some((r) => r.type === "combo" && r.id === "demoness-gvg-ranged-manual-whip"));
+
+  const pveMeleeResults = searchIndexItems(index.data, "魔女 PVE 近战");
+  assert.ok(pveMeleeResults.some((r) => r.type === "combo" && r.id === "demoness-pve-melee"));
 
   // Skill query hits mechanics skill item
   const skillResults = searchIndexItems(index.data, "痛苦鞭挞", { type: "skill" });

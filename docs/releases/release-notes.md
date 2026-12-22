@@ -2,6 +2,10 @@
 
 ### 2026-12-22
 
+- **新增魔女 PVE 近战一键连招码（`demoness-pve-melee`）**：
+  - 在 `content/demoness/combos.json` 的 `demoness-pve` 分支录入【暴鲤龙】方案「魔女 PVE 近战连招码」（标签：`PVE` / `近战杀机`，原样导入码 `[[...]]` 涵盖暗影突袭、人脉技能、秘偶技能、镜子替身等），保持 `demoness-gvg-ranged-manual-whip` 位于首位以兼容首页战术军械舱；全站连招方案增至 **12 套**。
+  - `pve.html` 观察台第二入口改为直链 `combos.html#branch-demoness-pve`，并补充仓库与搜索索引回归断言。
+
 - **新增 12 月 23 日前【刺客】调整预告提示条（保留现行实装数据）**：
   - 在 `content/demoness/mechanics.json` 新增 `upcomingPatch` 单一数据源，收录官方【刺客】8 项调整预告（远程【镜像绞杀】更名【镜像袭杀】去霸体并由序列 7 增伤、【痛苦鞭挞】移除减益分档并提高基础伤害与目标上限、【蛊惑】上调目标数并在灾厄序列 8 改为挂疫病 / 消耗【黑焰印记】额外附加疫病、序列 6 改为鞭挞 1 秒减疗、序列 5 改由【疫病】触发、【疾病】新增对怪疫病及溢出增伤被动）。
   - `mechanics.html` 新增默认折叠的琥珀预告框（`#upcoming-patch`）与吸顶导航直达入口；`gvg.html`、`pve.html`、`combos.html` 魔女区添加紧凑提示条并链至 `#upcoming-patch`；3 篇现有魔女 GVG 攻略首屏结论卡后补齐对应影响的 `:::warn` 提示，现行实装倍率、配图与连招码均完整保留；`llms-full.txt` 与 `validateSiteModel` 同步接入。

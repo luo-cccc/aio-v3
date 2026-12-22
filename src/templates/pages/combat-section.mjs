@@ -118,6 +118,9 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
 
     guideBlockHtml = `${featuredCardHtml}${remaining.length ? renderGuideLedger(remaining, { theme: "demoness", graph }) : ""}`;
   } else {
+    const pveCombos = !isGvg
+      ? asArray(demoness?.combos?.items).filter((c) => (c.branch || c.branchId) === "demoness-pve")
+      : [];
     // Obsidian War-Room Observatory empty state (zero fabricated stats, 3 sculpted action exits)
     guideBlockHtml = `<div class="pve-observatory" data-brackets>
       <div class="pve-observatory__head">
@@ -138,13 +141,13 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
           </span>
           <span class="observatory-exit__desc">内置普通童话至圣典下卷 152 级实装防御数据，直接求解破防/穿刺/暴击收益</span>
         </a>
-        <a class="observatory-exit" data-sheen href="combos.html">
+        <a class="observatory-exit" data-sheen href="${pveCombos.length ? "combos.html#branch-demoness-pve" : "combos.html"}">
           <span class="observatory-exit__head">
             ${icon("code", "observatory-exit__icon")}
-            <span class="observatory-exit__title">一键连招库与导入指南</span>
+            <span class="observatory-exit__title">${pveCombos.length ? "魔女 PVE 一键连招码" : "一键连招库与导入指南"}</span>
             ${icon("arrowRight", "observatory-exit__arrow")}
           </span>
-          <span class="observatory-exit__desc">查看魔女、观众与歌颂者全途径一键辅助连招方案</span>
+          <span class="observatory-exit__desc">${pveCombos.length ? `已收录 ${pveCombos.length} 套魔女 PVE 实测连招码（含近战杀机），点击直达一键复制导入` : "查看魔女、观众与歌颂者全途径一键辅助连招方案"}</span>
         </a>
         <a class="observatory-exit" data-sheen href="#dual-compare">
           <span class="observatory-exit__head">

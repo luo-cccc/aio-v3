@@ -31,7 +31,9 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
-### 2026-12-22（补充 12 月 23 日前【刺客】调整预告提示条）
+### 2026-12-22（新增魔女 PVE 近战连招码、补充 12 月 23 日前【刺客】调整预告提示条）
+
+- 在 `content/demoness/combos.json` 新增 `demoness-pve-melee`（【暴鲤龙】魔女 PVE 近战「杀机」方案，直达 `combos.html#combo-demoness-pve-melee`），并让 `pve.html` 观察台直链 `combos.html#branch-demoness-pve`；全站连招方案增至 12 套。
 
 - 在 `content/demoness/mechanics.json` 维护单一数据源 `upcomingPatch`（官方 8 项调整预告，预计最晚 12 月 23 日前生效），并于 `mechanics.html#upcoming-patch`（默认折叠）、`gvg.html`、`pve.html`、`combos.html` 魔女区以及 3 篇现有魔女 GVG 攻略内补充非破坏性琥珀提示条，现行实装倍率与连招码均完整保留，待生效复测后同步更新。
 

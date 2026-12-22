@@ -1,15 +1,15 @@
 {
-  "notice": "S2 魔女实测一键连招码持续更新中：已上线远程「灾厄」GVG 方案（PVP-远手动鞭），近战杀机与 PVE 团本方案将在实测完成后陆续补充。",
+  "notice": "S2 魔女实测一键连招码持续更新中：已上线远程「灾厄」GVG 方案（PVP-远手动鞭）与近战「杀机」PVE 方案，其余分支将在实测完成后陆续补充。",
   "branches": [
     {
       "id": "demoness-gvg",
       "title": "魔女 · GVG 连招码",
-      "description": "开服实测后更新，条目将标注「近战杀机（切后排）」或「远程灾厄（团战总伤）」标签，支持一键复制导入。"
+      "description": "已收录魔女 GVG 实战连招码，标注「近战杀机（切后排）」或「远程灾厄（团战总伤）」标签，支持一键复制导入。"
     },
     {
       "id": "demoness-pve",
       "title": "魔女 · PVE 连招码",
-      "description": "开服实测后更新，条目将标注「近战杀机（贴身爆发）」或「远程灾厄（团本稳轴）」标签，支持一键复制导入。"
+      "description": "已收录魔女 PVE 实战连招码，标注「近战杀机（贴身爆发）」或「远程灾厄（团本稳轴）」标签，支持一键复制导入。"
     }
   ],
   "combos": [
@@ -25,6 +25,18 @@
       "code": "[[3catgN0000002OKbLB1LBl3J2Dothl1k9YMH1oikri1T9Uz51LOa9w22XN4N22TVQ3000000]]",
       "note": "复制该消息，在一键辅助界面右下角点击【导入】，一键使用来自【暴鲤龙】的方案。",
       "guideId": "demoness-s2-gvg-12-20"
+    },
+    {
+      "id": "demoness-pve-melee",
+      "branch": "demoness-pve",
+      "title": "魔女 PVE 近战连招码｜暴鲤龙方案",
+      "tags": ["PVE", "近战杀机"],
+      "status": "最新发布",
+      "scenario": "一键辅助：暗影突袭、人脉技能、秘偶技能、镜子替身等。",
+      "version": "S2 渎神者｜序列 7 女巫｜近战杀机",
+      "updated": "2026年12月22日发布",
+      "code": "[[2WkefO0000002OKbLB1LBl3J2DsBgz2AGeKD1oikri1TL2q31LOa9w22XN4N22TVQ3000000]]",
+      "note": "复制该消息，在一键辅助界面右下角点击【导入】，一键使用来自【暴鲤龙】的方案。"
     }
   ]
 }
