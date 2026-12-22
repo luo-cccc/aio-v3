@@ -1,0 +1,36 @@
+{
+  "notice": "收录【奏鸣丶】占卜家 PVE 一键连招方案（共 2 套，一键辅助界面右下角点击【导入】即可使用）。",
+  "branches": [
+    {
+      "id": "seer-pve",
+      "title": "占卜家 · PVE 连招码",
+      "description": "已收录占卜家 PVE 实战一键辅助连招码（来自【奏鸣丶】方案），支持一键复制导入。"
+    }
+  ],
+  "combos": [
+    {
+      "id": "seer-pve-1",
+      "branch": "seer-pve",
+      "title": "占卜家 PVE 连招码（方案一）｜奏鸣丶方案",
+      "tags": ["PVE", "占卜家"],
+      "status": "最新发布",
+      "scenario": "一键辅助：秘偶技能、秘偶技能、人脉技能、开牌等。",
+      "version": "S2 渎神者｜占卜家｜PVE",
+      "updated": "2026年12月22日发布",
+      "code": "[[0JNBuC0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfkny1dVJeH1r7F8b1eXiTf000000]]",
+      "note": "复制该消息，在一键辅助界面右下角点击【导入】，一键使用来自【奏鸣丶】的方案。"
+    },
+    {
+      "id": "seer-pve-2",
+      "branch": "seer-pve",
+      "title": "占卜家 PVE 连招码（方案二）｜奏鸣丶方案",
+      "tags": ["PVE", "占卜家"],
+      "status": "最新发布",
+      "scenario": "一键辅助：人脉技能、秘偶技能、开牌、命运愚弄等。",
+      "version": "S2 渎神者｜占卜家｜PVE",
+      "updated": "2026年12月22日发布",
+      "code": "[[35NZRk0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfknz1Fd5Nd1r7F8b1eXiTg000000]]",
+      "note": "复制该消息，在一键辅助界面右下角点击【导入】，一键使用来自【奏鸣丶】的方案。"
+    }
+  ]
+}

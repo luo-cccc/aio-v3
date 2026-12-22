@@ -11,9 +11,10 @@ import {
 const COMBO_FILTER_TAGS = ["全部", "PVP", "PVE", "GVG"];
 const DEMONESS_FILTER_TAGS = ["全部", "GVG", "PVE", "近战杀机", "远程灾厄"];
 const SPECTATOR_FILTER_TAGS = ["全部", "治疗形态", "输出形态", "PVE", "GVG", "PVP"];
+const SEER_FILTER_TAGS = ["全部", "PVE", "PVP", "GVG"];
 
 export function renderCombosPage(siteModel, buildMeta) {
-  const { site, demoness, spectator, singer, byId, graph } = siteModel;
+  const { site, demoness, spectator, seer, singer, byId, graph } = siteModel;
   const guideMap =
     byId?.guides instanceof Map
       ? byId.guides
@@ -38,6 +39,9 @@ export function renderCombosPage(siteModel, buildMeta) {
     (sum, c) => sum + asArray(c.codeEntries).filter((e) => Boolean(e?.code)).length,
     0,
   );
+
+  const seerBranches = asArray(seer?.combos?.branches);
+  const seerItems = getComboItems(seer?.combos);
 
   const singerBranches = asArray(singer?.combos?.branches);
   const singerItems = getComboItems(singer?.combos);
@@ -231,8 +235,68 @@ export function renderCombosPage(siteModel, buildMeta) {
     })
     .join("");
 
-  const allComboItems = [...demonessItems, ...spectatorItems, ...singerItems];
-  const combosDescription = `魔女 ${demonessItems.length} 套、观众 ${spectatorItems.length} 套（${spectatorCodeCount} 组纯连招与全套分享码，萧逸 11.00）及歌颂者 ${singerItems.length} 套经典一键连招码。`;
+  const presentSeerTags = new Set(
+    seerItems.flatMap((c) => asArray(c.tags).map((t) => String(t).trim()).filter(Boolean)),
+  );
+  const seerFilterButtons = SEER_FILTER_TAGS.filter(
+    (tag, idx) => idx === 0 || presentSeerTags.has(tag),
+  )
+    .map((tag, idx) => {
+      const pressed = idx === 0 ? "true" : "false";
+      return `<button type="button" class="filter-btn" data-filter-tag="${escapeAttr(tag)}" aria-pressed="${pressed}">${escapeHtml(tag)}</button>`;
+    })
+    .join("");
+
+  const seerBranchHtml = seerBranches
+    .map((branch) => {
+      const items = seerItems.filter((c) => (c.branch || c.branchId) === branch.id);
+      if (!items.length) return "";
+      return `<div class="combo-branch" id="branch-${escapeAttr(branch.id)}" data-filter-branch>
+        <div class="combo-branch__head">
+          <h3 class="combo-branch__title" id="branch-title-${escapeAttr(branch.id)}">${escapeHtml(branch.title)}</h3>
+          ${branch.description ? `<p class="combo-branch__desc">${escapeHtml(branch.description)}</p>` : ""}
+        </div>
+        <div class="combo-ledger">${items.map((c, idx) => renderComboCard(c, { theme: "seer", guideMap, guidesByComboId, index: idx, headingTag: "h4", useSprite: true })).join("")}</div>
+      </div>`;
+    })
+    .join("");
+
+  const seerSectionHtml = seerItems.length
+    ? `<section class="stage-band stage-band--seer" id="seer-combos" data-pathway="seer" aria-labelledby="seer-combos-heading" data-filter-scope data-filter-unit="套连招">
+        <div class="container">
+          <div class="band-head band-head--split">
+            <div>
+              <h2 class="band-title" id="seer-combos-heading">占卜家一键连招库</h2>
+              <p class="band-lead">收录【奏鸣丶】占卜家方案，共 <span class="tabular-nums">${seerItems.length}</span> 套 PVE 连招码。<span class="spectator-attr-sep"> · </span><a class="seer-attr-link" href="calculator.html?mode=pve&amp;pathway=seer">占卜家 S2 计算器 →</a></p>
+            </div>
+            <div class="filter-toolbar">
+              <div class="filter-bar" role="group" aria-label="按玩法筛选占卜家连招码" data-filter-group>
+                ${seerFilterButtons}
+              </div>
+              <label class="filter-search-wrap">
+                ${icon("search", "filter-search__icon")}
+                <span class="sr-only">搜索占卜家连招码</span>
+                <input type="search" id="seer-combo-search" name="seerComboSearch" class="filter-search" data-filter-search placeholder="搜索技能或方案…" />
+              </label>
+            </div>
+          </div>
+
+          <p class="filter-status" data-filter-status role="status" aria-live="polite">当前显示全部 ${seerItems.length} 套连招</p>
+
+          <div class="combo-archive-list" data-guide-list>
+            ${seerBranchHtml}
+          </div>
+
+          <div class="filter-empty" data-filter-empty hidden>
+            <p class="filter-empty__text">没有找到匹配的占卜家连招方案，可点击重置恢复全部 ${seerItems.length} 套连招。</p>
+            <button type="button" class="btn-outline btn-outline--sm" data-filter-reset>重置筛选条件</button>
+          </div>
+        </div>
+      </section>`
+    : "";
+
+  const allComboItems = [...demonessItems, ...spectatorItems, ...seerItems, ...singerItems];
+  const combosDescription = `魔女 ${demonessItems.length} 套、观众 ${spectatorItems.length} 套（${spectatorCodeCount} 组纯连招与全套分享码，萧逸 11.00）、占卜家 ${seerItems.length} 套（奏鸣丶 PVE）及歌颂者 ${singerItems.length} 套经典一键连招码。`;
   const collectionLd = buildCollectionJsonLd({
     name: "一键连招码",
     description: combosDescription,
@@ -272,11 +336,11 @@ ${renderIconSprite(["copy", "check", "alert", "chevronDown"])}
   <canvas class="hero-atmosphere hero-atmosphere--inner" data-hero-atmosphere data-atmosphere-theme="crimson" aria-hidden="true"></canvas>
   <div class="container section-cinema-hero__inner">
     <h1 class="section-hero-title" id="combos-hero-title">一键连招码</h1>
-    <p class="section-hero-sub">汇总 S2 魔女、观众（萧逸 11.00 治疗 / 输出双形态）与过往歌颂者经典一键连招码，点击即可复制导入。</p>
+    <p class="section-hero-sub">汇总 S2 魔女、观众、占卜家与过往歌颂者经典一键连招码，点击即可复制导入。</p>
     <div class="section-hero-meta">
       <span class="meta-tag meta-tag--crimson">
         <span class="meta-dot" aria-hidden="true"></span>
-        <span class="tabular-nums">魔女 ${demonessItems.length} · 观众 ${spectatorItems.length} · 歌颂者 ${singerItems.length}</span>
+        <span class="tabular-nums">魔女 ${demonessItems.length} · 观众 ${spectatorItems.length} · 占卜家 ${seerItems.length} · 歌颂者 ${singerItems.length}</span>
       </span>
       <span class="section-hero-count tabular-nums">观众含 ${spectatorCodeCount} 组纯连招与全套码</span>
       <ol class="combo-steps combo-steps--inline" aria-label="3 步导入速览">
@@ -302,6 +366,11 @@ ${renderIconSprite(["copy", "check", "alert", "chevronDown"])}
         <span>观众</span>
         <span class="combos-subnav__count tabular-nums">${spectatorItems.length}</span>
       </a>
+      <a class="combos-subnav__link combos-subnav__link--seer" href="#seer-combos">
+        ${icon("seerCard", "combos-subnav__icon")}
+        <span>占卜家</span>
+        <span class="combos-subnav__count tabular-nums">${seerItems.length}</span>
+      </a>
       <a class="combos-subnav__link combos-subnav__link--singer" href="#singer-combos-archive">
         ${icon("sunMark", "combos-subnav__icon")}
         <span>歌颂者</span>
@@ -315,6 +384,8 @@ ${renderIconSprite(["copy", "check", "alert", "chevronDown"])}
 ${demonessSectionHtml}
 
 ${spectatorSectionHtml}
+
+${seerSectionHtml}
 
 <section class="stage-band stage-band--singer archive-scope combos-archive-band" id="singer-combos-archive" aria-labelledby="singer-combos-heading" data-filter-scope data-filter-unit="套连招">
   <div class="container">

@@ -106,6 +106,13 @@ test("searchIndexItems performs NFKC normalization and weighted Chinese multi-te
   assert.equal(spectator33[0]?.id, "spectator-33-heal");
   assert.equal(spectator33[0]?.code, "", "preset-only Spectator scenario must not leak destructive code into search-index");
 
+  // Seer combo queries: both verbatim codes indexed safely
+  const seerFool = searchIndexItems(index.data, "占卜家 命运愚弄", { type: "combo" });
+  assert.equal(seerFool[0]?.id, "seer-pve-2");
+  assert.equal(seerFool[0]?.code, model.byId.combos.get("seer-pve-2").code);
+  const seerAll = searchIndexItems(index.data, "占卜家 奏鸣", { type: "combo" });
+  assert.ok(seerAll.some((r) => r.id === "seer-pve-1") && seerAll.some((r) => r.id === "seer-pve-2"));
+
   // Calculator dungeon keyword surfaces PVE tool entry
   const calcResults = searchIndexItems(index.data, "圣典 计算器");
   assert.ok(calcResults.some((r) => r.type === "tool" && r.url === "calculator.html?mode=pve"));
@@ -311,6 +318,7 @@ test("sitemap per-page lastmod, llms.txt, llms-full.txt, feed.xml, and robots.tx
     }
   }
   assert.ok(llmsTxt.includes("（观众）"), "llms.txt must label Spectator combos as （观众）");
+  assert.ok(llmsTxt.includes("（占卜家）"), "llms.txt must label Seer combos as （占卜家）");
   assert.ok(!llmsTxt.includes("观众副本治疗｜萧逸方案](https://zephyr-eyes.com/combos.html#combo-spectator-pve-heal)（歌颂者）"));
   assert.ok(llmsFullTxt.includes("观众途径导入前必看与战斗设置"));
   assert.ok(llmsFullTxt.includes("https://v.douyin.com/N8-XyPcy0PI/"));

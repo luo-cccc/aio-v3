@@ -1153,6 +1153,7 @@
      ------------------------------------------------------------------------ */
   #demoness-combos,
   #spectator-combos,
+  #seer-combos,
   #singer-combos-archive,
   .combo-row {
     scroll-margin-top: calc(var(--header-h-scrolled) + 64px);
@@ -1214,6 +1215,7 @@
 
   .combos-subnav__link--demoness:hover { border-color: var(--crimson-line); }
   .combos-subnav__link--spectator:hover { border-color: rgba(120, 183, 235, 0.42); }
+  .combos-subnav__link--seer:hover { border-color: rgba(169, 150, 232, 0.42); }
   .combos-subnav__link--singer:hover { border-color: var(--gold-line); color: var(--gold-bright); }
 
   .combos-subnav__icon {
@@ -1224,6 +1226,7 @@
 
   .combos-subnav__link--demoness .combos-subnav__icon { color: var(--crimson-text); }
   .combos-subnav__link--spectator .combos-subnav__icon { color: #78b7eb; }
+  .combos-subnav__link--seer .combos-subnav__icon { color: #a996e8; }
   .combos-subnav__link--singer .combos-subnav__icon { color: var(--gold); }
 
   .combos-subnav__count {
@@ -1319,6 +1322,65 @@
   .combo-row--spectator.is-highlighted {
     background: linear-gradient(var(--astral-soft), var(--astral-soft)), var(--bg-panel);
     border-color: var(--astral-line);
+  }
+
+  /* Scoped Seer Column (Nebula Violet; 0 bytes in core.css) */
+  [data-pathway="seer"] {
+    --seer: #5b468c;
+    --seer-hover: #6c55a3;
+    --seer-text: #a996e8;
+    --seer-soft: rgba(91, 70, 140, 0.18);
+    --seer-line: rgba(169, 150, 232, 0.42);
+    --accent: var(--seer);
+    --accent-hover: var(--seer-hover);
+    --accent-soft: var(--seer-soft);
+    --accent-line: var(--seer-line);
+    --pulse-accent: var(--seer-text);
+  }
+
+  .stage-band--seer {
+    background: var(--bg-base);
+    border-bottom: 1px solid var(--line-hair);
+  }
+
+  [data-pathway="seer"] .band-title::after {
+    background: var(--seer);
+  }
+
+  [data-pathway="seer"] .filter-btn[aria-pressed="true"] {
+    border-color: var(--seer);
+    background: var(--seer);
+    color: var(--ink-primary);
+  }
+
+  .meta-tag--seer {
+    border-color: rgba(169, 150, 232, 0.42);
+    background: rgba(91, 70, 140, 0.18);
+    color: #a996e8;
+  }
+
+  .tag-chip--seer {
+    border-color: rgba(169, 150, 232, 0.42);
+    background: rgba(91, 70, 140, 0.18);
+    color: #a996e8;
+  }
+
+  .seer-attr-link {
+    color: #a996e8;
+    text-decoration: underline;
+    text-decoration-color: rgba(169, 150, 232, 0.42);
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+
+  .seer-attr-link:hover {
+    color: var(--ink-primary);
+    text-decoration-color: #a996e8;
+  }
+
+  .combo-row--seer.is-highlighted {
+    background: linear-gradient(var(--seer-soft), var(--seer-soft)), var(--bg-panel);
+    border-color: var(--seer-line);
   }
 
   .combo-row--multi {

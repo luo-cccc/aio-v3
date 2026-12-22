@@ -27,6 +27,7 @@ function resolveTagToneClass(tag) {
   if (t === "GVG" || t === "PVP") return "tag-chip tag-chip--gvg";
   if (t === "PVE") return "tag-chip tag-chip--pve";
   if (t === "治疗形态" || t === "输出形态") return "tag-chip tag-chip--spectator";
+  if (t === "占卜家") return "tag-chip tag-chip--seer";
   if (t === "半自动+手搓") return "tag-chip tag-chip--amber";
   if (t.includes("远程") || t.includes("灾厄")) return "tag-chip tag-chip--ranged";
   if (t.includes("近战") || t.includes("杀机")) return "tag-chip tag-chip--melee";
@@ -147,6 +148,7 @@ export function renderComboCard(
   const safeHeadingTag = headingTag === "h4" ? "h4" : "h3";
   const isSinger = theme === "singer";
   const isSpectator = theme === "spectator";
+  const isSeer = theme === "seer";
   const codeEntries = asArray(combo.codeEntries);
   const useMultiAction =
     codeEntries.length > 1 || (codeEntries.length === 1 && codeEntries[0]?.importType === "preset");
@@ -155,12 +157,16 @@ export function renderComboCard(
     ? "combo-row combo-row--gold"
     : isSpectator
       ? "combo-row combo-row--spectator"
-      : "combo-row";
+      : isSeer
+        ? "combo-row combo-row--seer"
+        : "combo-row";
   const statusTagCls = isSinger
     ? "meta-tag--gold"
     : isSpectator
       ? "meta-tag--astral"
-      : "meta-tag--crimson";
+      : isSeer
+        ? "meta-tag--seer"
+        : "meta-tag--crimson";
 
   let linkedGuide = combo.guideId && guideMap ? guideMap.get(combo.guideId) : null;
   if (!linkedGuide && guidesByComboId instanceof Map) {

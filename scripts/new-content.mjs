@@ -5,7 +5,7 @@ import { projectRoot } from "./lib/repository.mjs";
 
 const USAGE = `Usage:
   npm run new -- guide --section gvg|pve --slug <slug> --title "<title>" [--tags "GVG,S2"] [--status "最新发布"] [--applicability "S2 渎神者｜GVG"] [--playstyle "双流派"] [--patch "S2 第1周"] [--difficulty "中等"] [--verdict "<一句话结论>"] [--hero-image "assets/demoness/..."] [--calc-mode pve|pvp-offense|pvp-defense] [--calc-pathway demoness] [--calc-target balanced]
-  npm run new -- combo [--pathway demoness|spectator] --branch demoness-gvg|demoness-pve|spectator-heal|spectator-dps --id <id> --title "<title>" [--tags "GVG,远程灾厄"] [--code "[[...]]"] [--scenario "<desc>"] [--version "S2 渎神者"] [--note "<note>"] [--guide-id "<guideId>"]
+  npm run new -- combo [--pathway demoness|spectator|seer] --branch demoness-gvg|demoness-pve|spectator-heal|spectator-dps|seer-pve --id <id> --title "<title>" [--tags "GVG,远程灾厄"] [--code "[[...]]"] [--scenario "<desc>"] [--version "S2 渎神者"] [--note "<note>"] [--guide-id "<guideId>"]
 `;
 
 function parseFlags(argv) {
@@ -182,11 +182,16 @@ async function createCombo(flags) {
   }
 
   const pathway = String(flags.pathway || "demoness").trim().toLowerCase();
-  if (pathway !== "demoness" && pathway !== "spectator") {
-    throw new Error(`--pathway must be 'demoness' or 'spectator', got '${pathway}'.`);
+  if (pathway !== "demoness" && pathway !== "spectator" && pathway !== "seer") {
+    throw new Error(`--pathway must be 'demoness', 'spectator', or 'seer', got '${pathway}'.`);
   }
-  const relFile = pathway === "spectator" ? "content/spectator/combos.json" : "content/demoness/combos.json";
-  const pathwayLabel = pathway === "spectator" ? "观众" : "魔女";
+  const relFile =
+    pathway === "spectator"
+      ? "content/spectator/combos.json"
+      : pathway === "seer"
+        ? "content/seer/combos.json"
+        : "content/demoness/combos.json";
+  const pathwayLabel = pathway === "spectator" ? "观众" : pathway === "seer" ? "占卜家" : "魔女";
 
   const combosPath = join(projectRoot, relFile);
   const data = JSON.parse(await readFile(combosPath, "utf8"));

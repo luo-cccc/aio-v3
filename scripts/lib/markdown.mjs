@@ -57,11 +57,12 @@ export function renderEmbeddedComboCard(combo, { codeId, theme = "demoness" } = 
   const resolvedCodeId = codeId || `combo-code-${combo.id}`;
   const isSinger = theme === "singer" || combo.classId === "singer";
   const isSpectator = theme === "spectator" || combo.classId === "spectator";
+  const isSeer = theme === "seer" || combo.classId === "seer";
   const hasCode = Boolean(String(combo.code || "").trim());
   const summary = combo.scenario || combo.summary || "";
   const metaParts = [combo.version, combo.updated].filter(Boolean);
-  const cardMod = isSinger ? " md-combo-card--gold" : isSpectator ? " md-combo-card--spectator" : "";
-  const tagMod = isSinger ? "meta-tag--gold" : isSpectator ? "meta-tag--astral" : "meta-tag--crimson";
+  const cardMod = isSinger ? " md-combo-card--gold" : isSpectator ? " md-combo-card--spectator" : isSeer ? " md-combo-card--seer" : "";
+  const tagMod = isSinger ? "meta-tag--gold" : isSpectator ? "meta-tag--astral" : isSeer ? "meta-tag--seer" : "meta-tag--crimson";
 
   return `<aside class="md-combo-card${cardMod}" role="note" data-combo-embed="${escapeHtml(combo.id)}">
   <div class="md-combo-card__info">

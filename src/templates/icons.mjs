@@ -180,6 +180,10 @@ const ICON_PATHS = {
     <circle cx="12" cy="12" r="3.2"></circle>
     <line x1="12" y1="12" x2="12.01" y2="12"></line>
   `,
+  seerCard: `
+    <rect x="5" y="2.5" width="14" height="19" rx="1.75"></rect>
+    <polygon points="12 7.5 13.3 10.7 16.5 12 13.3 13.3 12 16.5 10.7 13.3 7.5 12 10.7 10.7"></polygon>
+  `,
 };
 
 function getIconBody(name) {

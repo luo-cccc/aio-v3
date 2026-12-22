@@ -164,7 +164,7 @@ test("spectator combo column validates all 5 scenarios / 11 verbatim codes and r
   for (const tag of amberBtns) {
     assert.ok(tag.includes('aria-label="复制全套码（覆盖加点）：'), `WCAG 2.5.3 mismatch on preset button: ${tag}`);
   }
-  assert.ok(Buffer.byteLength(combosHtml, "utf8") <= 80 * 1024);
+  assert.ok(Buffer.byteLength(combosHtml, "utf8") <= 90 * 1024);
   assert.ok(gzipSync(combosHtml).length <= 18 * 1024);
   for (const entry of allSpectatorCodes) {
     assert.ok(combosHtml.includes(entry.code), "combos.html missing verbatim Spectator code");
@@ -173,6 +173,20 @@ test("spectator combo column validates all 5 scenarios / 11 verbatim codes and r
   const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
   assert.ok(indexHtml.includes('href="combos.html#spectator-combos"'));
   assert.ok(indexHtml.includes("armory-astral-bridge"));
+
+  assert.equal(siteModel.seer.combos.items.length, 2);
+  assert.ok(combosHtml.includes('id="seer-combos"'));
+  assert.ok(combosHtml.includes('href="#seer-combos"'));
+  assert.ok(combosHtml.includes('id="combo-seer-pve-1"'));
+  assert.ok(combosHtml.includes('id="combo-seer-pve-2"'));
+  for (const seerCode of [
+    "[[0JNBuC0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfkny1dVJeH1r7F8b1eXiTf000000]]",
+    "[[35NZRk0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfknz1Fd5Nd1r7F8b1eXiTg000000]]",
+  ]) {
+    assert.ok(combosHtml.includes(seerCode), "combos.html missing verbatim Seer code");
+    assert.ok(llmsFullTxt.includes(seerCode), "llms-full.txt missing verbatim Seer code");
+  }
+  assert.ok(llmsFullTxt.includes("- 职业 / 分支：占卜家 / seer-pve"), "llms-full.txt missing Seer pathway/branch label");
 });
 
 test("asset validator blocks traversal, archived images, disallowed extensions and extracts srcset/poster/CSS refs", () => {

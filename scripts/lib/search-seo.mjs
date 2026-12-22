@@ -911,7 +911,7 @@ export function buildLlmsTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildDate 
     `- [魔女机制与 20 技能倍率](${base}/mechanics.html): 序列 9→7 演进、「杀机（近战）」「灾厄（远程）」天赋抉择、PvE/PvP 差异与技能台账`,
     `- [魔女 GVG 实战专栏](${base}/gvg.html): S2 团战与单挑配装、双流派对人对比`,
     `- [魔女 PVE 副本专栏](${base}/pve.html): S2 团本与对怪对比`,
-    `- [一键连招码库](${base}/combos.html): 魔女、观众与歌颂者全部一键辅助导入码（共 ${allCombos.length} 套方案 / ${totalCodeCount} 组导入码）`,
+    `- [一键连招码库](${base}/combos.html): 魔女、观众、占卜家与歌颂者全部一键辅助导入码（共 ${allCombos.length} 套方案 / ${totalCodeCount} 组导入码）`,
     `- [S2 属性收益计算器](${base}/calculator.html): 8 个 S2 副本、全 7 途径系数、PVE/PVP 输出与坦度测算及本地导入`,
     `- [歌颂者经典留档](${base}/singer.html): 过往主玩职业 6 篇攻略与 5 组连招完整留档`,
     "",

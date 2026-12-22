@@ -2,6 +2,10 @@
 
 ### 2026-12-22
 
+- **新增占卜家途径一键连招码栏目（`combos.html#seer-combos`）**：
+  - 新增 `content/seer/combos.json` 并接入 `COMBO_PATHWAYS` 多途径注册表，收录【奏鸣丶】占卜家 2 套 PVE 原样一键辅助导入码（秘偶技能/人脉技能/开牌等、人脉技能/秘偶技能/开牌/命运愚弄等），全站扩展至 **4 条途径共 14 套方案**。
+  - `combos.html` 补充吸顶跳转入口、`#seer-combos` 独立筛选区与局部作用域星云紫配色（`core.css` 0 字节改动），同步接入全站搜索索引、`llms.txt` / `llms-full.txt` 与脚手架 `--pathway seer`；`combos.html` 原始包体预算调整至 `90 KB`（gzip 仍严守 `18 KB`）。
+
 - **更新魔女 GVG 远程一键连招码（`demoness-gvg-ranged-manual-whip`）**：
   - 将 `content/demoness/combos.json` 中【暴鲤龙】远程「灾厄」方案替换为最新实测导入码（`[[1ks4Js0000002OKbLB1LBl3J2DsCgw1T7cYP1oikri1TLJgh1LOa9w22XN4N22TVQ3000000]]`，涵盖人脉技能、秘偶技能、镜像绞杀、蛛丝等），并同步更新说明与仓库回归断言。
 

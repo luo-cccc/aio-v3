@@ -33,6 +33,8 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ### 2026-12-22（新增 12/23 技改 GVG 解读篇与 PVE 近战连招码、补充调整预告提示条）
 
+- 新增 **占卜家途径一键连招码栏目**（`content/seer/combos.json` → `combos.html#seer-combos`）：收录【奏鸣丶】2 套 PVE 原样导入码，局部星云紫配色零改动 `core.css`，全站连招增至 4 条途径共 14 套方案；同步支持 `npm run new -- combo --pathway seer`。
+
 - 更新 `content/demoness/combos.json` 中的魔女 GVG 远程连招码 `demoness-gvg-ranged-manual-whip`（【暴鲤龙】方案：人脉技能、秘偶技能、镜像绞杀、蛛丝等），全站首页、`combos.html`、相关攻略及搜索索引自动同步。
 
 - 新增 `content/demoness/gvg/demoness-s2-gvg-patch-12-23.md`（生成 `guide-demoness-s2-gvg-patch-12-23.html`，自动置顶于 `gvg.html` 与首页精选战报）及 3 张去隐私区双层水印 WebP 实机证据图（`assets/demoness/demoness-gvg-1223-*.webp`）：实锤【末日印记】可由 `蛛丝 + 镜像绞杀` 双源 `+5 秒` 叠至 18 秒永续、明确停高频切人挂 1 层疫病与黑焰不空放原则、沿用 `PVP-远手动鞭` 并同步修正 `demoness-s2-gvg-12-20.md` 预告提示与 `mechanics.json` 的 `末日印记` 说明。

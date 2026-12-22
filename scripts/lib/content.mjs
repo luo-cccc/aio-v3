@@ -37,6 +37,14 @@ export const COMBO_PATHWAYS = Object.freeze([
     searchKeywords: "观众 治疗 输出 萧逸 连招 一键辅助",
   }),
   Object.freeze({
+    id: "seer",
+    label: "占卜家",
+    file: "seer/combos.json",
+    sectionId: "seer-combos",
+    theme: "seer",
+    searchKeywords: "占卜家 愚者 开牌 命运愚弄 奏鸣丶 PVE 连招 一键辅助",
+  }),
+  Object.freeze({
     id: "singer",
     label: "歌颂者",
     file: "archive/singer/combos.json",
@@ -534,6 +542,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     demonessCombos,
     demonessMechanics,
     spectatorCombos,
+    seerCombos,
     calculator,
     singerSection,
     singerCombos,
@@ -544,6 +553,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     loadComboFile(join(contentDir, "demoness/combos.json"), "demoness", "content/demoness/combos.json"),
     readJsonFile(join(contentDir, "demoness/mechanics.json"), "content/demoness/mechanics.json"),
     loadComboFile(join(contentDir, "spectator/combos.json"), "spectator", "content/spectator/combos.json"),
+    loadComboFile(join(contentDir, "seer/combos.json"), "seer", "content/seer/combos.json"),
     readJsonFile(join(contentDir, "calculator/s2-data.json"), "content/calculator/s2-data.json"),
     readJsonFile(join(contentDir, "archive/singer/_section.json"), "content/archive/singer/_section.json"),
     loadComboFile(join(contentDir, "archive/singer/combos.json"), "singer", "content/archive/singer/combos.json"),
@@ -552,6 +562,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
   const loadedComboById = {
     demoness: demonessCombos,
     spectator: spectatorCombos,
+    seer: seerCombos,
     singer: singerCombos,
   };
   const comboGroups = COMBO_PATHWAYS.map((meta) => ({
@@ -559,7 +570,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     group: loadedComboById[meta.id],
   }));
 
-  const allCombos = [...demonessCombos.items, ...spectatorCombos.items, ...singerCombos.items];
+  const allCombos = [...demonessCombos.items, ...spectatorCombos.items, ...seerCombos.items, ...singerCombos.items];
   const combosById = new Map(allCombos.map((combo) => [combo.id, combo]));
 
   const [demonessGvgGuides, demonessPveGuides, singerGuides] = await Promise.all([
@@ -614,6 +625,9 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     },
     spectator: {
       combos: spectatorCombos,
+    },
+    seer: {
+      combos: seerCombos,
     },
     calculator,
     singer: {

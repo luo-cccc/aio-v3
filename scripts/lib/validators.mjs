@@ -206,6 +206,7 @@ export function validateSiteModel(siteModel) {
     : [
         ["demoness", demoness?.combos],
         ["spectator", siteModel.spectator?.combos],
+        ["seer", siteModel.seer?.combos],
         ["singer", singer?.combos],
       ].filter(([, group]) => Boolean(group));
   for (const [classId, comboGroup] of comboGroupEntries) {
