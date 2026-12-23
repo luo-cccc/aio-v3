@@ -3,7 +3,7 @@
 ### 2026-12-23
 
 - **再次更新魔女 GVG 远程一键连招码（`demoness-gvg-ranged-manual-whip`，【暴鲤龙】方案）**：
-  - 将 `demoness-gvg-ranged-manual-whip` 替换为最新导入码（`[[4DPW4E0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mflBt1J8b491r7F8b1eXwf2000000]]`，涵盖秘偶技能、人脉技能、痛苦鞭挞、镜像绞杀等），全站首页、`combos.html`、相关攻略及搜索索引同步更新。
+  - 将 `demoness-gvg-ranged-manual-whip` 替换为最新导入码（`[[2shkS20000002OMVtL1WhXgw280Q321rXk1t1YplMu1mflBw1SDlED1r7F8b1eXwjk000000]]`，涵盖秘偶技能、人脉技能、痛苦鞭挞、镜像绞杀等），全站首页、`combos.html`、相关攻略及搜索索引同步更新。
 
 - **S2 属性计算器四项核心升级（`calculator.html`）**：
   - **新增「观众 · 治疗」换算模式**（支持 `?mode=heal&pathway=spectator&from=combos` 只切视角不改写本地数值，并支持 `target=convert|direct` 与 `#v2=` 分享链接往返）：内置「进攻属性换算（选装/洗词条）」与「直填最终治疗增强（空想姿态）」双口径，自动取 `max(固定值公式, 百分比公式)` 并输出公式切换诊断、爆伤 150% 门槛提示、目标反推（整数项 `1` 点 / 百分比项 `0.01%`）、6 项观众核心治疗技能（含疗愈天赋 `+10%`）及「从我的进攻面板带入」快捷按钮；`combos.html` 观众区已直链跳转至治疗模式，工具栏同步提供「观众连招码 →」回链。

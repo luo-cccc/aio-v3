@@ -647,8 +647,8 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       "combos.html missing verbatim Demoness PVE melee combo code",
     );
     assert.ok(
-      combosHtml.includes("[[4DPW4E0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mflBt1J8b491r7F8b1eXwf2000000]]") &&
-        indexHtml.includes("[[4DPW4E0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mflBt1J8b491r7F8b1eXwf2000000]]"),
+      combosHtml.includes("[[2shkS20000002OMVtL1WhXgw280Q321rXk1t1YplMu1mflBw1SDlED1r7F8b1eXwjk000000]]") &&
+        indexHtml.includes("[[2shkS20000002OMVtL1WhXgw280Q321rXk1t1YplMu1mflBw1SDlED1r7F8b1eXwjk000000]]"),
       "combos.html and index.html missing updated verbatim Demoness GVG ranged combo code",
     );
     assert.ok(
