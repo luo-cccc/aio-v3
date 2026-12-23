@@ -37,6 +37,13 @@ export const FIELD_SPECS = Object.freeze({
   pathResist: sp(500, "途径抵抗", 1),
   lastResist: sp(9999999, "最终伤害抵挡"),
   maxHp: sp(99999999, "最大生命值"),
+  baseHealEnh: sp(99999, "基础治疗增强"),
+  directHealEnh: sp(99999, "治疗增强"),
+  healAmp: Object.freeze({ min: -95, max: 200, integer: false, pct: true, label: "治疗增幅" }),
+  ctrlAcc: sp(999999, "控制精准"),
+  ctrlEnh: sp(999999, "控制增强"),
+  targetRecvMod: Object.freeze({ min: -100, max: 200, integer: false, pct: true, label: "目标受疗修正" }),
+  sceneHealMod: Object.freeze({ min: -100, max: 300, integer: false, pct: true, label: "场景治疗修正" }),
 });
 
 export const OUTPUT_LABELS = Object.freeze(
@@ -57,6 +64,37 @@ export const PANEL_TARGETS = Object.freeze({
   "pvp-defense": tgt("defense", "pvp", false, [...DEF_BASE, "maxHp", "critDmgRed", "pathDef", "pathResist", "lastResist", "divinity"]),
   "opp-defense": tgt("defense", "pvp", true, [...DEF_BASE, "divinity", "critDmgRed", "pathDef", "pathResist", "lastResist"]),
   "opp-offense": tgt("offense", "pvp", true, [...OFF_BASE, "up", "pathAtk", "pathSup", "lastDmg", "skillLv", "divinity"]),
+  "heal-convert": tgt("heal", "heal", false, [
+    "atk",
+    "baseHealEnh",
+    "skEnh",
+    "armorBreak",
+    "pd",
+    "ignorePct",
+    "pen",
+    "crit",
+    "critDmg",
+    "deep",
+    "monsterSpec",
+    "monsterSup",
+    "pathAtk",
+    "pathSup",
+    "lastDmg",
+    "ctrlAcc",
+    "ctrlEnh",
+    "skillLv",
+    "healAmp",
+    "targetRecvMod",
+    "sceneHealMod",
+  ]),
+  "heal-direct": tgt("heal", "heal", false, [
+    "atk",
+    "directHealEnh",
+    "skillLv",
+    "healAmp",
+    "targetRecvMod",
+    "sceneHealMod",
+  ]),
 });
 
 export const ALL_OFFENSE_KEYS = Object.freeze([
@@ -95,7 +133,18 @@ export const ALL_DEFENSE_KEYS = Object.freeze([
   "divinity",
 ]);
 
+export const ALL_HEAL_KEYS = Object.freeze([
+  ...new Set([...PANEL_TARGETS["heal-convert"].keys, ...PANEL_TARGETS["heal-direct"].keys]),
+]);
+
 export function relevantKeysForMode(mode) {
-  const id = mode === "pve" ? "pve-offense" : mode === "pvp-offense" || mode === "pvp-defense" ? mode : "";
+  const id =
+    mode === "pve"
+      ? "pve-offense"
+      : mode === "pvp-offense" || mode === "pvp-defense"
+        ? mode
+        : mode === "heal"
+          ? "heal-convert"
+          : "";
   return id ? PANEL_TARGETS[id].keys.slice() : [];
 }

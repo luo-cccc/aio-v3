@@ -8,6 +8,11 @@ import { getSegmentShare } from "../engine/combat.mjs";
 import { analyzeStatRow, solveDeltaForOnePct } from "../engine/solver.mjs";
 import { compareChoice, compareSwap } from "../engine/compare.mjs";
 import {
+  NON_ROLLABLE_STAT_NOTES,
+  computeXmatRollGains,
+  scaleOpponentStatsForDivinity,
+} from "../engine/scaling.mjs";
+import {
   DEFENSE_SOLVE_KEYS,
   OFFENSE_SOLVE_KEYS_PVE,
   OFFENSE_SOLVE_KEYS_PVP,
@@ -15,6 +20,14 @@ import {
 } from "../state/schema.mjs";
 import { findPathway } from "../state/store.mjs";
 import { el, fmtDelta, fmtInt, fmtNum } from "./dom.mjs";
+
+const NON_ROLLABLE_BADGE_KEYS = new Set(["monsterSup", "pathSup", "pathResist"]);
+const XMAT_SAT_OPTIONS = Object.freeze([
+  Object.freeze({ v: 0.5, label: "50%" }),
+  Object.freeze({ v: 0.75, label: "75%" }),
+  Object.freeze({ v: 0.875, label: "87.5%" }),
+  Object.freeze({ v: 1, label: "100%" }),
+]);
 
 export function renderPkVerdict(app, container, ctx, opts) {
   const { data, ui } = app;
@@ -283,6 +296,13 @@ export function buildPvpDriftDetails(app, ctx) {
   const { data, ui } = app;
   const isOff = ctx.side === "offense";
   const presets = isOff ? data.pvpOffensePresets : data.pvpDefensePresets;
+  const targetDiv = isOff ? app.state.opponent.defDivinity : app.state.opponent.atkDivinity;
+  const hasScaledDiv = targetDiv !== null && targetDiv !== undefined;
+  const scaledPresets = presets.map((p) => ({
+    ...p,
+    displayLabel: hasScaledDiv ? `${p.label}·${targetDiv}级` : p.label,
+    scaledStats: hasScaledDiv ? scaleOpponentStatsForDivinity(p.stats, targetDiv, data) : p.stats,
+  }));
   const statDefs = isOff
     ? [
         { key: "pd", label: "破防" },
@@ -316,7 +336,7 @@ export function buildPvpDriftDetails(app, ctx) {
   const thead = el("thead");
   const hr = el("tr");
   hr.appendChild(el("th", "", "属性"));
-  presets.forEach((p) => hr.appendChild(el("th", "is-num", p.label)));
+  scaledPresets.forEach((p) => hr.appendChild(el("th", "is-num", p.displayLabel)));
   thead.appendChild(hr);
 
   const tbody = el("tbody");
@@ -324,9 +344,9 @@ export function buildPvpDriftDetails(app, ctx) {
   statDefs.forEach((def) => {
     const tr = el("tr");
     tr.appendChild(el("td", "", def.label));
-    const rowStates = presets.map((p) => {
-      const atk = isOff ? ctx.attacker : { ...p.stats, skillLv: p.stats.skillLv ?? 70 };
-      const dfd = isOff ? p.stats : ctx.defender;
+    const rowStates = scaledPresets.map((p) => {
+      const atk = isOff ? ctx.attacker : { ...p.scaledStats, skillLv: p.scaledStats.skillLv ?? 70 };
+      const dfd = isOff ? p.scaledStats : ctx.defender;
       const pwMul = isOff
         ? ctx.pathwayMul
         : findPathway(data, p.pathwayId || "demoness").mul;
@@ -400,19 +420,122 @@ export function renderOnePctTable(app, res, ctx) {
     : DEFENSE_SOLVE_KEYS;
 
   const card = el("div", "calc-block");
-  const head = el("div", "calc-block__head");
-  head.appendChild(el("h3", "calc-block__title", isOff ? "词条收益与配比阶段" : "防线收益与配比阶段"));
-  head.appendChild(
+  const xmatMode = ui.xmatView === "xmat";
+  const head = el("div", "calc-block__head calc-block__head--row");
+  const titleWrap = el("div", "calc-sim-title-wrap");
+  titleWrap.appendChild(
+    el(
+      "h3",
+      "calc-block__title",
+      xmatMode
+        ? isOff
+          ? "单条非凡物质词条收益"
+          : "单条防御非凡物质收益"
+        : isOff
+          ? "词条收益与配比阶段"
+          : "防线收益与配比阶段",
+    ),
+  );
+  titleWrap.appendChild(
     el(
       "span",
       "calc-block__sub",
-      isOff
-        ? "不同词条给值档位不同，切勿跨单位直比；优先补短板乘区、避开已满与临近满线项"
-        : "多扛 +1% 等价于少吃 0.99% 伤害，与生命值同口径对比；留意攻击/技能两段均衡与满线余量",
+      xmatMode
+        ? "按单条非凡物质选定档位直接对比收益高低（已排除非普通可洗词条）"
+        : isOff
+          ? "不同词条给值档位不同，切勿跨单位直比；优先补短板乘区、避开已满与临近满线项"
+          : "多扛 +1% 等价于少吃 0.99% 伤害，与生命值同口径对比；留意攻击/技能两段均衡与满线余量",
     ),
   );
+  const viewSwitch = el("div", "calc-mini-switch");
+  [
+    { id: "onepct", label: "±1% 达标换算" },
+    { id: "xmat", label: "单条非凡物质词条" },
+  ].forEach((m) => {
+    const btn = el("button", `calc-mini-btn ${(ui.xmatView || "onepct") === m.id ? "is-active" : ""}`, m.label);
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      if ((ui.xmatView || "onepct") === m.id) return;
+      ui.xmatView = m.id;
+      app.renderResultColumn();
+    });
+    viewSwitch.appendChild(btn);
+  });
+  head.append(titleWrap, viewSwitch);
   card.appendChild(head);
   card.appendChild(buildSegmentBar(res, ctx));
+
+  if (xmatMode) {
+    const satBar = el("div", "calc-xmat-bar");
+    satBar.appendChild(el("span", "calc-xmat-bar__label", "词条档位饱和度"));
+    const chips = el("div", "calc-xmat-chips");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", "非凡物质词条档位");
+    XMAT_SAT_OPTIONS.forEach((opt) => {
+      const active = Math.abs((ui.xmatSat || 1) - opt.v) < 1e-4;
+      const chip = el("button", `calc-xmat-chip ${active ? "is-active" : ""}`, opt.label);
+      chip.type = "button";
+      chip.setAttribute("aria-pressed", active ? "true" : "false");
+      chip.addEventListener("click", () => {
+        if (active) return;
+        ui.xmatSat = opt.v;
+        app.renderResultColumn();
+      });
+      chips.appendChild(chip);
+    });
+    satBar.appendChild(chips);
+    card.appendChild(satBar);
+
+    const xRows = computeXmatRollGains({
+      side: ctx.side,
+      mode: ctx.mode,
+      saturation: ui.xmatSat || 1,
+      attacker: ctx.attacker,
+      defender: ctx.defender,
+      pathwayMul: ctx.pathwayMul,
+      combatTable: data.combat,
+      maxHp: ctx.maxHp,
+      xmatAffixes: data.xmatAffixes || null,
+    });
+    const xWrap = el("div", "calc-table-wrap");
+    const xTable = el("table", "calc-table");
+    const xThead = el("thead");
+    const xHr = el("tr");
+    [
+      { text: "词条", cls: "" },
+      { text: "单条数值", cls: "is-num" },
+      { text: isOff ? "预计伤害提升" : "预计生存提升", cls: "is-num" },
+      { text: "说明", cls: "" },
+    ].forEach((c) => xHr.appendChild(el("th", c.cls, c.text)));
+    xThead.appendChild(xHr);
+    const xBody = el("tbody");
+    xRows.forEach((r) => {
+      const tr = el("tr");
+      const nameTd = el("td");
+      const sHead = el("div", "calc-stat-head");
+      sHead.appendChild(el("span", "", r.label));
+      if (r.isMainStat) {
+        sHead.appendChild(el("span", "calc-stage-tag calc-stage-tag--muted", "主属性折算"));
+      }
+      nameTd.appendChild(sHead);
+      const valTxt = r.rawAmount && r.rawAmount !== r.amount ? `+${fmtInt(r.amount)}（最大+${fmtInt(r.rawAmount)}）` : `+${fmtInt(r.amount)}`;
+      const gainTd = el("td", `is-num tabular-nums ${r.capped ? "is-muted" : "is-ok"}`, r.capped ? "0.00%（已满）" : `+${r.gainPct.toFixed(2)}%`);
+      const noteTd = el("td", "calc-ref-note", r.note || (r.isMainStat ? "按魔女换算折入对应副属性" : "可洗入普通非凡物质池"));
+      tr.append(nameTd, el("td", "is-num tabular-nums", valTxt), gainTd, noteTd);
+      xBody.appendChild(tr);
+    });
+    xTable.append(xThead, xBody);
+    xWrap.appendChild(xTable);
+    card.appendChild(xWrap);
+    card.appendChild(
+      el(
+        "p",
+        "calc-drift-note",
+        "已排除非普通词条池项：怪物压制、途径压制、途径抵抗、破甲与终伤均无法作为普通非凡物质词条洗出（来源：人脉「历史研究」/ 套装 / 后期神话词条）。",
+      ),
+    );
+    return card;
+  }
 
   const driftEl = buildPvpDriftDetails(app, ctx);
   if (driftEl) card.appendChild(driftEl);
@@ -470,6 +593,9 @@ export function renderOnePctTable(app, res, ctx) {
     const statCell = el("div", "calc-stat-cell");
     const statHead = el("div", "calc-stat-head");
     statHead.appendChild(el("span", "", def.label));
+    if (NON_ROLLABLE_BADGE_KEYS.has(def.key)) {
+      statHead.appendChild(el("span", "calc-stage-tag calc-stage-tag--muted", "非普通词条"));
+    }
     if (meta.stage !== "normal" && meta.stageLabel) {
       const tone =
         meta.stage === "double_penalty"
@@ -480,6 +606,15 @@ export function renderOnePctTable(app, res, ctx) {
       statHead.appendChild(el("span", `calc-stage-tag calc-stage-tag--${tone}`, meta.stageLabel));
     }
     statCell.appendChild(statHead);
+    if (NON_ROLLABLE_BADGE_KEYS.has(def.key)) {
+      statCell.appendChild(
+        el(
+          "span",
+          "calc-stat-sub",
+          NON_ROLLABLE_STAT_NOTES[def.key] || "非普通装备/物质词条（来源：历史研究/套装/神话词条）",
+        ),
+      );
+    }
     statCell.appendChild(el("span", "calc-cur-inline tabular-nums", `当前 ${curRaw}`));
     if (meta.mulBase !== null && Number.isFinite(meta.mulBase)) {
       statCell.appendChild(el("span", "calc-stat-sub tabular-nums", `当前乘区 ×${meta.mulBase.toFixed(2)}`));

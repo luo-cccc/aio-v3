@@ -81,6 +81,9 @@ export function applyUndoImport(app, targetKey) {
       if (undo.hadMirroredDivinity) state[otherKey].divinity = undo.prevMirroredDivinity;
       else delete state[otherKey].divinity;
     }
+  } else if (targetKey === "myHeal") {
+    state.myHeal = clone(undo.prevPanel || {});
+    state.importMeta.myHeal = undo.prevImportMeta ? clone(undo.prevImportMeta) : null;
   } else if (targetKey === "oppDef") {
     state.opponent.defSource = undo.prevSource
       ? clone(undo.prevSource)
@@ -194,6 +197,7 @@ function createFieldInput(app, def, valueObj, onChange, { fallbackValue = undefi
   if (isAtkTool) {
     const uid = `calc-atk-input-${ui.leftTab}-${state.mode}`;
     input.id = uid;
+    input.name = def.key;
     const head = el("span", "calc-field__head");
     const lbl = el("label", "calc-field__label", labelText);
     lbl.htmlFor = uid;
@@ -206,6 +210,7 @@ function createFieldInput(app, def, valueObj, onChange, { fallbackValue = undefi
   } else {
     const uid = `calc-field-${def.key}-${ui.leftTab}-${state.mode}`;
     input.id = uid;
+    input.name = def.key;
     wrap.htmlFor = uid;
     const head = el("span", "calc-field__label", labelText);
     wrap.append(head, input);
@@ -303,11 +308,14 @@ function buildPanelDrawer(app, { isOpp, panelKind, currentStats, currentPathwayI
   if (ui.panelDrawer === "save") {
     const row = el("div", "calc-inline-drawer__row");
     const nameIn = document.createElement("input");
+    nameIn.id = "calc-drawer-save-name";
+    nameIn.name = "savePanelName";
     nameIn.type = "text";
     nameIn.maxLength = 18;
     nameIn.className = "calc-input calc-inline-drawer__input";
     nameIn.placeholder =
       panelKind === "offense" ? "起个名字，如 GVG 远程套" : "起个名字，如 区一高防战士";
+    nameIn.setAttribute("aria-label", "面板方案名称");
     const saveBtn = el("button", "calc-action-btn calc-action-btn--sm calc-action-btn--accent", "保存");
     saveBtn.type = "button";
     const cancelBtn = el("button", "calc-action-btn calc-action-btn--sm", "取消");
@@ -418,9 +426,12 @@ function buildPanelDrawer(app, { isOpp, panelKind, currentStats, currentPathwayI
   // "import" drawer (PVP opponent tab only)
   const row = el("div", "calc-inline-drawer__row");
   const urlIn = document.createElement("input");
+  urlIn.id = "calc-drawer-import-url";
+  urlIn.name = "teammateShareUrl";
   urlIn.type = "text";
   urlIn.className = "calc-input calc-inline-drawer__input";
   urlIn.placeholder = "粘贴队友分享链接（#v2= / #v1=）";
+  urlIn.setAttribute("aria-label", "队友分享链接");
   if (ui.prefillShareText) {
     urlIn.value = ui.prefillShareText;
     ui.prefillShareText = "";
@@ -604,13 +615,13 @@ export function renderInputColumn(app) {
     const gSample = document.createElement("optgroup");
     gSample.label = "内置示例";
     if (isPvpDefMode) {
-      const sOpt = el("option", "", "PVP 70(37)级防御示例");
+      const sOpt = el("option", "", "PVP 70(41)级防御示例");
       sOpt.value = "sample-def";
       gSample.appendChild(sOpt);
     } else {
       const pveOpt = el("option", "", "PVE 150级示例");
       pveOpt.value = "sample-pve";
-      const pvpOpt = el("option", "", "PVP 70(37)级示例");
+      const pvpOpt = el("option", "", "PVP 70(41)级示例");
       pvpOpt.value = "sample-pvp";
       gSample.append(pveOpt, pvpOpt);
     }
@@ -633,13 +644,13 @@ export function renderInputColumn(app) {
       if (!v) return;
       if (v === "sample-def") {
         state.myDefense = clone(data.pvpDefenseSample);
-        ui.panelNotice = { tone: "ok", text: "已载入 PVP 70(37)级防御示例。" };
+        ui.panelNotice = { tone: "ok", text: "已载入 PVP 70(41)级防御示例。" };
       } else if (v === "sample-pve") {
         state.myOffense = clone(data.pveSample);
         ui.panelNotice = { tone: "ok", text: "已载入 PVE 150级示例。" };
       } else if (v === "sample-pvp") {
         state.myOffense = clone(data.pvpOffenseSample || data.pveSample);
-        ui.panelNotice = { tone: "ok", text: "已载入 PVP 70(37)级示例。" };
+        ui.panelNotice = { tone: "ok", text: "已载入 PVP 70(41)级示例。" };
       } else if (v.startsWith("saved:")) {
         const item = libList.find((x) => x.id === v.slice(6));
         if (item) {

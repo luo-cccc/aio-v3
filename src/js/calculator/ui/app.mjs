@@ -20,6 +20,7 @@ import { renderDiagnostics, renderKpiStrip } from "./result-kpi.mjs";
 import { renderChoicePk, renderOnePctTable } from "./result-table.mjs";
 import { renderHardBars, renderProbsAndTiers, renderSimBlock } from "./result-sim.mjs";
 import { getLibraryBaselineForMode, renderABCompare } from "./result-ab.mjs";
+import { renderHealInputColumn, renderHealResultColumn } from "./heal-view.mjs";
 import { createMobileBarController } from "./mobile-bar.mjs";
 import { createImporterLoader } from "./importer-loader.mjs";
 
@@ -32,7 +33,7 @@ export function mountCalculatorApp(rootEl, bootstrap) {
   const GUIDES_MAP = bootstrap.guides && typeof bootstrap.guides === "object" ? bootstrap.guides : null;
   const PVP_DEFAULT_DIVINITY = Number.isFinite(Number(DATA.pvpDefaultDivinity))
     ? Number(DATA.pvpDefaultDivinity)
-    : 37;
+    : 41;
 
   const stored = loadStoredState(DATA);
   const startup = resolveStartupState({
@@ -63,6 +64,11 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       selectedStepIdx: 1,
       showAllDiags: false,
       leftTab: "mine",
+      healTab: "convert",
+      healGoal: 100,
+      healXmatView: "unit",
+      xmatView: "onepct",
+      xmatSat: 1,
       panelDrawer: null,
       panelNotice: null,
       atkAvgOpen: false,
@@ -84,6 +90,7 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       importUndoByTarget: {
         myOffense: null,
         myDefense: null,
+        myHeal: null,
         oppDef: null,
         oppAtk: null,
       },
@@ -110,6 +117,15 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       renderToolbar(app);
     },
     renderInputColumn() {
+      if (app.state.mode === "heal") {
+        app.dom.inputCol.replaceChildren();
+        app.dom.oppBadge = null;
+        app.dom.panelNoticeSlot = null;
+        app.dom.resetTplBtn = null;
+        app.ui.activePanelTargetKey = "myHeal";
+        renderHealInputColumn(app);
+        return;
+      }
       renderInputColumn(app);
     },
     renderPanelNoticeInto(slot, targetKey) {
@@ -124,6 +140,9 @@ export function mountCalculatorApp(rootEl, bootstrap) {
     syncMobileBarVisibility() {
       mobileBarCtrl.syncMobileBarVisibility();
     },
+    updateMobileBar(res, ctx, ready) {
+      mobileBarCtrl.updateMobileBar(res, ctx, ready);
+    },
     restorePresetView() {
       if (!app.ui.activePreset) return;
       const shouldPersist = Boolean(
@@ -136,7 +155,7 @@ export function mountCalculatorApp(rootEl, bootstrap) {
         isUsingDefaultOffenseSample: app.ui.isUsingDefaultOffenseSample,
       });
       app.ui.activePreset = null;
-      if (app.state.mode === "pve") app.ui.leftTab = "mine";
+      if (app.state.mode === "pve" || app.state.mode === "heal") app.ui.leftTab = "mine";
       app.ui.panelDrawer = null;
       app.ui.panelNotice = null;
       if (shouldPersist) app.persist();
@@ -237,6 +256,10 @@ export function mountCalculatorApp(rootEl, bootstrap) {
 
   function renderResultColumn() {
     app.dom.resultCol.replaceChildren();
+    if (app.state.mode === "heal") {
+      renderHealResultColumn(app);
+      return;
+    }
     const ctx = buildCombatInputs();
     const ready = isReadyForDisplay(ctx);
 
@@ -337,6 +360,18 @@ export function mountCalculatorApp(rootEl, bootstrap) {
         currentStats: state.myOffense,
       };
     }
+    if (targetKey === "myHeal") {
+      const isDirect = state.healOptions?.convert === false;
+      return {
+        targetKey: "myHeal",
+        importerTarget: isDirect ? "heal-direct" : "heal-convert",
+        mode: "heal",
+        isOpp: false,
+        isPvpDefMode: false,
+        label: `观众治疗面板（${isDirect ? "直填治疗增强" : "进攻属性换算"}）`,
+        currentStats: state.myHeal,
+      };
+    }
     if (targetKey === "myDefense") {
       return {
         targetKey,
@@ -375,7 +410,26 @@ export function mountCalculatorApp(rootEl, bootstrap) {
     const appliedKeys = applied.map(([k]) => k);
     let undoRecord;
 
-    if (targetKey === "myOffense" || targetKey === "myDefense") {
+    if (targetKey === "myHeal") {
+      undoRecord = {
+        prevPanel: clone(state.myHeal || {}),
+        prevImportMeta: state.importMeta.myHeal ? clone(state.importMeta.myHeal) : null,
+      };
+      if (!state.myHeal || typeof state.myHeal !== "object") state.myHeal = {};
+      applied.forEach(([k, v]) => {
+        state.myHeal[k] = v;
+      });
+      if (typeof buildImportMeta === "function") {
+        state.importMeta.myHeal = buildImportMeta({
+          source,
+          importMode: "heal",
+          prevPanel: undoRecord.prevPanel,
+          importedKeys: appliedKeys,
+          skippedKeys: skippedKeys || [],
+          timestamp: Date.now(),
+        });
+      }
+    } else if (targetKey === "myOffense" || targetKey === "myDefense") {
       const targetObj = state[targetKey];
       const otherKey = targetKey === "myOffense" ? "myDefense" : "myOffense";
       const otherObj = state[otherKey];
@@ -462,12 +516,16 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       getTargetDescriptor: (targetKey) => getTargetDescriptor(targetKey),
       onApplyImport: (payload) => applyImportedStats(payload),
       onRedirectShareLink: (rawText) => {
-        if (app.state.mode === "pve") {
+        if (app.state.mode === "pve" || app.state.mode === "heal") {
           app.ui.panelNotice = {
             tone: "warn",
             text: "队友分享链接用于 PVP 测输出/测坦度，请先切换到 PVP 模式再使用「导入队友链接」。",
           };
-          renderPanelNoticeInto(app, app.dom.panelNoticeSlot);
+          renderPanelNoticeInto(
+            app,
+            app.dom.panelNoticeSlot,
+            app.state.mode === "heal" ? "myHeal" : undefined,
+          );
         } else {
           app.ui.prefillShareText = rawText;
           app.ui.leftTab = "opponent";
@@ -562,15 +620,17 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       }
       const { state, ui } = app;
       const targetKey =
-        state.mode === "pve"
-          ? "myOffense"
-          : ui.leftTab === "opponent"
-            ? state.mode === "pvp-defense"
-              ? "oppAtk"
-              : "oppDef"
-            : state.mode === "pvp-defense"
-              ? "myDefense"
-              : "myOffense";
+        state.mode === "heal"
+          ? "myHeal"
+          : state.mode === "pve"
+            ? "myOffense"
+            : ui.leftTab === "opponent"
+              ? state.mode === "pvp-defense"
+                ? "oppAtk"
+                : "oppDef"
+              : state.mode === "pvp-defense"
+                ? "myDefense"
+                : "myOffense";
       requestOpenImportDialog({ targetKey, tab: "ocr", initialImageFile: imgFile, triggerEl: active });
     });
   }

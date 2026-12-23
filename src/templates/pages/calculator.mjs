@@ -29,7 +29,7 @@ export function renderCalculatorPage(siteModel, buildMeta) {
     .join("");
 
   const description =
-    "《诡秘之主》S2 属性计算器：支持 8 个副本 PVE、PVP 测输出与测坦度、全 7 途径切换，直接对比词条收益、命中暴击概率与换装前后变化，本地 OCR 识别 0 上传。";
+    "《诡秘之主》S2 属性计算器：支持 8 个副本 PVE、PVP 输出/坦度（含神性缩放与非凡物质词条对比）、观众治疗换算及全 7 途径切换，支持双屏截图本地合并导入 0 上传。";
 
   const breadcrumbLd = buildBreadcrumbJsonLd(
     [
@@ -58,7 +58,7 @@ export function renderCalculatorPage(siteModel, buildMeta) {
   <div class="container calc-instrument-hero__inner">
     <div class="calc-instrument-hero__main">
       <h1 class="calc-instrument-hero__title" id="calc-hero-title">S2 属性计算器</h1>
-      <p class="calc-instrument-hero__sub">打本、打架、扛伤一套算清——洗词条哪个更赚、哪项已经堆满溢出，填面板或截图本地导入立出结果。</p>
+      <p class="calc-instrument-hero__sub">打本、打架、扛伤与观众治疗换算一套算清——非凡物质洗词条哪个更赚、哪项已经溢出，填面板或双屏截图合并导入立出结果。</p>
     </div>
     <div class="calc-instrument-hero__meta">
       <span class="meta-tag meta-tag--crimson">

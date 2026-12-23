@@ -5,14 +5,16 @@
 
 import {
   ALL_DEFENSE_KEYS,
+  ALL_HEAL_KEYS,
   ALL_OFFENSE_KEYS,
-  COMPARE_MODES,
+  CALC_MODES,
   FIELD_MAX,
   OPP_ATK_KEYS,
   OPP_DEF_KEYS,
   clone,
   sanitizeMap,
 } from "./schema.mjs";
+import { scaleOpponentStatsForDivinity } from "../engine/scaling.mjs";
 
 export const STORE_KEY = "laoluo.calc.v2";
 export const LEGACY_STORE_KEY = "laoluo.calc.v1";
@@ -104,6 +106,20 @@ export function sanitizeCompareRef(rawRef, lib) {
   };
 }
 
+export function sanitizeDivinity(raw) {
+  if (raw === null || raw === undefined || raw === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(150, Math.max(0, Math.round(n)));
+}
+
+export function sanitizeHealOptions(raw) {
+  return {
+    convert: raw?.convert !== false,
+    talent: Boolean(raw?.talent),
+  };
+}
+
 export function sanitizeImportMetaEntry(raw) {
   if (!raw || typeof raw !== "object") return null;
   const filterKeys = (arr) =>
@@ -113,7 +129,7 @@ export function sanitizeImportMetaEntry(raw) {
   const tsNum = Number(raw.importTimestamp);
   return {
     source: raw.source === "ocr" ? "ocr" : "paste",
-    importMode: COMPARE_MODES.includes(raw.importMode) ? raw.importMode : "pve",
+    importMode: CALC_MODES.includes(raw.importMode) ? raw.importMode : "pve",
     importedKeys: filterKeys(raw.importedKeys),
     carryKeys: filterKeys(raw.carryKeys),
     skippedKeys: filterKeys(raw.skippedKeys),
@@ -126,6 +142,7 @@ export function sanitizeImportMeta(rawMeta) {
   return {
     myOffense: sanitizeImportMetaEntry(rawMeta?.myOffense),
     myDefense: sanitizeImportMetaEntry(rawMeta?.myDefense),
+    myHeal: sanitizeImportMetaEntry(rawMeta?.myHeal),
   };
 }
 
@@ -141,11 +158,18 @@ export function createInitialState(data, { withSamples = true } = {}) {
     dungeonId: defaultDungeonId,
     myOffense: withSamples ? clone(data.pveSample) : {},
     myDefense: withSamples ? clone(data.pvpDefenseSample) : {},
+    myHeal: withSamples && data?.healSample ? sanitizeMap(data.healSample, ALL_HEAL_KEYS) : {},
+    healOptions: {
+      convert: true,
+      talent: false,
+    },
     opponent: {
       defSource: { kind: "builtin", id: defaultOffPresetId },
+      defDivinity: null,
       customDef: null,
       customDefNote: "",
       atkSource: { kind: "builtin", id: defaultDefPresetId },
+      atkDivinity: null,
       atkPathwayId: defPreset.pathwayId || "demoness",
       customAtk: null,
       customAtkPathwayId: defPreset.pathwayId || "demoness",
@@ -168,6 +192,7 @@ export function createInitialState(data, { withSamples = true } = {}) {
     importMeta: {
       myOffense: null,
       myDefense: null,
+      myHeal: null,
     },
   };
 }
@@ -219,7 +244,7 @@ export function loadStoredState(data, storage = getDefaultStorage()) {
         const defSource = sanitizeSource(data, parsed.opponent?.defSource, "defense", lib.defense, customDef !== null);
         const atkSource = sanitizeSource(data, parsed.opponent?.atkSource, "offense", lib.offense, customAtk !== null);
         const defPreset = findDefPreset(data, atkSource.kind === "builtin" ? atkSource.id : defaultDefPresetId);
-        const validMode = COMPARE_MODES.includes(parsed.mode) ? parsed.mode : "pve";
+        const validMode = CALC_MODES.includes(parsed.mode) ? parsed.mode : "pve";
         return {
           version: 2,
           mode: validMode,
@@ -227,11 +252,15 @@ export function loadStoredState(data, storage = getDefaultStorage()) {
           dungeonId: data.dungeons.some((d) => d.id === parsed.dungeonId) ? parsed.dungeonId : defaultDungeonId,
           myOffense: sanitizeMap(parsed.myOffense, ALL_OFFENSE_KEYS),
           myDefense: sanitizeMap(parsed.myDefense, ALL_DEFENSE_KEYS),
+          myHeal: sanitizeMap(parsed.myHeal, ALL_HEAL_KEYS),
+          healOptions: sanitizeHealOptions(parsed.healOptions),
           opponent: {
             defSource,
+            defDivinity: sanitizeDivinity(parsed.opponent?.defDivinity),
             customDef,
             customDefNote: String(parsed.opponent?.customDefNote || "").trim().slice(0, 18),
             atkSource,
+            atkDivinity: sanitizeDivinity(parsed.opponent?.atkDivinity),
             atkPathwayId: data.pathways.some((p) => p.id === parsed.opponent?.atkPathwayId)
               ? parsed.opponent.atkPathwayId
               : defPreset.pathwayId || "demoness",
@@ -259,7 +288,7 @@ export function loadStoredState(data, storage = getDefaultStorage()) {
     const v1 = JSON.parse(rawV1);
     if (!v1 || v1.version !== 1) return null;
     const migrated = createInitialState(data, { withSamples: false });
-    migrated.mode = COMPARE_MODES.includes(v1.mode) ? v1.mode : "pve";
+    migrated.mode = CALC_MODES.includes(v1.mode) ? v1.mode : "pve";
     migrated.myPathway = data.pathways.some((p) => p.id === v1.myPathway) ? v1.myPathway : "demoness";
     migrated.dungeonId = data.dungeons.some((d) => d.id === v1.dungeonId) ? v1.dungeonId : defaultDungeonId;
     migrated.myOffense = sanitizeMap(v1.myOffense, ALL_OFFENSE_KEYS);
@@ -336,6 +365,19 @@ export function resolveOpponentDef(data, s) {
     };
   }
   const preset = findOffPreset(data, src?.id || getDefaultOffPresetId(data));
+  const targetDiv = sanitizeDivinity(s.opponent?.defDivinity);
+  if (targetDiv !== null) {
+    return {
+      kind: "builtin",
+      id: preset.id,
+      stats: scaleOpponentStatsForDivinity(preset.stats, targetDiv, data),
+      scaledDivinity: targetDiv,
+      label: `${preset.label}（神性 ${targetDiv}级）`,
+      shortLabel: preset.label,
+      badge: `${preset.label}·${targetDiv}级`,
+      preset,
+    };
+  }
   return {
     kind: "builtin",
     id: preset.id,
@@ -376,6 +418,20 @@ export function resolveOpponentAtk(data, s) {
     };
   }
   const preset = findDefPreset(data, src?.id || getDefaultDefPresetId(data));
+  const targetDiv = sanitizeDivinity(s.opponent?.atkDivinity);
+  if (targetDiv !== null) {
+    return {
+      kind: "builtin",
+      id: preset.id,
+      stats: scaleOpponentStatsForDivinity(preset.stats, targetDiv, data),
+      scaledDivinity: targetDiv,
+      pathwayId: s.opponent.atkPathwayId || preset.pathwayId || "demoness",
+      label: `${preset.label}（神性 ${targetDiv}级）`,
+      shortLabel: preset.label,
+      badge: `${preset.label}·${targetDiv}级`,
+      preset,
+    };
+  }
   return {
     kind: "builtin",
     id: preset.id,

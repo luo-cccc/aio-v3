@@ -1,6 +1,4 @@
-/* ==========================================================================
-   importer/index.mjs — Pure Zero-DOM Importer ESM Barrel (Node & Browser)
-   ========================================================================== */
+/* importer/index.mjs — Pure zero-DOM importer barrel. */
 
 export {
   MAX_PASTE_CHARS,
@@ -13,6 +11,7 @@ export {
   MIN_CROP_WIDTH,
   MIN_CROP_HEIGHT,
   ALLOWED_IMAGE_MIMES,
+  ALL_HEAL_KEYS,
   PANEL_TARGETS,
   FIELD_SPECS,
   OUTPUT_LABELS,

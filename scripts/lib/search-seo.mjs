@@ -305,10 +305,11 @@ export function buildCalculatorJsonLd(siteModel, siteUrl = "") {
     },
     featureList: [
       `PVE 打本测算（${dungeonCount} 个 S2 副本）`,
-      "PVP 输出测算（3 档目标预设）",
+      "PVP 输出测算（3 档目标预设与神性等级缩放）",
       "PVP 坦度测算（3 档对手预设）",
-      `全 ${pathwayCount} 途径系数与溢出门槛提示`,
-      "本地文本粘贴与截图识别导入（零上传）",
+      "观众治疗换算（进攻换算 / 直填模式与目标反推）",
+      `全 ${pathwayCount} 途径系数、非凡物质词条对比与溢出门槛提示`,
+      "本地文本粘贴与双屏截图合并识别导入（零上传）",
     ],
     about: {
       "@type": "VideoGame",
@@ -621,7 +622,7 @@ export function buildSearchIndex(siteModel) {
       classId: "demoness",
       tags: ["计算器", "PVE", "属性收益"],
       summary: "内置 8 个 S2 副本与全 7 途径系数，一键算清破防、穿刺、暴击、技增词条收益与溢出门槛。",
-      keywords: `属性计算器 打本 洗词条 溢出 ${dungeonNames} ${pathwayNames}`.trim(),
+      keywords: `属性计算器 打本 洗词条 非凡物质 溢出 ${dungeonNames} ${pathwayNames}`.trim(),
     },
     {
       type: "tool",
@@ -645,13 +646,23 @@ export function buildSearchIndex(siteModel) {
     },
     {
       type: "tool",
+      id: "calc-heal",
+      title: "观众治疗换算｜S2 属性计算器",
+      url: "calculator.html?mode=heal&pathway=spectator",
+      classId: "spectator",
+      tags: ["计算器", "观众", "治疗"],
+      summary: "支持进攻属性换算与直填治疗增强双模式，核算治疗增幅与目标反推。",
+      keywords: "观众 治疗形态 治疗增强 换算 空想姿态 治疗增幅 属性计算器",
+    },
+    {
+      type: "tool",
       id: "calc-import",
       title: "S2 属性计算器 · 面板导入 / 截图识别",
       url: "calculator.html?mode=pve&open=import",
       classId: "demoness",
       tags: ["计算器", "导入", "OCR"],
       summary: "本地粘贴文本或上传面板截图直接识别填入，零上传、一键对比换装前后收益。",
-      keywords: "截图 识别 OCR 粘贴 面板 导入 属性计算器",
+      keywords: "截图 识别 OCR 双屏 合并 粘贴 面板 导入 属性计算器",
     },
   ];
   items.push(...toolItems);
@@ -912,7 +923,7 @@ export function buildLlmsTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildDate 
     `- [魔女 GVG 实战专栏](${base}/gvg.html): S2 团战与单挑配装、双流派对人对比`,
     `- [魔女 PVE 副本专栏](${base}/pve.html): S2 团本与对怪对比`,
     `- [一键连招码库](${base}/combos.html): 魔女、观众、占卜家与歌颂者全部一键辅助导入码（共 ${allCombos.length} 套方案 / ${totalCodeCount} 组导入码）`,
-    `- [S2 属性收益计算器](${base}/calculator.html): 8 个 S2 副本、全 7 途径系数、PVE/PVP 输出与坦度测算及本地导入`,
+    `- [S2 属性收益计算器](${base}/calculator.html): 8 个 S2 副本、全 7 途径系数、PVE/PVP 输出与坦度、观众治疗换算及本地双屏合并导入`,
     `- [歌颂者经典留档](${base}/singer.html): 过往主玩职业 6 篇攻略与 5 组连招完整留档`,
     "",
     "## 魔女 / 刺客途径攻略（S2 现行）",
@@ -1219,7 +1230,7 @@ export function buildLlmsFullTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildD
 
   lines.push("## S2 属性收益计算器参考", "");
   lines.push(`- 工具链接：${base}/calculator.html`);
-  lines.push("- 核心模式：PVE 打本测算（`?mode=pve`）、PVP 输出测算（`?mode=pvp-offense`）、PVP 坦度测算（`?mode=pvp-defense`）、本地面板导入（`?mode=pve&open=import`，零上传）");
+  lines.push("- 核心模式：PVE 打本测算（`?mode=pve`）、PVP 输出测算（`?mode=pvp-offense`）、PVP 坦度测算（`?mode=pvp-defense`）、观众治疗换算（`?mode=heal&pathway=spectator`）、本地面板导入（`?mode=pve&open=import`，零上传）");
   lines.push("");
 
   if (Array.isArray(calc.dungeons) && calc.dungeons.length) {

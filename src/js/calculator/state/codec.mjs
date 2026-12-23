@@ -3,7 +3,14 @@
    Pure zero-DOM ESM module (uses standard TextEncoder/TextDecoder/btoa/atob).
    ========================================================================== */
 
-import { ALL_DEFENSE_KEYS, ALL_OFFENSE_KEYS, OPP_ATK_KEYS, OPP_DEF_KEYS, sanitizeMap } from "./schema.mjs";
+import {
+  ALL_DEFENSE_KEYS,
+  ALL_HEAL_KEYS,
+  ALL_OFFENSE_KEYS,
+  OPP_ATK_KEYS,
+  OPP_DEF_KEYS,
+  sanitizeMap,
+} from "./schema.mjs";
 import {
   createInitialState,
   findDefPreset,
@@ -11,6 +18,7 @@ import {
   findOffPreset,
   resolveOpponentAtk,
   resolveOpponentDef,
+  sanitizeDivinity,
 } from "./store.mjs";
 
 export function extractShareHash(rawText) {
@@ -30,7 +38,7 @@ export function encodeBase64UrlJson(obj) {
 }
 
 export function encodeShareHash(data, s) {
-  const m = s.mode === "pve" ? 0 : s.mode === "pvp-offense" ? 1 : 2;
+  const m = s.mode === "pve" ? 0 : s.mode === "pvp-offense" ? 1 : s.mode === "pvp-defense" ? 2 : 3;
   const payload = {
     m,
     mp: s.myPathway,
@@ -45,15 +53,25 @@ export function encodeShareHash(data, s) {
     if (oppDef.kind !== "builtin") {
       payload.o = sanitizeMap(oppDef.stats, OPP_DEF_KEYS);
       payload.on = oppDef.shortLabel.slice(0, 18);
+    } else if (oppDef.scaledDivinity !== null && oppDef.scaledDivinity !== undefined) {
+      payload.od = oppDef.scaledDivinity;
     }
-  } else {
+  } else if (m === 2) {
     const oppAtk = resolveOpponentAtk(data, s);
     payload.t = oppAtk.kind === "builtin" ? oppAtk.id : "custom";
     payload.op = oppAtk.pathwayId;
     if (oppAtk.kind !== "builtin") {
       payload.o = sanitizeMap(oppAtk.stats, OPP_ATK_KEYS);
       payload.on = oppAtk.shortLabel.slice(0, 18);
+    } else if (oppAtk.scaledDivinity !== null && oppAtk.scaledDivinity !== undefined) {
+      payload.od = oppAtk.scaledDivinity;
     }
+  } else {
+    payload.h = sanitizeMap(s.myHeal, ALL_HEAL_KEYS);
+    payload.ho = {
+      c: s.healOptions?.convert !== false ? 1 : 0,
+      t: s.healOptions?.talent ? 1 : 0,
+    };
   }
   return `#v2=${encodeBase64UrlJson(payload)}`;
 }
@@ -72,8 +90,8 @@ export function decodeSharePayload(data, rawText) {
     for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
     const parsed = JSON.parse(new TextDecoder().decode(bytes));
     if (!parsed || typeof parsed !== "object") return null;
-    const modeMap = ["pve", "pvp-offense", "pvp-defense"];
-    const mode = modeMap[parsed.m] || "pve";
+    const modeMap = ["pve", "pvp-offense", "pvp-defense", "heal"];
+    const mode = (isV2 ? modeMap : modeMap.slice(0, 3))[parsed.m] || "pve";
 
     if (isV2) {
       return {
@@ -82,8 +100,14 @@ export function decodeSharePayload(data, rawText) {
         myPathway: data.pathways.some((p) => p.id === parsed.mp) ? parsed.mp : "demoness",
         myOffense: sanitizeMap(parsed.a, ALL_OFFENSE_KEYS),
         myDefense: sanitizeMap(parsed.d, ALL_DEFENSE_KEYS),
+        myHeal: sanitizeMap(parsed.h, ALL_HEAL_KEYS),
+        healOptions: {
+          convert: parsed.ho?.c !== 0,
+          talent: Boolean(parsed.ho?.t),
+        },
         targetId: parsed.t ? String(parsed.t) : "",
         oppPathwayId: data.pathways.some((p) => p.id === parsed.op) ? parsed.op : "demoness",
+        oppDivinity: sanitizeDivinity(parsed.od),
         customOppStats:
           parsed.o && typeof parsed.o === "object"
             ? sanitizeMap(parsed.o, mode === "pvp-defense" ? OPP_ATK_KEYS : OPP_DEF_KEYS)
@@ -111,8 +135,11 @@ export function decodeSharePayload(data, rawText) {
       myPathway: isDef ? "demoness" : oppPw,
       myOffense: isDef ? {} : sanitizeMap(parsed.v, ALL_OFFENSE_KEYS),
       myDefense: isDef ? sanitizeMap(parsed.v, ALL_DEFENSE_KEYS) : {},
+      myHeal: {},
+      healOptions: { convert: true, talent: false },
       targetId: parsed.t ? String(parsed.t) : "",
       oppPathwayId: isDef ? oppPw : "demoness",
+      oppDivinity: null,
       customOppStats: legacyOv,
       customOppName: legacyOv ? "旧链接对手" : "",
     };
@@ -129,6 +156,8 @@ export function decodeShareHash(data, hash) {
   next.myPathway = payload.myPathway;
   next.myOffense = payload.myOffense;
   next.myDefense = payload.myDefense;
+  next.myHeal = payload.myHeal || {};
+  next.healOptions = payload.healOptions ? { ...payload.healOptions } : { convert: true, talent: false };
   if (payload.mode === "pve") {
     next.dungeonId = findDungeon(data, payload.targetId).id;
   } else if (payload.mode === "pvp-offense") {
@@ -138,8 +167,11 @@ export function decodeShareHash(data, hash) {
       next.opponent.defSource = { kind: "custom" };
     } else {
       next.opponent.defSource = { kind: "builtin", id: findOffPreset(data, payload.targetId).id };
+      if (payload.oppDivinity !== null && payload.oppDivinity !== undefined) {
+        next.opponent.defDivinity = payload.oppDivinity;
+      }
     }
-  } else {
+  } else if (payload.mode === "pvp-defense") {
     next.opponent.atkPathwayId = payload.oppPathwayId;
     if (payload.customOppStats) {
       next.opponent.customAtk = payload.customOppStats;
@@ -150,6 +182,9 @@ export function decodeShareHash(data, hash) {
       const preset = findDefPreset(data, payload.targetId);
       next.opponent.atkSource = { kind: "builtin", id: preset.id };
       next.opponent.atkPathwayId = payload.oppPathwayId || preset.pathwayId || "demoness";
+      if (payload.oppDivinity !== null && payload.oppDivinity !== undefined) {
+        next.opponent.atkDivinity = payload.oppDivinity;
+      }
     }
   }
   return next;

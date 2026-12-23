@@ -33,7 +33,13 @@ export function createMobileBarController(app) {
       return;
     }
     app.dom.mobileText.replaceChildren();
-    if (ctx.side === "offense") {
+    if (ctx.side === "heal") {
+      app.dom.mobileText.append(
+        el("span", "calc-mobile-bar__item tabular-nums", `治疗增强 ${Math.round(res.enhanced).toLocaleString("zh-CN")}`),
+        el("span", "calc-mobile-bar__sep", "·"),
+        el("span", "calc-mobile-bar__item tabular-nums", `意识操纵 ${fmtInt(res.rows?.[0]?.total)}`),
+      );
+    } else if (ctx.side === "offense") {
       app.dom.mobileText.append(
         el("span", "calc-mobile-bar__item tabular-nums", `伤害 ${fmtInt(res.expected)}`),
         el("span", "calc-mobile-bar__sep", "·"),

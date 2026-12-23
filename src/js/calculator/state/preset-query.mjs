@@ -1,6 +1,6 @@
 /* state/preset-query.mjs — Guide/Combo Deep-Link Preset Protocol (?mode=...). */
 
-import { COMPARE_MODES, MODE_LABELS, clone } from "./schema.mjs";
+import { CALC_MODES, MODE_LABELS, clone } from "./schema.mjs";
 import { createInitialState } from "./store.mjs";
 import { decodeShareHash } from "./codec.mjs";
 
@@ -67,6 +67,11 @@ function resolveValidTarget(mode, rawTarget, data) {
     const pr = (data.pvpDefensePresets || []).find((p) => p.id === id);
     return pr ? { id: pr.id, label: pr.label, pathwayId: pr.pathwayId || "demoness" } : null;
   }
+  if (mode === "heal") {
+    if (id === "convert") return { id: "convert", label: "进攻属性换算" };
+    if (id === "direct") return { id: "direct", label: "直填治疗增强" };
+    return null;
+  }
   return null;
 }
 
@@ -87,8 +92,8 @@ export function parsePresetQuery(search, data, { currentMode = "pve", guides = n
   }
 
   const rawMode = (params.get("mode") || "").trim();
-  const mode = COMPARE_MODES.includes(rawMode) ? rawMode : null;
-  const effectiveMode = mode || (COMPARE_MODES.includes(currentMode) ? currentMode : "pve");
+  const mode = CALC_MODES.includes(rawMode) ? rawMode : null;
+  const effectiveMode = mode || (CALC_MODES.includes(currentMode) ? currentMode : "pve");
 
   const rawPathway = (params.get("pathway") || "").trim();
   const pwEntry = rawPathway ? (data?.pathways || []).find((p) => p.id === rawPathway) : null;
@@ -135,6 +140,7 @@ export function captureViewSnapshot(state) {
     defSource: clone(state.opponent.defSource),
     atkSource: clone(state.opponent.atkSource),
     atkPathwayId: state.opponent.atkPathwayId,
+    healConvert: state.healOptions?.convert !== false,
   };
 }
 
@@ -159,6 +165,12 @@ export function applyPresetToState(baseState, preset, data, { isUsingDefaultOffe
     } else if (targetMode === "pvp-defense") {
       next.opponent.atkSource = { kind: "builtin", id: preset.target };
       if (preset.targetPathwayId) next.opponent.atkPathwayId = preset.targetPathwayId;
+    } else if (targetMode === "heal") {
+      if (!next.healOptions || typeof next.healOptions !== "object") {
+        next.healOptions = { convert: true, talent: false };
+      }
+      if (preset.target === "direct") next.healOptions.convert = false;
+      else if (preset.target === "convert") next.healOptions.convert = true;
     }
   }
   return next;
@@ -167,12 +179,18 @@ export function applyPresetToState(baseState, preset, data, { isUsingDefaultOffe
 export function restoreViewSnapshot(currentState, viewSnapshot, data, { isUsingDefaultOffenseSample = false } = {}) {
   if (!viewSnapshot) return clone(currentState);
   const next = clone(currentState);
-  next.mode = COMPARE_MODES.includes(viewSnapshot.mode) ? viewSnapshot.mode : "pve";
+  next.mode = CALC_MODES.includes(viewSnapshot.mode) ? viewSnapshot.mode : "pve";
   next.myPathway = viewSnapshot.myPathway || next.myPathway;
   next.dungeonId = viewSnapshot.dungeonId || next.dungeonId;
   if (viewSnapshot.defSource) next.opponent.defSource = clone(viewSnapshot.defSource);
   if (viewSnapshot.atkSource) next.opponent.atkSource = clone(viewSnapshot.atkSource);
   if (viewSnapshot.atkPathwayId) next.opponent.atkPathwayId = viewSnapshot.atkPathwayId;
+  if (typeof viewSnapshot.healConvert === "boolean") {
+    if (!next.healOptions || typeof next.healOptions !== "object") {
+      next.healOptions = { convert: true, talent: false };
+    }
+    next.healOptions.convert = viewSnapshot.healConvert;
+  }
   if (isUsingDefaultOffenseSample && data) {
     if (next.mode === "pve" && data.pveSample) next.myOffense = clone(data.pveSample);
     else if (next.mode === "pvp-offense" && data.pvpOffenseSample) next.myOffense = clone(data.pvpOffenseSample);

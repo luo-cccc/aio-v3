@@ -258,9 +258,10 @@ test("buildStepBars computes accurate 6-step bars, capped ceiling, blind zone, a
 
   // 5. Defense combat-lv-gap fires (not dead code) when defenderCombat < attackerCombat
   const highMelee = data.pvpDefensePresets.find((p) => p.id === "high-pierce-melee");
-  const meleeState = E.evalCombat({ mode: "pvp", attacker: highMelee.stats, defender: data.pvpDefenseSample, pathwayMul: 0.952, combatTable: data.combat });
-  const meleeDiags = E.buildDiagnostics({ side: "defense", mode: "pvp", state: meleeState, attacker: highMelee.stats, defender: data.pvpDefenseSample, pathwayMul: 0.952, combatTable: data.combat });
-  assert.ok(meleeDiags.some((d) => d.id === "combat-lv-gap"), "defense combat-lv-gap should trigger when 70 < 71");
+  const higherMeleeStats = { ...highMelee.stats, divinity: 44 }; // combatLv 51 vs 50
+  const meleeState = E.evalCombat({ mode: "pvp", attacker: higherMeleeStats, defender: data.pvpDefenseSample, pathwayMul: 0.952, combatTable: data.combat });
+  const meleeDiags = E.buildDiagnostics({ side: "defense", mode: "pvp", state: meleeState, attacker: higherMeleeStats, defender: data.pvpDefenseSample, pathwayMul: 0.952, combatTable: data.combat });
+  assert.ok(meleeDiags.some((d) => d.id === "combat-lv-gap"), "defense combat-lv-gap should trigger when 50 < 51");
 
   // 6. pvpOffenseSample vs PVP balanced preset triggers no opening path-deficit alert
   const balDef = data.pvpOffensePresets.find((p) => p.id === "balanced");
@@ -395,9 +396,9 @@ test("analyzeStatRow, segment shares, armor penalty severity, survival alerts, a
   const data = await loadData();
   const mirrorAtk = data.pvpOffenseSample;
   const mirrorDef = data.pvpDefenseSample;
-  assert.equal(data.pvpDefaultDivinity, 37);
+  assert.equal(data.pvpDefaultDivinity, 41);
 
-  // 1. 70(37) mirror: skill segment > 50%, armorBreak in (H/4, H) emits warn (NOT danger)
+  // 1. 70(41) mirror: skill segment > 50%, armorBreak in (H/4, H) emits warn (NOT danger)
   const stMirror = E.evalCombat({ mode: "pvp", attacker: mirrorAtk, defender: mirrorDef, pathwayMul: 0.983, combatTable: data.combat });
   const seg = E.getSegmentShare(stMirror);
   assert.ok(seg.skPct > 50 && seg.skPct < 65, `Expected skill share ~57%, got ${seg.skPct.toFixed(1)}%`);
@@ -727,4 +728,191 @@ test("Track 3 Shapley swap attribution: axioms, floorVal, reconciliation, lockst
   for (const banned of ["压穿", "爆伤", "抗爆伤", "Shapley", "夏普利", "合作博弈", "Jensen", "琴生"]) {
     assert.ok(!serialized.includes(banned), `comparePanelSwap output must not contain '${banned}'`);
   }
+});
+
+test("divinity scaling curve, opponent scaling, and XMat roll rankings", async () => {
+  const data = await loadData();
+  assert.equal(data.pvpAnchorDivinity, 41);
+  assert.equal(data.pvpGrowthFactor, 0.3219);
+  assert.equal(E.PVP_ANCHOR_DIVINITY, 41);
+  assert.deepEqual(data.pvpOffensePresets.map((p) => p.id), ["squishy", "balanced", "tank"]);
+  assert.deepEqual(data.pvpDefensePresets.map((p) => p.id), ["burst-demoness", "balanced-dps", "high-pierce-melee"]);
+
+  // Identity at anchor 41 and exact monotonic curve 35 -> 41 -> 50 -> 80 -> 90 == 150
+  assert.equal(E.getDivinityScaleRatio(41, data), 1);
+  const r0 = E.getDivinityScaleRatio(0, data);
+  const r35 = E.getDivinityScaleRatio(35, data);
+  const r41 = E.getDivinityScaleRatio(41, data);
+  const r50 = E.getDivinityScaleRatio(50, data);
+  const r51 = E.getDivinityScaleRatio(51, data);
+  const r80 = E.getDivinityScaleRatio(80, data);
+  const r90 = E.getDivinityScaleRatio(90, data);
+  const r150 = E.getDivinityScaleRatio(150, data);
+  const r200 = E.getDivinityScaleRatio(200, data);
+  assert.ok(r0 < r35 && r35 < r41 && r41 < r50 && r50 === r51 && r51 < r80 && r80 < r90);
+  assert.equal(r90, r150);
+  assert.equal(r150, r200);
+  assert.ok(Math.abs(r50 - 1.0334) < 1e-4);
+  assert.ok(Math.abs(r80 - 1.1599) < 1e-4);
+
+  // Opponent scaling keeps identity at base divinity & preserves flat fields
+  const bal = data.pvpOffensePresets.find((p) => p.id === "balanced").stats;
+  const same = E.scaleOpponentStatsForDivinity(bal, 41, data);
+  assert.deepEqual(same, bal);
+  assert.notEqual(same, bal);
+  assert.deepEqual(E.scaleOpponentStatsForDivinity(bal, "", data), bal);
+  assert.deepEqual(E.scaleOpponentStatsForDivinity(bal, null, data), bal);
+
+  const s35 = E.scaleOpponentStatsForDivinity(bal, 35, data);
+  const s50 = E.scaleOpponentStatsForDivinity(bal, 50, data);
+  const s80 = E.scaleOpponentStatsForDivinity(bal, 80, data);
+  const s90 = E.scaleOpponentStatsForDivinity(bal, 90, data);
+  const s150 = E.scaleOpponentStatsForDivinity(bal, 150, data);
+  assert.ok(s35.def < bal.def && bal.def < s50.def && s50.def < s80.def && s80.def < s90.def);
+  assert.equal(s90.def, s150.def);
+  assert.equal(s80.critDmgRed, bal.critDmgRed);
+  assert.equal(s80.lastResist, bal.lastResist);
+  assert.equal(s80.divinity, 80);
+
+  // Offense attacker scaling preserves flat reference stats and clamps dmgReduce
+  const oppAtk = data.pvpDefensePresets[0].stats;
+  const a80 = E.scaleOpponentStatsForDivinity(oppAtk, 80, data);
+  assert.ok(a80.atk > oppAtk.atk && a80.pathAtk > oppAtk.pathAtk);
+  assert.equal(a80.critDmg, oppAtk.critDmg);
+  assert.equal(a80.lastDmg, oppAtk.lastDmg);
+  assert.equal(a80.skillLv, oppAtk.skillLv);
+
+  // XMat roll rankings at 50% / 75% / 100%, never emitting non-rollable sup/resist stats
+  const dg = data.dungeons.find((d) => d.id === "sanctum-2-150");
+  const pveDef = { combatLv: dg.combatLv, def: dg.def, block: dg.block, antiCrit: dg.antiCrit, critDmgRed: dg.critDmgRed, armor: dg.armor, skResist: dg.skResist, monsterCut: dg.monsterCut };
+  const forbiddenRollable = new Set(["monsterSup", "pathSup", "pathResist"]);
+  for (const sat of [0.5, 0.75, 1]) {
+    const pveOff = E.computeXmatRollGains({ side: "offense", mode: "pve", saturation: sat, attacker: data.pveSample, defender: pveDef, pathwayMul: 1.05, combatTable: data.combat, xmatAffixes: data.xmatAffixes });
+    const pvpOff = E.computeXmatRollGains({ side: "offense", mode: "pvp", saturation: sat, attacker: data.pvpOffenseSample, defender: bal, pathwayMul: 1.05, combatTable: data.combat, xmatAffixes: data.xmatAffixes });
+    const pvpDef = E.computeXmatRollGains({ side: "defense", mode: "pvp", saturation: sat, attacker: oppAtk, defender: data.pvpDefenseSample, pathwayMul: 1.05, combatTable: data.combat, maxHp: data.pvpDefenseSample.maxHp, xmatAffixes: data.xmatAffixes });
+
+    assert.ok(pveOff.some((r) => r.statKey === "monsterSpec") && !pveOff.some((r) => r.statKey === "pathAtk"));
+    assert.ok(pvpOff.some((r) => r.statKey === "pathAtk") && !pvpOff.some((r) => r.statKey === "monsterSpec"));
+    assert.ok(pvpDef.some((r) => r.statKey === "pathDef"));
+    for (const list of [pveOff, pvpOff, pvpDef]) {
+      for (let i = 0; i < list.length; i += 1) {
+        assert.ok(!forbiddenRollable.has(list[i].statKey), `XMat list must never include ${list[i].statKey}`);
+        if (i > 0) assert.ok(list[i - 1].gainPct >= list[i].gainPct, "XMat list must be sorted desc");
+      }
+    }
+    const atkRow = pveOff.find((r) => r.id === "x-atk");
+    assert.equal(atkRow.amount, Math.round(712 * sat));
+    const maxAtkRow = pveOff.find((r) => r.id === "x-atk-max");
+    assert.equal(maxAtkRow.amount, Math.round(570 * sat));
+    assert.equal(maxAtkRow.rawAmount, Math.round(1140 * sat));
+  }
+
+  // Defensive non-rollable safety guard even if caller injects sup/resist into custom pool
+  const guarded = E.computeXmatRollGains({
+    side: "offense",
+    mode: "pvp",
+    saturation: 1,
+    attacker: data.pvpOffenseSample,
+    defender: bal,
+    pathwayMul: 1.05,
+    combatTable: data.combat,
+    xmatAffixes: { offense: [{ id: "bad", statKey: "pathSup", label: "x", maxVal: 10 }, { id: "ok", statKey: "atk", label: "atk", maxVal: 100 }] },
+  });
+  assert.deepEqual(guarded.map((r) => r.statKey), ["atk"]);
+});
+
+test("Spectator heal conversion model: exact coefficients, flat/scale crossover, direct hits, solver & XMat", async () => {
+  const data = await loadData();
+  const basePanel = {
+    atk: 0,
+    baseHealEnh: 0,
+    directHealEnh: 2000,
+    skEnh: 0,
+    armorBreak: 0,
+    pd: 0,
+    ignorePct: 0,
+    pen: 0,
+    crit: 0,
+    critDmg: 150,
+    deep: 0,
+    monsterSpec: 0,
+    monsterSup: 0,
+    pathAtk: 0,
+    pathSup: 0,
+    lastDmg: 0,
+    ctrlAcc: 0,
+    ctrlEnh: 0,
+    skillLv: 53,
+    healAmp: 0,
+    targetRecvMod: 0,
+    sceneHealMod: 0,
+  };
+
+  // Exact flat-branch conversion increments
+  const expectedDeltas = [
+    ["skEnh", 100, 33],
+    ["pd", 100, 11],
+    ["armorBreak", 100, 2],
+    ["pen", 100, 6],
+    ["crit", 100, 10],
+    ["lastDmg", 100, 73],
+    ["monsterSpec", 100, 6],
+    ["pathAtk", 100, 6],
+    ["ctrlAcc", 100, 98],
+    ["ctrlEnh", 100, 22],
+    ["ignorePct", 1, 4.05],
+    ["critDmg", 1, 2.6132],
+    ["deep", 1, 12.7],
+    ["mainPower", 100, 39.71],
+  ];
+  for (const [key, delta, want] of expectedDeltas) {
+    const res = E.testHealDelta(basePanel, key, delta, { convert: true, talent: false });
+    assert.ok(Math.abs(res.deltaEnhanced - want) < 1e-9, `${key} +${delta}: got ${res.deltaEnhanced}, want ${want}`);
+  }
+
+  // Flat vs scale crossover
+  const flatDom = E.evalHeal({ ...basePanel, baseHealEnh: 1000, deep: 10 }, { convert: true });
+  assert.equal(flatDom.activeMethod, "flat");
+  const scaleDom = E.evalHeal({ ...basePanel, baseHealEnh: 4000, deep: 20, pathSup: 15, ignorePct: 30, critDmg: 180 }, { convert: true });
+  assert.equal(scaleDom.activeMethod, "scale");
+  assert.ok(scaleDom.scale > scaleDom.flat);
+  assert.equal(scaleDom.enhanced, scaleDom.scale);
+
+  // Direct mode ignores conversion & applies talent +10% only to mind-control & psychotherapy
+  const directBase = E.evalHeal(data.healSample, { convert: false, talent: false });
+  const directTalent = E.evalHeal(data.healSample, { convert: false, talent: true });
+  assert.equal(directBase.enhanced, data.healSample.directHealEnh);
+  assert.equal(directBase.rows.length, 6);
+  const mc0 = directBase.rows.find((r) => r.id === "mind-control");
+  const mc1 = directTalent.rows.find((r) => r.id === "mind-control");
+  const pt0 = directBase.rows.find((r) => r.id === "psychotherapy");
+  const pt1 = directTalent.rows.find((r) => r.id === "psychotherapy");
+  const mg0 = directBase.rows.find((r) => r.id === "mind-guide");
+  const mg1 = directTalent.rows.find((r) => r.id === "mind-guide");
+  assert.ok(mc1.total > mc0.total && mc1.bonus === 1.1);
+  assert.ok(pt1.total > pt0.total && pt1.bonus === 1.1);
+  assert.equal(mg1.total, mg0.total);
+  assert.equal(mc0.hits.length, 7);
+  assert.equal(directBase.rows.find((r) => r.id === "dream-analysis").hits.length, 8);
+  assert.equal(directBase.rows.find((r) => r.id === "soothe").hits.length, 3);
+  assert.equal(directBase.rows.find((r) => r.id === "fantasy-stance").hits.length, 4);
+
+  // Exact binary-search solver targets
+  assert.equal(E.solveHealTarget(basePanel, "skEnh", 100), 304);
+  assert.equal(E.solveHealTarget(basePanel, "pd", 100), 910);
+  assert.equal(E.solveHealTarget(basePanel, "deep", 100), 7.88);
+  assert.equal(E.solveHealTarget(basePanel, "ignorePct", 1000), null); // exceeds cap 100%
+  assert.equal(E.solveHealTarget(basePanel, "skEnh", 100, { convert: false }), null);
+
+  // Conversion rows & XMat ranking
+  const conv = E.computeHealConversionRows(data.healSample, { saturation: 1, xmatAffixes: data.xmatAffixes });
+  assert.ok(conv.unitRows.find((r) => r.statKey === "monsterSup")?.nonRollable);
+  assert.ok(conv.unitRows.find((r) => r.statKey === "pathSup")?.nonRollable);
+  assert.ok(conv.unitRows.find((r) => r.statKey === "armorBreak")?.nonRollable);
+  assert.ok(conv.unitRows.find((r) => r.statKey === "lastDmg")?.nonRollable);
+  assert.ok(conv.xmatRows.length === data.xmatAffixes.heal.length);
+  for (let i = 1; i < conv.xmatRows.length; i += 1) {
+    assert.ok(conv.xmatRows[i - 1].actualGain >= conv.xmatRows[i].actualGain);
+  }
+  assert.ok(!conv.xmatRows.some((r) => ["monsterSup", "pathSup", "pathResist"].includes(r.statKey)));
 });

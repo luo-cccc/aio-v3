@@ -1,9 +1,7 @@
-/* ==========================================================================
-   importer/constants.mjs — Panel Importer Limits & Shared Schema Exports
-   Pure zero-DOM ESM module.
-   ========================================================================== */
+/* importer/constants.mjs — Limits & shared schema exports (zero-DOM ESM). */
 
 import {
+  ALL_HEAL_KEYS,
   FIELD_SPECS,
   OUTPUT_LABELS,
   PANEL_TARGETS,
@@ -11,7 +9,7 @@ import {
   relevantKeysForMode,
 } from "../state/field-specs.mjs";
 
-export { FIELD_SPECS, OUTPUT_LABELS, PANEL_TARGETS, PCT_KEYS, relevantKeysForMode };
+export { ALL_HEAL_KEYS, FIELD_SPECS, OUTPUT_LABELS, PANEL_TARGETS, PCT_KEYS, relevantKeysForMode };
 
 export const MAX_PASTE_CHARS = 10000;
 export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;

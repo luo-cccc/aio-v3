@@ -35,9 +35,9 @@ src/                               前端源码
     effects/                       atmosphere / cinema-motion / curtain / media / mouse-parallax / scroll-sheen / tabs
     pages/                         home / sections / article / mechanics → 4 份隔离 static/page-*.<hash>.js
     calculator/
-      engine/                      math / combat / solver / curves / compare / insights / index
+      engine/                      math / combat / solver / curves / compare / insights / scaling / heal / index
       state/                       schema / field-specs / codec / store / preset-query（?mode= 深链）
-      ui/                          dom / banners / toolbar / inputs / result-{kpi,table,ab,sim} / mobile-bar / importer-loader / app
+      ui/                          dom / banners / toolbar / inputs / heal-view / result-{kpi,table,ab,sim} / mobile-bar / importer-loader / app
       importer/                    constants / text-parser / ocr-core / dialog / index / index.entry → 懒加载 static/calc-importer.<hash>.js
       index.entry.mjs              计算器主入口 → static/calculator.<hash>.js
       ocr-ref.js                   本地 OCR 字模库 → 懒加载 static/calc-ocr-ref.<hash>.js
@@ -49,7 +49,7 @@ scripts/                           零依赖构建、校验、单元测试、预
   new-content.mjs                  Frontmatter v2 攻略与连招脚手架
   tools/build-ocr-ref.mjs          OCR 参考字模重生成脚本（直接复用 src/js/calculator/importer/ocr-core.mjs）
   lib/                             11 个解耦核心模块（见下文模块职责表）
-  tests/                           8 套单元测试（共 68 项，全量覆盖构建/解析/计算器/前端交互）
+  tests/                           8 套单元测试（共 79 项，全量覆盖构建/解析/计算器/前端交互）
 wrangler.jsonc                     Cloudflare Workers 配置（name: aio-v3，assets.directory: ./public）
 public/                            构建生成的静态发布包（不入 Git）
 .tmp/ / .wrangler/ / .impeccable/  本地临时发布、预览与设计审校目录（不入 Git）
@@ -80,8 +80,8 @@ public/                            构建生成的静态发布包（不入 Git�
 无需 `npm install`，直接运行：
 
 ```powershell
-npm run check   # 只读全量静态门禁（19 页 + 104 资产 + 预算 + 安全 + 锚点）
-npm test        # 运行 8 套共 68 项 Node 原生单元测试
+npm run check   # 只读全量静态门禁（20 页 + 107 资产 + 预算 + 安全 + 锚点）
+npm test        # 运行 8 套共 79 项 Node 原生单元测试
 npm run build   # 构建并校验 public/ 发布包（支持 --output .tmp/releases/<name>）
 npm run dev     # 本地静态预览 http://127.0.0.1:4173/（支持 PORT 与 --host/--port/--build）
 npm run new     # 新建 Frontmatter v2 攻略或连招 JSON 条目
@@ -121,7 +121,7 @@ Windows 兼容封装：`powershell -ExecutionPolicy Bypass -File .\scripts\build
 | --- | --- | --- |
 | `index.html` | ≤ 58 KB | ≤ 16 KB |
 | `mechanics.html` | ≤ 85 KB | — |
-| `combos.html`（含魔女 / 观众多码 / 歌颂者） | ≤ 80 KB | ≤ 18 KB |
+| `combos.html`（含魔女 / 观众多码 / 占卜家 / 歌颂者） | ≤ 90 KB | ≤ 18 KB |
 | 其余内页 HTML（`gvg`/`pve`/`calculator`/`singer`） | ≤ 48 KB | — |
 | `static/core.<hash>.css` | ≤ 98 KB | ≤ 21 KB |
 | `static/page-*.<hash>.css`（`compat` ≤ 4 KB） | ≤ 48 KB | — |
@@ -130,7 +130,7 @@ Windows 兼容封装：`powershell -ExecutionPolicy Bypass -File .\scripts\build
 | `static/page-{home,mechanics}.<hash>.js` | ≤ 52 KB | ≤ 15 KB |
 | `static/page-sections.<hash>.js` | ≤ 30 KB | ≤ 9 KB |
 | `static/page-article.<hash>.js` | ≤ 16 KB | ≤ 5.5 KB |
-| `static/calculator.<hash>.js` | ≤ 290 KB | ≤ 72 KB |
+| `static/calculator.<hash>.js` | ≤ 355 KB | ≤ 90 KB |
 | `static/calc-importer.<hash>.js`（懒加载） | ≤ 95 KB | ≤ 26 KB |
 | `static/calc-ocr-ref.<hash>.js`（懒加载） | ≤ 120 KB | — |
 | `static/search-index.<hash>.json`（懒加载） | ≤ 35 KB | ≤ 12 KB |

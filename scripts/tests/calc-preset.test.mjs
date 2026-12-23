@@ -9,8 +9,11 @@ import {
   STORE_KEY,
   createInitialState,
   loadStoredState,
+  resolveOpponentAtk,
+  resolveOpponentDef,
   saveStoredState,
 } from "../../src/js/calculator/state/store.mjs";
+import { sanitizeMap, ALL_HEAL_KEYS } from "../../src/js/calculator/state/schema.mjs";
 import {
   applyPresetToState,
   captureViewSnapshot,
@@ -727,4 +730,226 @@ test("open=import resolves targetKey lazily after async importer load rather tha
   } finally {
     env.cleanup();
   }
+});
+
+test("?mode=heal&pathway=spectator&from=combos and target=direct switch view without mutating stored stats", async () => {
+  const data = await loadData();
+  const stored = makeUserStoredState(data);
+  stored.myHeal = {
+    atk: 11200,
+    baseHealEnh: 480,
+    directHealEnh: 960,
+    skEnh: 1850,
+    healAmp: -10,
+    targetRecvMod: -15,
+    sceneHealMod: 25,
+    skillLv: 70,
+  };
+  stored.healOptions = { convert: true, talent: true };
+  const storedSnapshot = JSON.stringify(stored);
+
+  // 1. combos deep link switches to heal / spectator without touching stored stats
+  const healPreset = resolveStartupState({
+    search: "?mode=heal&pathway=spectator&from=combos",
+    storedState: stored,
+    data,
+  });
+  assert.equal(healPreset.source, "preset");
+  assert.equal(healPreset.state.mode, "heal");
+  assert.equal(healPreset.state.myPathway, "spectator");
+  assert.equal(healPreset.state.healOptions.convert, true);
+  assert.equal(healPreset.state.healOptions.talent, true);
+  assert.equal(healPreset.activePreset.query.from.id, "combos");
+  assert.equal(healPreset.activePreset.query.from.href, "combos.html");
+  assert.deepEqual(healPreset.state.myOffense, stored.myOffense);
+  assert.deepEqual(healPreset.state.myDefense, stored.myDefense);
+  assert.deepEqual(healPreset.state.myHeal, stored.myHeal);
+  assert.equal(JSON.stringify(stored), storedSnapshot, "must not mutate stored object");
+
+  // 2. ?mode=heal&target=direct toggles convert=false without overwriting myHeal
+  const directPreset = resolveStartupState({
+    search: "?mode=heal&target=direct",
+    storedState: stored,
+    data,
+  });
+  assert.equal(directPreset.state.mode, "heal");
+  assert.equal(directPreset.state.healOptions.convert, false);
+  assert.equal(directPreset.state.healOptions.talent, true);
+  assert.equal(directPreset.activePreset.query.target, "direct");
+  assert.equal(directPreset.activePreset.query.targetLabel, "直填治疗增强");
+  assert.deepEqual(directPreset.state.myHeal, stored.myHeal);
+
+  // 3. Mismatched targets are safely ignored
+  assert.equal(parsePresetQuery("?mode=heal&target=balanced", data).target, null);
+  assert.equal(parsePresetQuery("?mode=pve&target=direct", data).target, null);
+  assert.equal(parsePresetQuery("?mode=heal&target=convert", data).targetLabel, "进攻属性换算");
+
+  // 4. #v2= share hash still takes priority over ?mode=heal&pathway=spectator&from=combos
+  const shared = createInitialState(data, { withSamples: false });
+  shared.mode = "pvp-offense";
+  shared.myOffense = { atk: 19999, pd: 8000 };
+  const sharedRes = resolveStartupState({
+    hash: encodeShareHash(data, shared),
+    search: "?mode=heal&pathway=spectator&from=combos",
+    storedState: stored,
+    data,
+  });
+  assert.equal(sharedRes.source, "share");
+  assert.equal(sharedRes.state.mode, "pvp-offense");
+  assert.equal(sharedRes.state.myOffense.atk, 19999);
+});
+
+test("restoreViewSnapshot preserves healConvert and myHeal edits across mode switches", async () => {
+  const data = await loadData();
+  const stored = makeUserStoredState(data);
+  stored.mode = "pve";
+  stored.myPathway = "singer";
+  stored.healOptions = { convert: true, talent: false };
+  stored.myHeal = { atk: 10000, baseHealEnh: 300, directHealEnh: 850 };
+
+  const startup = resolveStartupState({
+    search: "?mode=heal&pathway=spectator&target=direct&from=combos",
+    storedState: stored,
+    data,
+  });
+  assert.equal(startup.state.mode, "heal");
+  assert.equal(startup.state.healOptions.convert, false);
+  startup.state.myHeal.directHealEnh = 1234;
+
+  const restored = restoreViewSnapshot(startup.state, startup.activePreset.previousView, data, {
+    isUsingDefaultOffenseSample: false,
+  });
+  assert.equal(restored.mode, "pve");
+  assert.equal(restored.myPathway, "singer");
+  assert.equal(restored.healOptions.convert, true);
+  assert.equal(restored.myHeal.directHealEnh, 1234);
+
+  // Reverse direction: start from heal/direct, visit pvp-offense, restore heal/direct
+  const healBase = createInitialState(data, { withSamples: false });
+  healBase.mode = "heal";
+  healBase.myPathway = "spectator";
+  healBase.healOptions = { convert: false, talent: true };
+  const prevSnap = captureViewSnapshot(healBase);
+  const pvpPreset = parsePresetQuery("?mode=pvp-offense&pathway=demoness&target=balanced", data);
+  const visited = applyPresetToState(healBase, pvpPreset, data);
+  assert.equal(visited.mode, "pvp-offense");
+  const back = restoreViewSnapshot(visited, prevSnap, data);
+  assert.equal(back.mode, "heal");
+  assert.equal(back.myPathway, "spectator");
+  assert.equal(back.healOptions.convert, false);
+});
+
+test("#v2= share hash round-trip for heal mode and scaled builtin opponent divinity", async () => {
+  const data = await loadData();
+
+  // 1. Heal mode round-trip including negative modifiers & healOptions
+  const healState = createInitialState(data, { withSamples: false });
+  healState.mode = "heal";
+  healState.myPathway = "spectator";
+  healState.myHeal = {
+    atk: 11800,
+    baseHealEnh: 512,
+    directHealEnh: 1024,
+    skEnh: 1920,
+    pd: 5400,
+    ignorePct: 28,
+    critDmg: 162.5,
+    deep: 12,
+    ctrlAcc: 420,
+    ctrlEnh: 380,
+    skillLv: 70,
+    healAmp: -15,
+    targetRecvMod: -25,
+    sceneHealMod: 40,
+  };
+  healState.healOptions = { convert: false, talent: true };
+  const healHash = encodeShareHash(data, healState);
+  assert.ok(healHash.startsWith("#v2="));
+  const healDecoded = decodeShareHash(data, healHash);
+  assert.equal(healDecoded.mode, "heal");
+  assert.equal(healDecoded.myPathway, "spectator");
+  assert.deepEqual(healDecoded.myHeal, healState.myHeal);
+  assert.deepEqual(healDecoded.healOptions, { convert: false, talent: true });
+
+  // 2. Builtin PVP-offense opponent divinity scaling round-trip (50 and 0) and null identity
+  const offBase = createInitialState(data, { withSamples: false });
+  offBase.mode = "pvp-offense";
+  offBase.opponent.defSource = { kind: "builtin", id: "balanced" };
+  offBase.opponent.defDivinity = null;
+  const resolvedDefault = resolveOpponentDef(data, offBase);
+  assert.equal(resolvedDefault.scaledDivinity, undefined);
+  assert.equal(resolvedDefault.stats, resolvedDefault.preset.stats);
+
+  offBase.opponent.defDivinity = 50;
+  const resolved50 = resolveOpponentDef(data, offBase);
+  assert.equal(resolved50.scaledDivinity, 50);
+  assert.match(resolved50.label, /神性 50级/);
+  assert.match(resolved50.badge, /50级$/);
+  const offHash = encodeShareHash(data, offBase);
+  const offDecoded = decodeShareHash(data, offHash);
+  assert.equal(offDecoded.mode, "pvp-offense");
+  assert.equal(offDecoded.opponent.defSource.kind, "builtin");
+  assert.equal(offDecoded.opponent.defDivinity, 50);
+
+  offBase.opponent.defDivinity = 0;
+  const offZeroDecoded = decodeShareHash(data, encodeShareHash(data, offBase));
+  assert.equal(offZeroDecoded.opponent.defDivinity, 0);
+
+  // 3. Builtin PVP-defense opponent divinity scaling round-trip
+  const defBase = createInitialState(data, { withSamples: false });
+  defBase.mode = "pvp-defense";
+  defBase.opponent.atkSource = { kind: "builtin", id: data.pvpDefensePresets[0].id };
+  defBase.opponent.atkDivinity = 55;
+  const defResolved55 = resolveOpponentAtk(data, defBase);
+  assert.equal(defResolved55.scaledDivinity, 55);
+  assert.match(defResolved55.label, /神性 55级/);
+  const defDecoded = decodeShareHash(data, encodeShareHash(data, defBase));
+  assert.equal(defDecoded.mode, "pvp-defense");
+  assert.equal(defDecoded.opponent.atkDivinity, 55);
+
+  // 4. LocalStorage v2 round-trip clamps negative heal modifiers to [min, max] and accepts legacy v2 without heal fields
+  const clamped = sanitizeMap(
+    { healAmp: -120, targetRecvMod: -150, sceneHealMod: 999, baseHealEnh: -5 },
+    ALL_HEAL_KEYS,
+  );
+  assert.deepEqual(clamped, { healAmp: -95, targetRecvMod: -100, sceneHealMod: 300, baseHealEnh: 0 });
+
+  const mem = makeMemoryStorage();
+  const fullHeal = makeUserStoredState(data);
+  fullHeal.mode = "heal";
+  fullHeal.myHeal = healState.myHeal;
+  fullHeal.healOptions = { convert: false, talent: true };
+  fullHeal.opponent.defDivinity = 48;
+  fullHeal.opponent.atkDivinity = 45;
+  fullHeal.importMeta.myHeal = {
+    source: "ocr",
+    importMode: "heal",
+    importedKeys: ["atk", "directHealEnh", "healAmp"],
+    carryKeys: [],
+    skippedKeys: [],
+    importTimestamp: 1700000000000,
+    reviewed: true,
+  };
+  saveStoredState(fullHeal, mem);
+  const reloadedHeal = loadStoredState(data, mem);
+  assert.equal(reloadedHeal.mode, "heal");
+  assert.deepEqual(reloadedHeal.myHeal, healState.myHeal);
+  assert.deepEqual(reloadedHeal.healOptions, { convert: false, talent: true });
+  assert.equal(reloadedHeal.opponent.defDivinity, 48);
+  assert.equal(reloadedHeal.opponent.atkDivinity, 45);
+  assert.equal(reloadedHeal.importMeta.myHeal.importMode, "heal");
+
+  const legacyV2 = makeUserStoredState(data);
+  delete legacyV2.myHeal;
+  delete legacyV2.healOptions;
+  delete legacyV2.opponent.defDivinity;
+  delete legacyV2.opponent.atkDivinity;
+  delete legacyV2.importMeta.myHeal;
+  const legacyMem = makeMemoryStorage({ [STORE_KEY]: JSON.stringify(legacyV2) });
+  const loadedLegacy = loadStoredState(data, legacyMem);
+  assert.deepEqual(loadedLegacy.myHeal, {});
+  assert.deepEqual(loadedLegacy.healOptions, { convert: true, talent: false });
+  assert.equal(loadedLegacy.opponent.defDivinity, null);
+  assert.equal(loadedLegacy.opponent.atkDivinity, null);
+  assert.equal(loadedLegacy.importMeta.myHeal, null);
 });

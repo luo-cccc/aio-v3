@@ -14,6 +14,7 @@ import {
 import { LEGACY_SINGER_COMBO_IDS, LEGACY_SINGER_GUIDE_URLS, loadSiteModel, sortGuides } from "../lib/content.mjs";
 import { collectAssetImageDimensions } from "../lib/image-dimensions.mjs";
 import {
+  BUDGETS,
   BUILT_ALLOWED_EXTENSIONS,
   BUILT_SPECIAL_FILES,
   LEGACY_SINGER_GUIDE_ANCHORS,
@@ -738,12 +739,16 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     const calcRawBytes = Buffer.byteLength(calcJs, "utf8");
     const calcGzipBytes = gzipSync(calcJs).length;
     assert.ok(
-      calcRawBytes <= 290 * 1024,
-      `${result.bundle.calcJsFile} exceeds 290 KB raw budget (${calcRawBytes} bytes)`,
+      calcRawBytes <= BUDGETS.calcJsRawBytes,
+      `${result.bundle.calcJsFile} exceeds raw budget (${calcRawBytes} > ${BUDGETS.calcJsRawBytes} bytes)`,
     );
     assert.ok(
-      calcGzipBytes <= 72 * 1024,
-      `${result.bundle.calcJsFile} exceeds 72 KB gzip budget (${calcGzipBytes} bytes)`,
+      calcGzipBytes <= BUDGETS.calcJsGzipBytes,
+      `${result.bundle.calcJsFile} exceeds gzip budget (${calcGzipBytes} > ${BUDGETS.calcJsGzipBytes} bytes)`,
+    );
+    assert.ok(
+      combosHtml.includes("calculator.html?mode=heal&amp;pathway=spectator&amp;from=combos"),
+      "combos.html must link Spectator calculator to heal mode deep-link",
     );
     assert.ok(!calcJs.includes("parsePanelText"), `${result.bundle.calcJsFile} must not bundle lazy importer parser`);
     assert.ok(!calcJs.includes("calc-import-dialog"), `${result.bundle.calcJsFile} must not bundle lazy import dialog`);

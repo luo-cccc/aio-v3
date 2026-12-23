@@ -173,7 +173,7 @@ export function renderCombosPage(siteModel, buildMeta) {
     spectatorAttr?.sourceUrl
       ? `<a class="spectator-attr-link" href="${escapeAttr(spectatorAttr.sourceUrl)}" target="_blank" rel="noopener noreferrer">原飞书文档 ↗</a>`
       : "",
-    `<a class="spectator-attr-link" href="calculator.html?mode=pve&amp;pathway=spectator">观众 S2 计算器 →</a>`,
+    `<a class="spectator-attr-link" href="calculator.html?mode=heal&amp;pathway=spectator&amp;from=combos">观众治疗计算器 →</a>`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -377,7 +377,7 @@ ${renderIconSprite(["copy", "check", "alert", "chevronDown"])}
         <span class="combos-subnav__count tabular-nums">${singerItems.length}</span>
       </a>
     </div>
-    <a class="combos-subnav__calc" href="calculator.html?mode=pve&amp;pathway=spectator">观众属性计算器 →</a>
+    <a class="combos-subnav__calc" href="calculator.html?mode=heal&amp;pathway=spectator&amp;from=combos">观众治疗计算器 →</a>
   </div>
 </nav>
 

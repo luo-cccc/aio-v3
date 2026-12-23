@@ -171,8 +171,8 @@ export const BUDGETS = Object.freeze({
   pageMechanicsJsRawBytes: 52 * 1024,
   pageMechanicsJsGzipBytes: 15 * 1024,
   // Calculator & lazy chunks
-  calcJsRawBytes: 290 * 1024,
-  calcJsGzipBytes: 72 * 1024,
+  calcJsRawBytes: 355 * 1024,
+  calcJsGzipBytes: 90 * 1024,
   calcImporterRawBytes: 95 * 1024,
   calcImporterGzipBytes: 26 * 1024,
   calcOcrRefRawBytes: 120 * 1024,

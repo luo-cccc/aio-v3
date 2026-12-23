@@ -31,8 +31,9 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
-### 2026-12-23（更新 3 套魔女远程一键连招码）
+### 2026-12-23（S2 计算器四项升级、更新 3 套魔女远程一键连招码）
 
+- **S2 属性计算器四项功能升级**：新增 **观众 · 治疗换算模式**（`calculator.html?mode=heal&pathway=spectator&from=combos`，支持进攻属性换算/直填治疗增强双口径、6 项治疗技能与目标反推，`combos.html` 观众区已直链联动）；**PVP 基准升级至 70(41) 级**并支持 `0–150` 级对手神性动态缩放三档预设与漂移表；新增 **单条非凡物质词条横评**（`50% / 75% / 87.5% / 100%` 档位）与压制/抵抗/破甲/终伤非普通词条标注；OCR 导入升级 **双屏截图合并与冲突保护**（同值自动合并，冲突项取消勾选置顶供点选，拦截 `受到治疗增幅` 误填）。
 - 更新 `content/demoness/combos.json` 中 3 套魔女远程「灾厄」一键连招码（均署名【暴鲤龙】方案）：替换 `demoness-gvg-ranged-manual-whip`（GVG 远程 `PVP-远手动鞭`），并新增 `demoness-pve-ranged-chouzhu`（PVE 远程·丑逐）与 `demoness-pve-ranged-furen-shulin`（PVE 远程·夫人树林），保留原有 `demoness-pve-melee`；全站连招增至 **4 条途径共 16 套方案**。
 
 ### 2026-12-22（新增 12/23 技改 GVG 解读篇与 PVE 近战连招码、补充调整预告提示条）

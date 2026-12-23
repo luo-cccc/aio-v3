@@ -432,7 +432,7 @@ export function validateSiteModel(siteModel) {
 
 export function validateCalcPresetParams(spec, calc, ownerLabel = "calcPreset") {
   const mode = String(spec?.mode || "").trim();
-  const allowedModes = new Set(["pve", "pvp-offense", "pvp-defense"]);
+  const allowedModes = new Set(["pve", "pvp-offense", "pvp-defense", "heal"]);
   if (mode && !allowedModes.has(mode)) {
     throw new Error(`${ownerLabel} has invalid calculator mode '${mode}'`);
   }
@@ -453,8 +453,10 @@ export function validateCalcPresetParams(spec, calc, ownerLabel = "calcPreset") 
       validTargets = new Set((calc?.dungeons || []).map((d) => d.id));
     } else if (resolvedMode === "pvp-offense") {
       validTargets = new Set((calc?.pvpOffensePresets || []).map((p) => p.id));
-    } else {
+    } else if (resolvedMode === "pvp-defense") {
       validTargets = new Set((calc?.pvpDefensePresets || []).map((p) => p.id));
+    } else {
+      validTargets = new Set(["convert", "direct"]);
     }
     if (!validTargets.has(target)) {
       throw new Error(`${ownerLabel} references unknown ${resolvedMode} target '${target}'`);

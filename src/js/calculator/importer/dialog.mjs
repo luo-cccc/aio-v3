@@ -1,4 +1,4 @@
-/* importer/dialog.mjs — Lazy-Loaded Panel Import Native <dialog> & OCR Cropper. */
+/* importer/dialog.mjs — Panel import dialog & OCR cropper. */
 
 import { clamp } from "../engine/math.mjs";
 import { PCT_KEYS } from "../state/field-specs.mjs";
@@ -21,7 +21,7 @@ import {
   readPanel,
 } from "./index.mjs";
 
-// Lazy OCR reference module state (loaded only when user runs screenshot OCR)
+// Lazy OCR reference state
 let ocrRefData = null;
 let ocrRefPromise = null;
 let ocrRefFailed = false;
@@ -44,12 +44,23 @@ const importDlg = {
   ocrStatus: "",
   ocrError: "",
   ocrBatches: [],
+  activeBatchIdx: 0,
   previewCanvas: null,
   cropCanvas: null,
   cropRect: null,
   dragStart: null,
   refs: null,
 };
+
+function mkInput(id, name, type, cls, aria) {
+  const inp = document.createElement("input");
+  inp.id = id;
+  inp.name = name;
+  inp.type = type;
+  inp.className = cls;
+  if (aria) inp.setAttribute("aria-label", aria);
+  return inp;
+}
 
 function getOcrRefHref() {
   return typeof currentHost?.ocrRefHref === "string" ? currentHost.ocrRefHref : "";
@@ -112,24 +123,25 @@ async function decodeImageFileToCanvas(file) {
   }
 
   if (typeof window.createImageBitmap === "function") {
+    const overMsg = "图片分辨率过大，请先裁剪到游戏面板区域后再试。";
     try {
       let bmp = await window.createImageBitmap(file);
       if (bmp.width * bmp.height > MAX_CANVAS_PIXELS || Math.max(bmp.width, bmp.height) > MAX_CANVAS_EDGE) {
-        const isLandscape = bmp.width >= bmp.height;
+        const isWide = bmp.width >= bmp.height;
         bmp.close?.();
         try {
           bmp = await window.createImageBitmap(
             file,
-            isLandscape
+            isWide
               ? { resizeWidth: MAX_PREVIEW_DIM, resizeQuality: "high" }
               : { resizeHeight: MAX_PREVIEW_DIM, resizeQuality: "high" },
           );
         } catch {
-          throw new Error("图片分辨率过大，请先裁剪到游戏面板区域后再试。");
+          throw new Error(overMsg);
         }
         if (bmp.width * bmp.height > MAX_CANVAS_PIXELS || Math.max(bmp.width, bmp.height) > MAX_CANVAS_EDGE) {
           bmp.close?.();
-          throw new Error("图片分辨率过大，请先裁剪到游戏面板区域后再试。");
+          throw new Error(overMsg);
         }
       }
       const canvas = drawScaledToCanvas(bmp, bmp.width, bmp.height, MAX_PREVIEW_DIM);
@@ -140,7 +152,7 @@ async function decodeImageFileToCanvas(file) {
     }
   }
 
-  // CSP-safe Data URL fallback (zero object URLs)
+  // CSP-safe Data URL fallback
   const dataUrl = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
@@ -233,9 +245,29 @@ function renderImportCropOverlay() {
   }
 }
 
+function syncActiveOcrBatch() {
+  const batches = importDlg.ocrBatches;
+  if (!batches.length) {
+    importDlg.activeBatchIdx = 0;
+    importDlg.previewCanvas = null;
+    importDlg.cropRect = null;
+    importDlg.cropCanvas = null;
+    return null;
+  }
+  importDlg.activeBatchIdx = clamp(importDlg.activeBatchIdx, 0, batches.length - 1);
+  const b = batches[importDlg.activeBatchIdx];
+  importDlg.previewCanvas = b.previewCanvas;
+  importDlg.cropRect = b.cropRect;
+  importDlg.cropCanvas = b.cropCanvas;
+  return b;
+}
+
 function rebuildOcrMergedResult() {
   if (!importDlg.targetAtOpen) return;
-  const allRows = importDlg.ocrBatches.flatMap((b) => b.rows || []);
+  const allRows = importDlg.ocrBatches.flatMap((b, idx) => {
+    const batchLabel = `图 ${idx + 1}`;
+    return (b.rows || []).map((row) => ({ ...row, batchIndex: idx, batchLabel }));
+  });
   const res = interpretRows(allRows, {
     target: importDlg.targetAtOpen.importerTarget,
     dmgType: importDlg.dmgType,
@@ -273,14 +305,14 @@ function scanOcrBatch(batch) {
 }
 
 function runOcrOnCurrentCrop() {
-  if (!importDlg.ocrBatches.length) return;
-  const last = importDlg.ocrBatches[importDlg.ocrBatches.length - 1];
-  last.cropRect = importDlg.cropRect || last.cropRect;
-  if (!scanOcrBatch(last)) {
+  const active = syncActiveOcrBatch();
+  if (!active) return;
+  active.cropRect = importDlg.cropRect || active.cropRect;
+  if (!scanOcrBatch(active)) {
     renderImportOcrSection();
     return;
   }
-  importDlg.cropCanvas = last.cropCanvas;
+  importDlg.cropCanvas = active.cropCanvas;
   importDlg.ocrStatus = "ready";
   importDlg.ocrError = "";
   renderImportOcrSection();
@@ -293,8 +325,7 @@ function reRunAllOcrBatches() {
   for (const batch of importDlg.ocrBatches) {
     if (scanOcrBatch(batch)) okAny = true;
   }
-  const last = importDlg.ocrBatches[importDlg.ocrBatches.length - 1];
-  importDlg.cropCanvas = last.cropCanvas;
+  syncActiveOcrBatch();
   if (okAny) {
     importDlg.ocrStatus = "ready";
     importDlg.ocrError = "";
@@ -326,9 +357,8 @@ async function handleOcrImageFiles(fileList) {
       };
       importDlg.ocrBatches.push(batch);
       scanOcrBatch(batch);
-      importDlg.previewCanvas = batch.previewCanvas;
-      importDlg.cropRect = batch.cropRect;
-      importDlg.cropCanvas = batch.cropCanvas;
+      importDlg.activeBatchIdx = importDlg.ocrBatches.length - 1;
+      syncActiveOcrBatch();
     }
     if (isStale()) return;
     importDlg.ocrStatus = "ready";
@@ -345,6 +375,15 @@ async function handleOcrImageFiles(fileList) {
   }
 }
 
+function clearOcrState() {
+  importDlg.ocrBatches = [];
+  syncActiveOcrBatch();
+  importDlg.parseRes = null;
+  importDlg.rowStates = new Map();
+  importDlg.ocrStatus = "";
+  importDlg.ocrError = "";
+}
+
 function renderImportOcrSection() {
   const refs = importDlg.refs;
   if (!refs?.ocrPane) return;
@@ -353,13 +392,9 @@ function renderImportOcrSection() {
 
   if (!ocrRefHref) {
     const box = el("div", "calc-import-phase1");
-    box.appendChild(el("strong", "calc-import-phase1__title", "截图识别字模校准中（Phase 1 暂未启用）"));
+    box.appendChild(el("strong", "calc-import-phase1__title", "截图识别待启用"));
     box.appendChild(
-      el(
-        "p",
-        "calc-import-phase1__desc",
-        "所有识别均在本地浏览器完成，不上传任何截图。当前正在基于真实 S2 面板截图校准字模，请先使用「粘贴文字」导入。",
-      ),
+      el("p", "calc-import-phase1__desc", "本地识别，不上传截图；字模校准中，请先用「粘贴文字」。"),
     );
     box.appendChild(mkBtn("btn-primary btn-primary--sm", "改用粘贴文字", () => switchImportTab("paste")));
     refs.ocrPane.appendChild(box);
@@ -371,14 +406,12 @@ function renderImportOcrSection() {
   const fileLabel = el(
     "label",
     "btn-outline btn-outline--sm calc-import-file-btn",
-    hasBatches ? "+ 追加截图" : "选择截图（可多选）",
+    hasBatches
+      ? (importDlg.ocrBatches.length === 1 ? "+ 追加第 2 张截图" : "+ 追加截图")
+      : "选择截图（可一次选 2 张合并）",
   );
-  const fileIn = document.createElement("input");
-  fileIn.id = "calc-import-file";
-  fileIn.name = "calcImportFile";
-  fileIn.type = "file";
+  const fileIn = mkInput("calc-import-file", "calcImportFile", "file", "calc-sr-only");
   fileIn.multiple = true;
-  fileIn.className = "calc-sr-only";
   fileIn.accept = "image/png,image/jpeg,image/webp,image/bmp,image/avif";
   fileIn.addEventListener("change", () => {
     if (fileIn.files?.length) handleOcrImageFiles(fileIn.files);
@@ -387,55 +420,73 @@ function renderImportOcrSection() {
   fileLabel.appendChild(fileIn);
 
   const themeSwitch = el("div", "calc-mini-switch");
-  [
-    { id: "auto", label: "智能" },
-    { id: "warm", label: "暖色" },
-    { id: "neutral", label: "中性色" },
-  ].forEach((m) => {
-    const b = el("button", `calc-mini-btn ${importDlg.ocrTheme === m.id ? "is-active" : ""}`, m.label);
-    b.type = "button";
-    b.addEventListener("click", () => {
-      if (importDlg.ocrTheme === m.id) return;
-      importDlg.ocrTheme = m.id;
+  ["auto", "warm", "neutral"].forEach((id, i) => {
+    const label = ["智能", "暖色", "中性色"][i];
+    themeSwitch.appendChild(mkBtn(`calc-mini-btn${importDlg.ocrTheme === id ? " is-active" : ""}`, label, () => {
+      if (importDlg.ocrTheme === id) return;
+      importDlg.ocrTheme = id;
       if (importDlg.ocrBatches.length > 0 && ocrRefData) reRunAllOcrBatches();
       else renderImportOcrSection();
-    });
-    themeSwitch.appendChild(b);
+    }));
   });
 
   controls.append(fileLabel, themeSwitch);
   if (hasBatches) {
     const clearBtn = mkBtn("calc-action-btn calc-action-btn--sm", "清空截图", () => {
       importDlg.sessionId += 1;
-      importDlg.ocrBatches = [];
-      importDlg.previewCanvas = null;
-      importDlg.cropCanvas = null;
-      importDlg.cropRect = null;
-      importDlg.parseRes = null;
-      importDlg.rowStates = new Map();
-      importDlg.ocrStatus = "";
-      importDlg.ocrError = "";
+      clearOcrState();
       renderImportOcrSection();
       renderImportDialogReview();
     });
     const resetCrop = mkBtn("calc-action-btn calc-action-btn--sm", "重置选区", () => {
-      if (!importDlg.previewCanvas) return;
-      importDlg.cropRect = { x: 0, y: 0, w: importDlg.previewCanvas.width, h: importDlg.previewCanvas.height };
+      const p = importDlg.previewCanvas;
+      if (!p) return;
+      importDlg.cropRect = { x: 0, y: 0, w: p.width, h: p.height };
       runOcrOnCurrentCrop();
     });
-    const rescanBtn = mkBtn("calc-action-btn calc-action-btn--sm calc-action-btn--accent", "重新识别", () => reRunAllOcrBatches());
+    const rescanBtn = mkBtn("calc-action-btn calc-action-btn--sm calc-action-btn--accent", "重新识别", reRunAllOcrBatches);
     controls.append(resetCrop, rescanBtn, clearBtn);
   }
   refs.ocrPane.appendChild(controls);
+
+  if (hasBatches) {
+    const strip = el("div", "calc-import-batch-strip");
+    importDlg.ocrBatches.forEach((b, idx) => {
+      const active = idx === importDlg.activeBatchIdx;
+      const pill = el("div", `calc-import-batch-pill${active ? " is-active" : ""}`);
+      const selBtn = mkBtn("calc-import-batch-sel tabular-nums", `图 ${idx + 1} · ${(b.rows || []).length} 项`, () => {
+        if (importDlg.activeBatchIdx === idx) return;
+        importDlg.activeBatchIdx = idx;
+        syncActiveOcrBatch();
+        renderImportOcrSection();
+      });
+      selBtn.setAttribute("aria-pressed", String(active));
+      const rmBtn = mkBtn("calc-import-batch-rm", "×", () => {
+        importDlg.ocrBatches.splice(idx, 1);
+        if (!importDlg.ocrBatches.length) {
+          clearOcrState();
+          renderImportOcrSection();
+          renderImportDialogReview();
+          return;
+        }
+        if (idx < importDlg.activeBatchIdx) importDlg.activeBatchIdx -= 1;
+        syncActiveOcrBatch();
+        renderImportOcrSection();
+        rebuildOcrMergedResult();
+      });
+      rmBtn.setAttribute("aria-label", `移除图 ${idx + 1}`);
+      pill.append(selBtn, rmBtn);
+      strip.appendChild(pill);
+    });
+    refs.ocrPane.appendChild(strip);
+  }
 
   if (importDlg.ocrStatus === "loading") {
     refs.ocrPane.appendChild(el("p", "calc-import-hint", "正在本地加载字模并识别截图（不上传图片）…"));
   } else if (importDlg.ocrStatus === "error") {
     const errBox = el("div", "calc-import-warn");
     errBox.appendChild(el("span", "", importDlg.ocrError || "识别出错，请重试或改用粘贴文字。"));
-    const goPaste = el("button", "calc-link-btn", "改用粘贴文字");
-    goPaste.type = "button";
-    goPaste.addEventListener("click", () => switchImportTab("paste"));
+    const goPaste = mkBtn("calc-link-btn", "改用粘贴文字", () => switchImportTab("paste"));
     errBox.appendChild(goPaste);
     refs.ocrPane.appendChild(errBox);
   }
@@ -475,11 +526,16 @@ function renderImportOcrSection() {
     cvs.addEventListener("pointerup", endDrag);
     cvs.addEventListener("pointercancel", endDrag);
     cvsWrap.appendChild(cvs);
+    cvsWrap.addEventListener("dragover", (ev) => ev.preventDefault());
+    cvsWrap.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      if (ev.dataTransfer?.files?.length) handleOcrImageFiles(ev.dataTransfer.files);
+    });
     refs.ocrPane.appendChild(cvsWrap);
     renderImportCropOverlay();
   } else if (!ocrRefFailed) {
     const drop = el("div", "calc-import-drop");
-    drop.appendChild(el("span", "", "拖拽面板截图到这里，或点上方「选择截图」，也可以在页面直接按 Ctrl+V 粘贴图片。"));
+    drop.appendChild(el("span", "", "支持一次选 2 张或追加第 2 张合并导入（例如第 1 屏怪物属性 + 第 2 屏途径属性）；相同项自动合并，冲突项取消勾选供你核对。"));
     drop.addEventListener("dragover", (ev) => {
       ev.preventDefault();
       drop.classList.add("is-dragover");
@@ -502,9 +558,11 @@ function updateImportCountsAndConfirm() {
   let checkedValid = 0;
   let checkedInvalid = 0;
   let warnCount = 0;
+  let conflictCount = 0;
   let overwriteCount = 0;
 
   items.forEach((it) => {
+    if (it.isConflict) conflictCount += 1;
     if (it.warn) warnCount += 1;
     if (it.isOverwrite) overwriteCount += 1;
     const st = importDlg.rowStates.get(it.key);
@@ -520,7 +578,7 @@ function updateImportCountsAndConfirm() {
         ? `已合并 ${importDlg.ocrBatches.length} 张截图 · `
         : "";
     refs.statusEl.textContent = items.length
-      ? `${mergePrefix}已识别 ${items.length} 项 · 将填入 ${checkedValid} 项 · 待核对 ${warnCount} 项 · 覆盖 ${overwriteCount} 项${checkedInvalid > 0 ? ` · ${checkedInvalid} 项格式有误` : ""}`
+      ? `${mergePrefix}已识别 ${items.length} 项 · 将填入 ${checkedValid} 项${conflictCount > 0 ? ` · 冲突 ${conflictCount} 项` : ""} · 待核对 ${warnCount} 项 · 覆盖 ${overwriteCount} 项${checkedInvalid > 0 ? ` · ${checkedInvalid} 项格式有误` : ""}`
       : importDlg.activeTab === "paste"
         ? "粘贴属性文字后会自动识别并在此列出"
         : getOcrRefHref()
@@ -542,9 +600,7 @@ function renderImportDialogReview() {
   if (res?.meta?.hasShareLink) {
     const box = el("div", "calc-import-warn");
     box.appendChild(el("span", "", "检测到队友分享链接，建议改用「导入队友链接」读取完整对手面板。"));
-    const goLink = el("button", "btn-outline btn-outline--sm", "改用导入队友链接");
-    goLink.type = "button";
-    goLink.addEventListener("click", () => {
+    const goLink = mkBtn("btn-outline btn-outline--sm", "改用导入队友链接", () => {
       const raw = importDlg.rawText;
       importDlg.dialogEl?.close();
       currentHost?.onRedirectShareLink?.(raw);
@@ -558,7 +614,7 @@ function renderImportDialogReview() {
     res.warnings
       .filter((w) => !w.includes("导入队友链接"))
       .forEach((w) => wBox.appendChild(el("span", "calc-import-warn__line", w)));
-    if (wBox.childNodes.length > 0) refs.reviewEl.appendChild(wBox);
+    if (wBox.childNodes.length) refs.reviewEl.appendChild(wBox);
   }
 
   const items = res?.items || [];
@@ -568,20 +624,19 @@ function renderImportDialogReview() {
       const st = importDlg.rowStates.get(it.key) || { checked: Boolean(it.checked), valueText: String(it.value) };
       importDlg.rowStates.set(it.key, st);
 
-      const row = el("div", `calc-import-row ${it.warn ? "is-warn" : ""}`);
-      const cb = document.createElement("input");
-      cb.id = `calc-import-check-${it.key}`;
-      cb.name = `calcImportCheck_${it.key}`;
-      cb.type = "checkbox";
-      cb.className = "calc-import-check";
+      const row = el("div", `calc-import-row ${it.isConflict ? "is-conflict is-warn" : it.warn ? "is-warn" : ""}`);
+      const cb = mkInput(`calc-import-check-${it.key}`, `calcImportCheck_${it.key}`, "checkbox", "calc-import-check", `填入${it.sourceLabel}`);
       cb.checked = st.checked;
-      cb.setAttribute("aria-label", `填入${it.sourceLabel}`);
 
       const main = el("div", "calc-import-row__main");
       const head = el("div", "calc-import-row__head");
       const unit = PCT_KEYS.has(it.key) ? "%" : "";
       head.appendChild(el("span", "calc-import-row__label", unit ? `${it.sourceLabel} (%)` : it.sourceLabel));
-      if (it.warn) head.appendChild(el("span", "calc-stage-tag calc-stage-tag--warn", "待核对"));
+      if (it.isConflict) head.appendChild(el("span", "calc-stage-tag calc-stage-tag--conflict", "冲突"));
+      else if (it.warn) head.appendChild(el("span", "calc-stage-tag calc-stage-tag--warn", "待核对"));
+      if (Array.isArray(it.mergedBatches) && it.mergedBatches.length >= 2) {
+        head.appendChild(el("span", "calc-attr-tag", it.mergedBatches.join("+")));
+      }
       if (it.isOverwrite) head.appendChild(el("span", "calc-attr-tag", "覆盖"));
       main.appendChild(head);
 
@@ -612,19 +667,12 @@ function renderImportDialogReview() {
       const errEl = el("span", "calc-import-row__err");
       errEl.hidden = true;
 
-      const valIn = document.createElement("input");
-      valIn.id = `calc-import-val-${it.key}`;
-      valIn.name = `calcImportVal_${it.key}`;
-      valIn.type = "number";
-      valIn.className = "calc-input calc-import-row__input tabular-nums";
+      const valIn = mkInput(`calc-import-val-${it.key}`, `calcImportVal_${it.key}`, "number", "calc-input calc-import-row__input tabular-nums", `${it.sourceLabel}数值`);
       valIn.inputMode = FIELD_SPECS[it.key]?.integer ? "numeric" : "decimal";
       valIn.step = FIELD_SPECS[it.key]?.integer ? "1" : "any";
       valIn.min = String(FIELD_SPECS[it.key]?.min ?? 0);
-      if (FIELD_SPECS[it.key]?.max !== undefined) {
-        valIn.max = String(FIELD_SPECS[it.key].max);
-      }
+      if (FIELD_SPECS[it.key]?.max !== undefined) valIn.max = String(FIELD_SPECS[it.key].max);
       valIn.value = st.valueText;
-      valIn.setAttribute("aria-label", `${it.sourceLabel}数值`);
 
       const syncRowValidity = () => {
         const v = validateImportValue(it.key, st.valueText);
@@ -643,12 +691,15 @@ function renderImportDialogReview() {
         syncRowValidity();
       });
 
-      if (Array.isArray(it.candidates) && it.candidates.length > 1) {
+      const choices = Array.isArray(it.candidateChoices) && it.candidateChoices.length > 1
+        ? it.candidateChoices.map((cc) => [cc.value, `${cc.label}: ${fmtNum(cc.value)}`])
+        : Array.isArray(it.candidates) && it.candidates.length > 1
+          ? it.candidates.map((cv) => [cv, `用 ${fmtNum(cv)}`])
+          : null;
+      if (choices) {
         const cands = el("div", "calc-import-cands");
-        it.candidates.forEach((cv) => {
-          const cBtn = el("button", "calc-link-btn tabular-nums", `用 ${fmtNum(cv)}`);
-          cBtn.type = "button";
-          cBtn.addEventListener("click", () => {
+        choices.forEach(([cv, label]) => {
+          const cBtn = mkBtn("calc-link-btn tabular-nums", label, () => {
             st.valueText = String(cv);
             st.checked = true;
             valIn.value = st.valueText;
@@ -764,31 +815,23 @@ function ensureImportDialog(rootEl) {
   title.id = "calc-import-dialog-title";
   const targetBadge = el("span", "calc-import-target");
   headCopy.append(title, targetBadge);
-  const closeBtn = el("button", "calc-action-btn calc-action-btn--sm", "关闭");
-  closeBtn.type = "button";
-  closeBtn.addEventListener("click", () => dialog.close());
+  const closeBtn = mkBtn("calc-action-btn calc-action-btn--sm", "关闭", () => dialog.close());
   head.append(headCopy, closeBtn);
 
   const tabs = el("div", "calc-import-tabs");
   tabs.setAttribute("role", "tablist");
   tabs.setAttribute("aria-label", "导入方式");
-  const tabPaste = el("button", "calc-panel-tab is-active", "粘贴文字");
-  tabPaste.type = "button";
-  tabPaste.id = "calc-import-tab-paste";
-  tabPaste.setAttribute("role", "tab");
-  tabPaste.setAttribute("aria-controls", "calc-import-pane-paste");
-  tabPaste.setAttribute("aria-selected", "true");
-  tabPaste.tabIndex = 0;
-  tabPaste.addEventListener("click", () => switchImportTab("paste"));
-
-  const tabOcr = el("button", "calc-panel-tab", getOcrRefHref() ? "截图识别" : "截图识别（待校准）");
-  tabOcr.type = "button";
-  tabOcr.id = "calc-import-tab-ocr";
-  tabOcr.setAttribute("role", "tab");
-  tabOcr.setAttribute("aria-controls", "calc-import-pane-ocr");
-  tabOcr.setAttribute("aria-selected", "false");
-  tabOcr.tabIndex = -1;
-  tabOcr.addEventListener("click", () => switchImportTab("ocr"));
+  const mkTab = (id, label, tab, active) => {
+    const b = mkBtn(`calc-panel-tab${active ? " is-active" : ""}`, label, () => switchImportTab(tab));
+    b.id = id;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-controls", id.replace("tab-", "pane-"));
+    b.setAttribute("aria-selected", String(active));
+    b.tabIndex = active ? 0 : -1;
+    return b;
+  };
+  const tabPaste = mkTab("calc-import-tab-paste", "粘贴文字", "paste", true);
+  const tabOcr = mkTab("calc-import-tab-ocr", getOcrRefHref() ? "截图识别" : "截图识别（待校准）", "ocr", false);
   tabs.append(tabPaste, tabOcr);
   bindTablistKeys(tabs);
 
@@ -805,7 +848,7 @@ function ensureImportDialog(rootEl) {
   textarea.rows = 5;
   textarea.maxLength = MAX_PASTE_CHARS;
   textarea.placeholder =
-    "直接粘贴属性文字，如：\n攻击 14000-15000\n破防 4300/37%\n暴击 2800  暴伤 164.2%\n70(37)级";
+    "直接粘贴属性文字，如：\n攻击 14000-15000\n破防 4300/37%\n暴击 2800  暴伤 164.2%\n70(41)级";
   textarea.setAttribute("aria-label", "粘贴角色面板属性文字");
   const flushPasteParse = () => {
     if (importDlg.parseTimer) {
@@ -832,18 +875,12 @@ function ensureImportDialog(rootEl) {
   dmgPillWrap.hidden = true;
   dmgPillWrap.appendChild(el("span", "calc-import-hint", "攻击/防御类型："));
   const dmgSwitch = el("div", "calc-mini-switch");
-  const dmgBtns = [
-    { id: "auto", label: "自动" },
-    { id: "phys", label: "物理" },
-    { id: "magic", label: "魔法" },
-  ].map((d) => {
-    const b = el("button", `calc-mini-btn ${d.id === "auto" ? "is-active" : ""}`, d.label);
-    b.type = "button";
-    b.dataset.dmg = d.id;
-    b.addEventListener("click", () => {
-      importDlg.dmgType = d.id;
+  const dmgBtns = ["auto", "phys", "magic"].map((id, i) => {
+    const b = mkBtn(`calc-mini-btn${i ? "" : " is-active"}`, ["自动", "物理", "魔法"][i], () => {
+      importDlg.dmgType = id;
       runPasteParse();
     });
+    b.dataset.dmg = id;
     dmgSwitch.appendChild(b);
     return b;
   });
@@ -864,13 +901,9 @@ function ensureImportDialog(rootEl) {
   body.append(pastePane, ocrPane, statusEl, reviewEl);
 
   const footer = el("div", "calc-import-footer");
-  const cancelBtn = el("button", "btn-outline btn-outline--sm", "取消");
-  cancelBtn.type = "button";
-  cancelBtn.addEventListener("click", () => dialog.close());
-  const confirmBtn = el("button", "btn-primary btn-primary--sm", "确认填入 0 项");
-  confirmBtn.type = "button";
+  const cancelBtn = mkBtn("btn-outline btn-outline--sm", "取消", () => dialog.close());
+  const confirmBtn = mkBtn("btn-primary btn-primary--sm", "确认填入 0 项", confirmImportApply);
   confirmBtn.disabled = true;
-  confirmBtn.addEventListener("click", confirmImportApply);
   footer.append(cancelBtn, confirmBtn);
 
   frame.append(head, tabs, body, footer);
@@ -890,6 +923,7 @@ function ensureImportDialog(rootEl) {
       importDlg.parseTimer = null;
     }
     importDlg.ocrBatches = [];
+    importDlg.activeBatchIdx = 0;
     importDlg.previewCanvas = null;
     importDlg.cropCanvas = null;
     importDlg.cropRect = null;
@@ -937,6 +971,7 @@ export function openImportDialog(hostContext, { targetKey, tab = "paste", initia
   importDlg.ocrStatus = "";
   importDlg.ocrError = "";
   importDlg.ocrBatches = [];
+  importDlg.activeBatchIdx = 0;
   importDlg.previewCanvas = null;
   importDlg.cropCanvas = null;
   importDlg.cropRect = null;

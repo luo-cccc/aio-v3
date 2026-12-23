@@ -7,7 +7,7 @@ import vm from "node:vm";
 import { gzipSync } from "node:zlib";
 import { bundleSiteCss } from "../lib/css-bundler.mjs";
 import { assertJsCspSafe, bundleJsEntry } from "../lib/js-bundler.mjs";
-import { projectRoot } from "../lib/repository.mjs";
+import { BUDGETS, projectRoot } from "../lib/repository.mjs";
 import * as I from "../../src/js/calculator/importer/index.mjs";
 import * as OCR_CORE from "../../src/js/calculator/importer/ocr-core.mjs";
 
@@ -725,10 +725,7 @@ test("modular importer, build-ocr-ref.mjs, and split ESM bundles meet CSP, zero-
     }
   }
 
-  // Phase 1 strict size budgets:
-  // - pure importer core (readable multi-line ESM) <= 44 KB raw / 14 KB gzip
-  // - lazy calc-importer.js <= 95 KB raw / 26 KB gzip
-  // - main calculator.js (with s2-data bootstrap) <= 290 KB raw / 72 KB gzip
+  // Strict size budgets synced with config.mjs BUDGETS
   const pureRawBytes = Buffer.byteLength(pureSrc, "utf8");
   const pureGzipBytes = gzipSync(pureSrc).length;
   assert.ok(pureRawBytes <= 44 * 1024, `pure importer modules exceed 44 KB raw (${pureRawBytes} bytes)`);
@@ -736,17 +733,186 @@ test("modular importer, build-ocr-ref.mjs, and split ESM bundles meet CSP, zero-
 
   const impRawBytes = Buffer.byteLength(importerEntry.code, "utf8");
   const impGzipBytes = gzipSync(importerEntry.code).length;
-  assert.ok(impRawBytes <= 95 * 1024, `calc-importer.js exceeds 95 KB raw (${impRawBytes} bytes)`);
-  assert.ok(impGzipBytes <= 26 * 1024, `calc-importer.js exceeds 26 KB gzip (${impGzipBytes} bytes)`);
+  assert.ok(
+    impRawBytes <= BUDGETS.calcImporterRawBytes,
+    `calc-importer.js exceeds ${BUDGETS.calcImporterRawBytes} B raw (${impRawBytes} bytes)`,
+  );
+  assert.ok(
+    impGzipBytes <= BUDGETS.calcImporterGzipBytes,
+    `calc-importer.js exceeds ${BUDGETS.calcImporterGzipBytes} B gzip (${impGzipBytes} bytes)`,
+  );
 
   const calcRawBytes = Buffer.byteLength(calcJsWithBootstrap, "utf8");
   const calcGzipBytes = gzipSync(calcJsWithBootstrap).length;
-  assert.ok(calcRawBytes <= 290 * 1024, `calculator.js exceeds 290 KB raw (${calcRawBytes} bytes)`);
-  assert.ok(calcGzipBytes <= 72 * 1024, `calculator.js exceeds 72 KB gzip (${calcGzipBytes} bytes)`);
+  assert.ok(
+    calcRawBytes <= BUDGETS.calcJsRawBytes,
+    `calculator.js exceeds ${BUDGETS.calcJsRawBytes} B raw (${calcRawBytes} bytes)`,
+  );
+  assert.ok(
+    calcGzipBytes <= BUDGETS.calcJsGzipBytes,
+    `calculator.js exceeds ${BUDGETS.calcJsGzipBytes} B gzip (${calcGzipBytes} bytes)`,
+  );
 
   // CSS contracts remain intact
   assert.ok(cssBundle.calcCssContent.includes(".calc-import-paste[hidden],.calc-import-ocr[hidden]{display:none;}"));
   assert.ok(cssBundle.calcCssContent.includes(".calc-import-file-btn:has(:focus-visible)"));
   assert.ok(cssBundle.calcCssContent.includes("body:has(.calc-import-dialog[open]) .calc-mobile-bar"));
   assert.ok(cssBundle.cssContent.includes(".mobile-drawer{") && cssBundle.cssContent.includes("background:var(--bg-void);"));
+});
+
+test("two-screenshot interpretRows merge handles identical values, disjoint screens & conflicts", () => {
+  const cvs1 = { id: "b1" };
+  const cvs2 = { id: "b2" };
+  const warnMeta = { conflict: false, margin: 0.01, minDigit: 0.7, labelScore: 0.9, votes: 1 };
+  const cleanMeta = { conflict: false, margin: 0.08, minDigit: 0.95, labelScore: 0.95, votes: 5 };
+
+  // Identical cross-batch values merge cleanly & prefer non-hardWarn read; disjoint screens combine completely
+  const disjointAndMatch = I.interpretRows(
+    [
+      { key: "atk", rawText: "4200", batchIndex: 0, batchLabel: "图 1", ocrCanvas: cvs1, ocrMeta: warnMeta },
+      { key: "monsterSpec", rawText: "5724", batchIndex: 0, batchLabel: "图 1" },
+      { key: "atk", rawText: "4200", batchIndex: 1, batchLabel: "图 2", ocrCanvas: cvs2, ocrMeta: cleanMeta },
+      { key: "pathAtk", rawText: "4730", batchIndex: 1, batchLabel: "图 2" },
+    ],
+    { target: "heal-convert" },
+  );
+  const dmMap = byKey(disjointAndMatch);
+  assert.equal(dmMap.atk.value, 4200);
+  assert.equal(dmMap.atk.checked, true);
+  assert.equal(dmMap.atk.warn, false);
+  assert.equal(dmMap.atk.isConflict, false);
+  assert.equal(dmMap.atk.ocrCanvas, cvs2);
+  assert.deepEqual(dmMap.atk.mergedBatches, ["图 1", "图 2"]);
+  assert.ok(dmMap.atk.reason.includes("图 1 + 图 2 一致"));
+  assert.equal(dmMap.monsterSpec.value, 5724);
+  assert.equal(dmMap.pathAtk.value, 4730);
+  assert.equal(disjointAndMatch.meta.mergedBatchCount, 2);
+  assert.equal(disjointAndMatch.meta.conflictCount, 0);
+
+  // Conflicting cross-batch values are unchecked, flagged isConflict, sorted FIRST ahead of regular warn & clean items
+  const conflict = I.interpretRows(
+    [
+      { key: "atk", rawText: "4200", batchIndex: 0, batchLabel: "图 1" },
+      { key: "critDmg", rawText: "164.2", batchIndex: 0, batchLabel: "图 1" }, // soft warn (missing %)
+      { key: "pd", rawText: "3000", batchIndex: 0, batchLabel: "图 1" }, // clean
+      { key: "atk", rawText: "4350", batchIndex: 1, batchLabel: "图 2" },
+      { key: "atk", rawText: "4200", batchIndex: 0, batchLabel: "图 1" }, // dup within same batch deduplicated
+    ],
+    { target: "pve-offense" },
+  );
+  assert.equal(conflict.items[0].key, "atk");
+  assert.equal(conflict.items[0].isConflict, true);
+  assert.equal(conflict.items[0].warn, true);
+  assert.equal(conflict.items[0].checked, false);
+  assert.equal(conflict.items[0].reason, "两张截图数值冲突，已取消勾选，请点选或手改");
+  assert.deepEqual(conflict.items[0].candidates, [4200, 4350]);
+  assert.deepEqual(conflict.items[0].candidateChoices, [
+    { value: 4200, label: "图 1" },
+    { value: 4350, label: "图 2" },
+  ]);
+  assert.equal(conflict.items[1].key, "critDmg", "Regular warn item must sort after conflict item");
+  assert.equal(conflict.items[2].key, "pd", "Clean item must sort last");
+  assert.equal(conflict.meta.conflictCount, 1);
+  assert.equal(conflict.meta.mergedBatchCount, 2);
+});
+
+test("parsePanelText & buildImportMeta support heal-convert/heal-direct aliases and safety guards", () => {
+  const convText = `
+    攻击 10000
+    基础治疗增强 450
+    最终治疗增强 1800
+    技能增强 1200
+    破防 5000 / 12%
+    破甲 800
+    穿刺 3200
+    暴击 2600
+    暴伤 160%
+    伤害加深 8%
+    怪物专攻 5000
+    怪物压制 6%
+    途径专攻 4200
+    途径压制 5%
+    最终伤害增强 150
+    控制命中 300
+    控制增强 500
+    技能等级 53
+    受到治疗增幅 31%
+    治疗增幅 12%
+    受疗增幅 20%
+    目标受疗修正 -15%
+    场景治疗修正 10%
+  `;
+  const hc = I.parsePanelText(convText, { target: "heal-convert" });
+  const hcMap = byKey(hc);
+  assert.equal(hcMap.atk.value, 10000);
+  assert.equal(hcMap.baseHealEnh.value, 450);
+  assert.equal(hcMap.directHealEnh, undefined, "heal-convert must skip 最终治疗增强");
+  assert.equal(hcMap.skEnh.value, 1200);
+  assert.equal(hcMap.pd.value, 5000);
+  assert.equal(hcMap.ignorePct.value, 12);
+  assert.equal(hcMap.armorBreak.value, 800);
+  assert.equal(hcMap.pen.value, 3200);
+  assert.equal(hcMap.crit.value, 2600);
+  assert.equal(hcMap.critDmg.value, 160);
+  assert.equal(hcMap.deep.value, 8);
+  assert.equal(hcMap.monsterSpec.value, 5000);
+  assert.equal(hcMap.monsterSup.value, 6);
+  assert.equal(hcMap.pathAtk.value, 4200);
+  assert.equal(hcMap.pathSup.value, 5);
+  assert.equal(hcMap.lastDmg.value, 150);
+  assert.equal(hcMap.ctrlAcc.value, 300);
+  assert.equal(hcMap.ctrlEnh.value, 500);
+  assert.equal(hcMap.skillLv.value, 53);
+  assert.equal(hcMap.healAmp.value, 12, "Must read 治疗增幅 12% and NOT 受到治疗增幅 31%");
+  assert.equal(hcMap.targetRecvMod.value, -15);
+  assert.equal(hcMap.sceneHealMod.value, 10);
+  assert.ok(
+    hc.skipped.some((s) => s.key === "directHealEnh" && s.why.includes("换算模式不把最终治疗增强当作基础值")),
+  );
+  assert.ok(
+    hc.skipped.filter((s) => s.why.includes("已跳过自身受到治疗增幅，避免误填入治疗增幅")).length === 2,
+  );
+
+  // Additional baseHealEnh / ctrlAcc aliases & inline same-line guard
+  for (const [sample, expected] of [
+    ["原始治疗增强 320", 320],
+    ["治疗增强基础值 510", 510],
+  ]) {
+    assert.equal(byKey(I.parsePanelText(sample, { target: "heal-convert" })).baseHealEnh?.value, expected);
+  }
+  assert.equal(byKey(I.parsePanelText("控制精准 280", { target: "heal-convert" })).ctrlAcc?.value, 280);
+  const sameLine = I.parsePanelText("受到治疗增幅 31% 治疗增幅 14%", { target: "heal-direct" });
+  assert.equal(byKey(sameLine).healAmp.value, 14);
+  assert.equal(byKey(sameLine).healAmp.warn, false);
+  assert.ok(sameLine.skipped.some((s) => s.why.includes("已跳过自身受到治疗增幅")));
+
+  // heal-direct reads only atk, directHealEnh, skillLv, healAmp, targetRecvMod, sceneHealMod
+  const hd = I.parsePanelText("攻击 9800\n治疗增强 1800\n技能等级 53\n治疗增幅 10%\n破防 5000\n技能增强 1200\n受到治疗增幅 31%", {
+    target: "heal-direct",
+  });
+  const hdMap = byKey(hd);
+  assert.equal(hdMap.atk.value, 9800);
+  assert.equal(hdMap.directHealEnh.value, 1800);
+  assert.equal(hdMap.skillLv.value, 53);
+  assert.equal(hdMap.healAmp.value, 10);
+  assert.equal(hdMap.pd, undefined);
+  assert.equal(hdMap.skEnh, undefined);
+  assert.ok(hd.skipped.some((s) => s.key === "pd" && s.why === "直填模式仅读取攻击、治疗增强、技能等级与治疗增幅"));
+  assert.ok(hd.skipped.some((s) => s.key === "skEnh" && s.why === "直填模式仅读取攻击、治疗增强、技能等级与治疗增幅"));
+  assert.ok(hd.skipped.some((s) => s.why.includes("已跳过自身受到治疗增幅")));
+
+  // buildImportMeta supports importMode: "heal"
+  const healMeta = I.buildImportMeta({
+    source: "ocr",
+    importMode: "heal",
+    prevPanel: { atk: 9000, skillLv: 53, healAmp: 10 },
+    importedKeys: ["atk", "baseHealEnh", "def"],
+    skippedKeys: ["directHealEnh"],
+    timestamp: 1700000000500,
+  });
+  assert.equal(healMeta.source, "ocr");
+  assert.equal(healMeta.importMode, "heal");
+  assert.deepEqual(healMeta.importedKeys, ["atk", "baseHealEnh"]);
+  assert.deepEqual(healMeta.carryKeys, ["skillLv", "healAmp"]);
+  assert.deepEqual(healMeta.skippedKeys, ["directHealEnh"]);
 });

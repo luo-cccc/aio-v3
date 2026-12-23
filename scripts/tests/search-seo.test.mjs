@@ -35,7 +35,7 @@ test("buildSearchIndex covers all 4 entity types, preserves verbatim combo codes
   assert.equal(index.data.counts.guide, model.allGuides.length);
   assert.equal(index.data.counts.combo, model.allCombos.length);
   assert.equal(index.data.counts.skill, model.demoness.mechanics.skills.length);
-  assert.equal(index.data.counts.tool, 4);
+  assert.equal(index.data.counts.tool, 5);
 
   const types = new Set(index.data.items.map((item) => item.type));
   assert.deepEqual([...types].sort(), ["combo", "guide", "skill", "tool"]);
@@ -130,6 +130,13 @@ test("searchIndexItems performs NFKC normalization and weighted Chinese multi-te
   // Calculator dungeon keyword surfaces PVE tool entry
   const calcResults = searchIndexItems(index.data, "圣典 计算器");
   assert.ok(calcResults.some((r) => r.type === "tool" && r.url === "calculator.html?mode=pve"));
+
+  // Spectator heal query surfaces dedicated calc-heal tool entry
+  const healResults = searchIndexItems(index.data, "观众 治疗");
+  assert.ok(
+    healResults.some((r) => r.type === "tool" && r.id === "calc-heal" && r.url === "calculator.html?mode=heal&pathway=spectator"),
+    "expected '观众 治疗' search to return calc-heal tool entry",
+  );
 
   // Empty or non-matching query returns empty list
   assert.deepEqual(searchIndexItems(index.data, "   "), []);

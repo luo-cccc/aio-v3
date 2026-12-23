@@ -349,8 +349,19 @@ test("directive parser rejects unclosed containers, unknown directives, bad stag
   );
   assert.throws(
     () => parseGuideMarkdown("---\nid: a\ntitle: A\n---\n## S\n:::calc-link mode=invalid\n", "cl.md"),
-    /requires mode in \{pve, pvp-offense, pvp-defense\}/,
+    /requires mode in \{pve, pvp-offense, pvp-defense, heal\}/,
   );
+  const healParsed = parseGuideMarkdown(
+    '---\nid: h1\ntitle: H\n---\n## S\n:::calc-link mode=heal pathway=spectator target=direct label="观众治疗测算"\n',
+    "heal.md",
+  );
+  assert.equal(healParsed.calcLinks.length, 1);
+  assert.equal(healParsed.calcLinks[0].mode, "heal");
+  assert.equal(
+    healParsed.calcLinks[0].href,
+    "calculator.html?mode=heal&pathway=spectator&target=direct&from=h1",
+  );
+  assert.ok(healParsed.sections[0].bodyHtml.includes("观众 · 治疗"));
 });
 
 test("markdown parser escapes raw HTML and blocks unsafe URLs and duplicate section IDs", () => {

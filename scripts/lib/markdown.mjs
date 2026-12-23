@@ -10,7 +10,7 @@ const CALLOUT_DEFAULT_TITLES = Object.freeze({
   pending: "待实测核验",
 });
 const BLOCK_DIRECTIVES = new Set(["stage-compare", "chain", "loadout"]);
-const ALLOWED_CALC_MODES = new Set(["pve", "pvp-offense", "pvp-defense"]);
+const ALLOWED_CALC_MODES = new Set(["pve", "pvp-offense", "pvp-defense", "heal"]);
 const ALLOWED_CALC_ATTRS = new Set(["mode", "pathway", "target", "label", "open"]);
 
 const ZOOM_ICON_SVG =
@@ -836,7 +836,7 @@ function renderCalcLinkDirective(rawArgs, fileLabel, lineNumber, state) {
   const attrs = parseDirectiveAttrs(rawArgs, fileLabel, lineNumber);
   if (!attrs.mode || !ALLOWED_CALC_MODES.has(attrs.mode)) {
     throw new Error(
-      `:::calc-link requires mode in {pve, pvp-offense, pvp-defense} in ${fileLabel}:${lineNumber}`,
+      `:::calc-link requires mode in {pve, pvp-offense, pvp-defense, heal} in ${fileLabel}:${lineNumber}`,
     );
   }
   if (attrs.open && attrs.open !== "import") {
@@ -847,6 +847,7 @@ function renderCalcLinkDirective(rawArgs, fileLabel, lineNumber, state) {
     pve: "PVE 副本测算",
     "pvp-offense": "PVP 测输出",
     "pvp-defense": "PVP 测坦度",
+    heal: "观众 · 治疗",
   };
   const label = attrs.label || `打开 S2 计算器 · ${modeLabels[attrs.mode]}`;
   const href = buildCalculatorHref(attrs, state.guideId);
