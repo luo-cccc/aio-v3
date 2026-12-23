@@ -67,6 +67,14 @@ test("buildSearchIndex covers all 4 entity types, preserves verbatim combo codes
   assert.ok(demonessPveMelee);
   assert.equal(demonessPveMelee.code, model.byId.combos.get("demoness-pve-melee").code);
   assert.equal(demonessPveMelee.url, "combos.html#combo-demoness-pve-melee");
+  const demonessPveChouzhu = comboItems.get("demoness-pve-ranged-chouzhu");
+  assert.ok(demonessPveChouzhu);
+  assert.equal(demonessPveChouzhu.code, model.byId.combos.get("demoness-pve-ranged-chouzhu").code);
+  assert.equal(demonessPveChouzhu.url, "combos.html#combo-demoness-pve-ranged-chouzhu");
+  const demonessPveFurenShulin = comboItems.get("demoness-pve-ranged-furen-shulin");
+  assert.ok(demonessPveFurenShulin);
+  assert.equal(demonessPveFurenShulin.code, model.byId.combos.get("demoness-pve-ranged-furen-shulin").code);
+  assert.equal(demonessPveFurenShulin.url, "combos.html#combo-demoness-pve-ranged-furen-shulin");
 
   // Skills point to mechanics.html#<skill.id>
   const skillItems = index.data.items.filter((i) => i.type === "skill");
@@ -91,6 +99,12 @@ test("searchIndexItems performs NFKC normalization and weighted Chinese multi-te
 
   const pveMeleeResults = searchIndexItems(index.data, "魔女 PVE 近战");
   assert.ok(pveMeleeResults.some((r) => r.type === "combo" && r.id === "demoness-pve-melee"));
+
+  const pveChouzhuResults = searchIndexItems(index.data, "魔女 PVE 丑逐");
+  assert.ok(pveChouzhuResults.some((r) => r.type === "combo" && r.id === "demoness-pve-ranged-chouzhu"));
+
+  const pveFurenShulinResults = searchIndexItems(index.data, "魔女 PVE 夫人树林");
+  assert.ok(pveFurenShulinResults.some((r) => r.type === "combo" && r.id === "demoness-pve-ranged-furen-shulin"));
 
   // Skill query hits mechanics skill item
   const skillResults = searchIndexItems(index.data, "痛苦鞭挞", { type: "skill" });

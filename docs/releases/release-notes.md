@@ -1,5 +1,11 @@
 # 更新记录
 
+### 2026-12-23
+
+- **更新与新增 3 套魔女远程一键连招码（【暴鲤龙】方案）**：
+  - 更新 `demoness-gvg-ranged-manual-whip`（GVG 远程 `PVP-远手动鞭`）：替换为 2026-12-23 实测导入码（`[[47KntM0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfkvI13F3mX1r7F8b1eXe9q000000]]`，涵盖人脉技能、秘偶技能、痛苦鞭挞、镜像绞杀等），首页、`combos.html`、相关攻略及搜索索引同步更新。
+  - 新增 `demoness-pve-ranged-chouzhu`（魔女 PVE 远程连招码（丑逐）｜暴鲤龙方案，`[[4XvfLV0000002OKbLB1LBl3J2Dt1pk1k9YMH1oikri1T3nHn1LOa9w22XN4N22TVQ3000000]]`）与 `demoness-pve-ranged-furen-shulin`（魔女 PVE 远程连招码（夫人树林）｜暴鲤龙方案，`[[49jm5F0000002OKbLB1LBl3J2Dt1ou1T7cYP1oikri1T3iQN1LOa9w22XN4N22TVQ3000000]]`），完整保留原有近战「杀机」PVE 方案，全站连招增至 **4 条途径共 16 套方案**。
+
 ### 2026-12-22
 
 - **新增占卜家途径一键连招码栏目（`combos.html#seer-combos`）**：

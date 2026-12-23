@@ -646,9 +646,23 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       "combos.html missing verbatim Demoness PVE melee combo code",
     );
     assert.ok(
-      combosHtml.includes("[[1ks4Js0000002OKbLB1LBl3J2DsCgw1T7cYP1oikri1TLJgh1LOa9w22XN4N22TVQ3000000]]") &&
-        indexHtml.includes("[[1ks4Js0000002OKbLB1LBl3J2DsCgw1T7cYP1oikri1TLJgh1LOa9w22XN4N22TVQ3000000]]"),
+      combosHtml.includes("[[47KntM0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfkvI13F3mX1r7F8b1eXe9q000000]]") &&
+        indexHtml.includes("[[47KntM0000002OMVtL1WhXgw280Q321rXk1t1YplMu1mfkvI13F3mX1r7F8b1eXe9q000000]]"),
       "combos.html and index.html missing updated verbatim Demoness GVG ranged combo code",
+    );
+    assert.ok(
+      combosHtml.includes('id="combo-demoness-pve-ranged-chouzhu"') &&
+        combosHtml.includes("[[4XvfLV0000002OKbLB1LBl3J2Dt1pk1k9YMH1oikri1T3nHn1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html missing Demoness PVE ranged 丑逐 combo code",
+    );
+    assert.ok(
+      combosHtml.includes('id="combo-demoness-pve-ranged-furen-shulin"') &&
+        combosHtml.includes("[[49jm5F0000002OKbLB1LBl3J2Dt1ou1T7cYP1oikri1T3iQN1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html missing Demoness PVE ranged 夫人树林 combo code",
+    );
+    assert.ok(
+      !combosHtml.includes("封狼") && !indexHtml.includes("封狼"),
+      "combos.html and index.html must not contain unreplaced source author name",
     );
     assert.ok(pveHtml.includes('href="combos.html#branch-demoness-pve"'), "pve.html missing direct link to #branch-demoness-pve");
     assert.ok(gvgHtml.includes('id="section-guides"'), "gvg.html missing #section-guides");

@@ -31,6 +31,10 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
+### 2026-12-23（更新 3 套魔女远程一键连招码）
+
+- 更新 `content/demoness/combos.json` 中 3 套魔女远程「灾厄」一键连招码（均署名【暴鲤龙】方案）：替换 `demoness-gvg-ranged-manual-whip`（GVG 远程 `PVP-远手动鞭`），并新增 `demoness-pve-ranged-chouzhu`（PVE 远程·丑逐）与 `demoness-pve-ranged-furen-shulin`（PVE 远程·夫人树林），保留原有 `demoness-pve-melee`；全站连招增至 **4 条途径共 16 套方案**。
+
 ### 2026-12-22（新增 12/23 技改 GVG 解读篇与 PVE 近战连招码、补充调整预告提示条）
 
 - 新增 **占卜家途径一键连招码栏目**（`content/seer/combos.json` → `combos.html#seer-combos`）：收录【奏鸣丶】2 套 PVE 原样导入码，局部星云紫配色零改动 `core.css`，全站连招增至 4 条途径共 14 套方案；同步支持 `npm run new -- combo --pathway seer`。
