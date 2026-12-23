@@ -838,14 +838,13 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     LEGACY_SINGER_GUIDE_URLS,
     "All 6 Singer legacy guides must preserve exact chronological order",
   );
-  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-6v6-dual");
-  assert.equal(siteModel.demoness.gvg.guides[1].id, "demoness-s2-gvg-12-23-live");
+  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-gvg-12-23-live");
 
   const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
   assert.ok(
     indexHtml.includes('id="featured-dossier-title"') &&
-      indexHtml.includes('href="guide-demoness-s2-6v6-dual.html"'),
-    "Homepage spotlight must auto-select newest guide (demoness-s2-6v6-dual)",
+      indexHtml.includes('href="guide-demoness-s2-gvg-12-23-live.html"'),
+    "Homepage spotlight must auto-select merged newest guide (demoness-s2-gvg-12-23-live)",
   );
   assert.ok(
     indexHtml.includes("直抄本篇连招码"),
@@ -860,30 +859,9 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     indexHtml.includes("PVP-远手动鞭"),
     "Homepage Act III must continue showing PVP-远手动鞭",
   );
-
-  const v6v6GuideHtml = pages.find((p) => p.path === "guide-demoness-s2-6v6-dual.html")?.html || "";
-  for (const img of [
-    "demoness-6v6-ranged-result.webp",
-    "demoness-6v6-melee-control-result.webp",
-    "demoness-6v6-melee-mvp.webp",
-    "demoness-6v6-melee-steal-config.webp",
-    "demoness-6v6-defense-artifacts.webp",
-  ]) {
-    assert.ok(v6v6GuideHtml.includes(img), `New 6v6 dual guide missing image: ${img}`);
-  }
   assert.ok(
-    v6v6GuideHtml.includes('id="combo-code-demoness-gvg-ranged-manual-whip"') &&
-      v6v6GuideHtml.includes("窃取") &&
-      v6v6GuideHtml.includes("暗影突袭") &&
-      v6v6GuideHtml.includes("343.8 万"),
-    "New 6v6 dual guide must render canonical combo ID, 窃取, 暗影突袭, and 343.8 万",
-  );
-  for (const banned of ["封狼", "白沐", "baimu", "80111", "80211", "断层第一"]) {
-    assert.ok(!v6v6GuideHtml.includes(banned), `New 6v6 dual guide must not contain banned term: ${banned}`);
-  }
-  assert.ok(
-    !/\b\d{12,15}\b/.test(v6v6GuideHtml) && !/ID\s*[:：]?\s*\d{8,}/i.test(v6v6GuideHtml),
-    "New 6v6 dual guide must not leak numeric account UID",
+    !pages.some((p) => p.path === "guide-demoness-s2-6v6-dual.html"),
+    "Merged 6v6 guide must no longer emit standalone guide-demoness-s2-6v6-dual.html",
   );
 
   const liveGuideHtml = pages.find((p) => p.path === "guide-demoness-s2-gvg-12-23-live.html")?.html || "";
@@ -897,23 +875,32 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     "demoness-1223-live-clover.webp",
     "demoness-1223-live-build-panel.webp",
     "demoness-1223-live-pve-meters.webp",
+    "demoness-6v6-ranged-result.webp",
+    "demoness-6v6-melee-control-result.webp",
+    "demoness-6v6-melee-mvp.webp",
+    "demoness-6v6-melee-steal-config.webp",
+    "demoness-6v6-defense-artifacts.webp",
   ]) {
-    assert.ok(liveGuideHtml.includes(img), `New 12/23 live guide missing image: ${img}`);
+    assert.ok(liveGuideHtml.includes(img), `Merged 12/23 live guide missing image: ${img}`);
   }
   assert.ok(
     liveGuideHtml.includes('id="combo-code-demoness-gvg-ranged-manual-whip"') &&
       liveGuideHtml.includes("总是从头开始") &&
       liveGuideHtml.includes("不可打断") &&
       liveGuideHtml.includes("2,489 万") &&
-      !liveGuideHtml.includes("[蛊惑不处于冷却中]"),
-    "New 12/23 live guide must render canonical combo ID, 总是从头开始, 不可打断, 2,489 万, and remove obsolete wait condition",
+      liveGuideHtml.includes("窃取") &&
+      liveGuideHtml.includes("暗影突袭") &&
+      liveGuideHtml.includes("343.8 万") &&
+      !liveGuideHtml.includes("[蛊惑不处于冷却中]") &&
+      !liveGuideHtml.includes("{#live1223-"),
+    "Merged 12/23 live guide must render canonical combo ID, GVG/6v6 key metrics, no obsolete wait condition, and no raw heading anchor",
   );
   for (const banned of ["封狼", "白沐", "baimu", "80111", "80211", "断层第一"]) {
-    assert.ok(!liveGuideHtml.includes(banned), `New 12/23 live guide must not contain banned term: ${banned}`);
+    assert.ok(!liveGuideHtml.includes(banned), `Merged 12/23 live guide must not contain banned term: ${banned}`);
   }
   assert.ok(
     !/\b\d{12,15}\b/.test(liveGuideHtml) && !/ID\s*[:：]?\s*\d{8,}/i.test(liveGuideHtml),
-    "New 12/23 live guide must not leak numeric account UID",
+    "Merged 12/23 live guide must not leak numeric account UID",
   );
 
   const patchGuideHtml = pages.find((p) => p.path === "guide-demoness-s2-gvg-patch-12-23.html")?.html || "";
