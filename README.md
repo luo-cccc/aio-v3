@@ -31,6 +31,10 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
+### 2026-12-24（更新 5 套魔女远程一键连招码）
+
+- 更新 `content/demoness/combos.json` 中 5 套 12/24 魔女远程「灾厄」一键连招码（均署名【暴鲤龙】方案）：原地更新 `demoness-gvg-ranged-manual-whip`（GVG 刷伤）、`demoness-pve-ranged-chouzhu`（PVE 小丑放逐）、`demoness-pve-ranged-furen-shulin`（PVE 夫人树林），新增 `demoness-gvg-ranged-kills`（GVG 人头）与 `demoness-pvp-ranged`（PVP 远程），保留原有近战 PVE 方案；`combos.html` 魔女区补充 `PVP` 筛选，全站连招增至 **4 条途径共 18 套方案**。
+
 ### 2026-12-23（合并发布 12/23 全实测总篇、S2 计算器四项升级、更新 3 套魔女远程一键连招码）
 
 - **新增《魔女 12/23 实装全实测｜高原、6v6 双流派与幸运草》（`guide-demoness-s2-gvg-12-23-live.html`）**：整合满编高原战（人伤前 10 魔女占 6 席、第 2 名 `2,489 万`、`85 击败 / 2,545 战功`「全场最佳」，客观注明部分赛区窥秘人仍可登顶）、3 场血色亲王战场（`168.9 万 – 252.0 万`）、5 局神座之争 6v6 真实属性双流派（累计承伤 `343.8 万` 全 `0 消散`，远程稳伤 / 近战无黑焰配阿蒙 `窃取` 强控抓奶）、走 A 不断 11 项设置、优化版 9 步宏（`总是从头开始` 且蛊惑与黑焰已优化不互等）、幸运草实测 `+16%` 与 `正义钱包 + 深红月冕` 双减伤及移速避坑、PVP 属性参考和 240 秒 PVE 木桩（`51,198/秒` 与 `48,807/秒`），共配 **14 张实机 WebP 配图**；`combos.json` 同步将 GVG 远程连招说明更新为「勾选总是从头开始」。

@@ -165,7 +165,7 @@ test("spectator combo column validates all 5 scenarios / 11 verbatim codes and r
   for (const tag of amberBtns) {
     assert.ok(tag.includes('aria-label="复制全套码（覆盖加点）：'), `WCAG 2.5.3 mismatch on preset button: ${tag}`);
   }
-  assert.ok(Buffer.byteLength(combosHtml, "utf8") <= 90 * 1024);
+  assert.ok(Buffer.byteLength(combosHtml, "utf8") <= BUDGETS.combosHtmlRawBytes);
   assert.ok(gzipSync(combosHtml).length <= 18 * 1024);
   for (const entry of allSpectatorCodes) {
     assert.ok(combosHtml.includes(entry.code), "combos.html missing verbatim Spectator code");
@@ -647,18 +647,28 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       "combos.html missing verbatim Demoness PVE melee combo code",
     );
     assert.ok(
-      combosHtml.includes("[[2shkS20000002OMVtL1WhXgw280Q321rXk1t1YplMu1mflBw1SDlED1r7F8b1eXwjk000000]]") &&
-        indexHtml.includes("[[2shkS20000002OMVtL1WhXgw280Q321rXk1t1YplMu1mflBw1SDlED1r7F8b1eXwjk000000]]"),
-      "combos.html and index.html missing updated verbatim Demoness GVG ranged combo code",
+      combosHtml.includes("[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]") &&
+        indexHtml.includes("[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html and index.html missing updated verbatim Demoness GVG ranged (GVG 刷伤) combo code",
+    );
+    assert.ok(
+      combosHtml.includes('id="combo-demoness-gvg-ranged-kills"') &&
+        combosHtml.includes("[[45aTBt0000002OKbLB1LBl3J2DvF5O1s6K051oikri1UMJgZ1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html missing Demoness GVG ranged (GVG 人头) combo code",
+    );
+    assert.ok(
+      combosHtml.includes('id="combo-demoness-pvp-ranged"') &&
+        combosHtml.includes("[[2bJinW0000002OKbLB1LBl3J2DvEsx1T7cYP1oikri1UMJLv1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html missing Demoness PVP ranged combo code",
     );
     assert.ok(
       combosHtml.includes('id="combo-demoness-pve-ranged-chouzhu"') &&
-        combosHtml.includes("[[4XvfLV0000002OKbLB1LBl3J2Dt1pk1k9YMH1oikri1T3nHn1LOa9w22XN4N22TVQ3000000]]"),
-      "combos.html missing Demoness PVE ranged 丑逐 combo code",
+        combosHtml.includes("[[193Ywm0000002OKbLB1LBl3J2DvEpF1k9YMH1oikri1UMJDf1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html missing Demoness PVE ranged 小丑放逐 combo code",
     );
     assert.ok(
       combosHtml.includes('id="combo-demoness-pve-ranged-furen-shulin"') &&
-        combosHtml.includes("[[49jm5F0000002OKbLB1LBl3J2Dt1ou1T7cYP1oikri1T3iQN1LOa9w22XN4N22TVQ3000000]]"),
+        combosHtml.includes("[[2caWuU0000002OKbLB1LBl3J2DvEYJ2AGeKD1oikri1UM3lj1LOa9w22XN4N22TVQ3000000]]"),
       "combos.html missing Demoness PVE ranged 夫人树林 combo code",
     );
     assert.ok(
@@ -856,8 +866,8 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     "Homepage must keep exactly one canonical combo-code-demoness-gvg-ranged-manual-whip ID",
   );
   assert.ok(
-    indexHtml.includes("PVP-远手动鞭"),
-    "Homepage Act III must continue showing PVP-远手动鞭",
+    indexHtml.includes("GVG 刷伤"),
+    "Homepage Act III must continue showing GVG 刷伤",
   );
   assert.ok(
     !pages.some((p) => p.path === "guide-demoness-s2-6v6-dual.html"),

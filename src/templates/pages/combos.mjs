@@ -9,7 +9,7 @@ import {
 } from "../../../scripts/lib/search-seo.mjs";
 
 const COMBO_FILTER_TAGS = ["全部", "PVP", "PVE", "GVG"];
-const DEMONESS_FILTER_TAGS = ["全部", "GVG", "PVE", "近战杀机", "远程灾厄"];
+const DEMONESS_FILTER_TAGS = ["全部", "GVG", "PVP", "PVE", "近战杀机", "远程灾厄"];
 const SPECTATOR_FILTER_TAGS = ["全部", "治疗形态", "输出形态", "PVE", "GVG", "PVP"];
 const SEER_FILTER_TAGS = ["全部", "PVE", "PVP", "GVG"];
 

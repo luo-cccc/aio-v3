@@ -747,7 +747,7 @@ test("search dialog supports online fetch, combo 1-click copy, clipboard-restric
       getProtocol: () => "https:",
     });
 
-    await ctrl.open({ initialQuery: "远程 连招" });
+    await ctrl.open({ initialQuery: "GVG 刷伤 连招" });
     assert.equal(dlg.open, true);
     assert.equal(ctrl.isOffline(), false);
 

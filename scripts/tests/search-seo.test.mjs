@@ -63,6 +63,14 @@ test("buildSearchIndex covers all 4 entity types, preserves verbatim combo codes
   const demonessCombo = comboItems.get("demoness-gvg-ranged-manual-whip");
   assert.ok(demonessCombo);
   assert.equal(demonessCombo.code, model.byId.combos.get("demoness-gvg-ranged-manual-whip").code);
+  const demonessGvgKills = comboItems.get("demoness-gvg-ranged-kills");
+  assert.ok(demonessGvgKills);
+  assert.equal(demonessGvgKills.code, model.byId.combos.get("demoness-gvg-ranged-kills").code);
+  assert.equal(demonessGvgKills.url, "combos.html#combo-demoness-gvg-ranged-kills");
+  const demonessPvpRanged = comboItems.get("demoness-pvp-ranged");
+  assert.ok(demonessPvpRanged);
+  assert.equal(demonessPvpRanged.code, model.byId.combos.get("demoness-pvp-ranged").code);
+  assert.equal(demonessPvpRanged.url, "combos.html#combo-demoness-pvp-ranged");
   const demonessPveMelee = comboItems.get("demoness-pve-melee");
   assert.ok(demonessPveMelee);
   assert.equal(demonessPveMelee.code, model.byId.combos.get("demoness-pve-melee").code);
@@ -97,8 +105,20 @@ test("searchIndexItems performs NFKC normalization and weighted Chinese multi-te
   const fwResults = searchIndexItems(index.data, "ＧＶＧ 远程 连招");
   assert.ok(fwResults.some((r) => r.type === "combo" && r.id === "demoness-gvg-ranged-manual-whip"));
 
+  const gvgDamageResults = searchIndexItems(index.data, "魔女 GVG 刷伤");
+  assert.ok(gvgDamageResults.some((r) => r.type === "combo" && r.id === "demoness-gvg-ranged-manual-whip"));
+
+  const gvgKillsResults = searchIndexItems(index.data, "魔女 GVG 人头");
+  assert.ok(gvgKillsResults.some((r) => r.type === "combo" && r.id === "demoness-gvg-ranged-kills"));
+
+  const pvpRangedResults = searchIndexItems(index.data, "魔女 PVP 远程");
+  assert.ok(pvpRangedResults.some((r) => r.type === "combo" && r.id === "demoness-pvp-ranged"));
+
   const pveMeleeResults = searchIndexItems(index.data, "魔女 PVE 近战");
   assert.ok(pveMeleeResults.some((r) => r.type === "combo" && r.id === "demoness-pve-melee"));
+
+  const pveChouzhuFullResults = searchIndexItems(index.data, "魔女 PVE 小丑放逐");
+  assert.ok(pveChouzhuFullResults.some((r) => r.type === "combo" && r.id === "demoness-pve-ranged-chouzhu"));
 
   const pveChouzhuResults = searchIndexItems(index.data, "魔女 PVE 丑逐");
   assert.ok(pveChouzhuResults.some((r) => r.type === "combo" && r.id === "demoness-pve-ranged-chouzhu"));

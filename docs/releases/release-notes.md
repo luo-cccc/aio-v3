@@ -1,5 +1,13 @@
 # 更新记录
 
+### 2026-12-24
+
+- **更新/新增 5 套魔女远程「灾厄」一键连招码（均署名【暴鲤龙】方案）**：
+  - 原地更新 `demoness-gvg-ranged-manual-whip`（GVG 刷伤，`[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]`）、`demoness-pve-ranged-chouzhu`（PVE 小丑放逐，`[[193Ywm0000002OKbLB1LBl3J2DvEpF1k9YMH1oikri1UMJDf1LOa9w22XN4N22TVQ3000000]]`）与 `demoness-pve-ranged-furen-shulin`（PVE 夫人树林，`[[2caWuU0000002OKbLB1LBl3J2DvEYJ2AGeKD1oikri1UM3lj1LOa9w22XN4N22TVQ3000000]]`）。
+  - 新增 `demoness-gvg-ranged-kills`（GVG 人头，`[[45aTBt0000002OKbLB1LBl3J2DvF5O1s6K051oikri1UMJgZ1LOa9w22XN4N22TVQ3000000]]`）与 `demoness-pvp-ranged`（PVP 远程，`[[2bJinW0000002OKbLB1LBl3J2DvEsx1T7cYP1oikri1UMJLv1LOa9w22XN4N22TVQ3000000]]`），并将 `demoness-gvg` 分支升级为「魔女 · GVG / PVP 连招码」。
+  - 完整保留原有近战「杀机」PVE 方案（`demoness-pve-melee`），全站连招增至 **4 条途径共 18 套方案**（魔女 6 套）。
+  - `combos.html` 魔女筛选栏补充 **`PVP`** 标签，并将 `combos.html` Raw 包体预算调整为 `100 KB`（gzip 仍严守 `18 KB`）。
+
 ### 2026-12-23
 
 - **新增《魔女 12/23 实装全实测｜高原、6v6 双流派与幸运草》（`guide-demoness-s2-gvg-12-23-live.html`）**：
