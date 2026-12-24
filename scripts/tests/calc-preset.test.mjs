@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { projectRoot } from "../lib/config.mjs";
-import { encodeBase64UrlJson, encodeShareHash, decodeShareHash } from "../../src/js/calculator/state/codec.mjs";
+import {
+  encodeBase64UrlJson,
+  encodeShareHash,
+  decodeShareHash,
+  mergePreviewIntoSavedState,
+} from "../../src/js/calculator/state/codec.mjs";
 import {
   LEGACY_STORE_KEY,
   STORE_KEY,
@@ -13,7 +18,7 @@ import {
   resolveOpponentDef,
   saveStoredState,
 } from "../../src/js/calculator/state/store.mjs";
-import { sanitizeMap, ALL_HEAL_KEYS } from "../../src/js/calculator/state/schema.mjs";
+import { sanitizeMap, ALL_HEAL_KEYS, HEAL_DIRECT_KEYS, relevantKeysForMode } from "../../src/js/calculator/state/schema.mjs";
 import {
   applyPresetToState,
   captureViewSnapshot,
@@ -24,6 +29,9 @@ import {
 } from "../../src/js/calculator/state/preset-query.mjs";
 import { createImporterLoader } from "../../src/js/calculator/ui/importer-loader.mjs";
 import { mountCalculatorApp } from "../../src/js/calculator/ui/app.mjs";
+import { buildDiagnosticSummaryText } from "../../src/js/calculator/ui/toolbar.mjs";
+import { snapshotTargetKey } from "../../src/js/calculator/ui/result-ab.mjs";
+import { applyUndoImport } from "../../src/js/calculator/ui/inputs.mjs";
 
 async function loadData() {
   const raw = await readFile(join(projectRoot, "content/calculator/s2-data.json"), "utf8");
@@ -396,6 +404,7 @@ function createFakeDomEnv({ search = "", hash = "", initialStorage = {} } = {}) 
   const storage = makeMemoryStorage(initialStorage);
   const appendedScripts = [];
   const docListeners = new Map();
+  const winListeners = new Map();
 
   class FakeElement {
     constructor(tag) {
@@ -548,7 +557,14 @@ function createFakeDomEnv({ search = "", hash = "", initialStorage = {} } = {}) 
     },
     localStorage: storage,
     innerWidth: 1280,
-    addEventListener() {},
+    addEventListener(type, fn) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push(fn);
+    },
+    dispatchEvent(type, ev = {}) {
+      const fns = winListeners.get(type) || [];
+      for (const fn of fns) fn(ev);
+    },
     removeEventListener() {},
     scrollTo() {},
   };
@@ -748,7 +764,7 @@ test("?mode=heal&pathway=spectator&from=combos and target=direct switch view wit
   stored.healOptions = { convert: true, talent: true };
   const storedSnapshot = JSON.stringify(stored);
 
-  // 1. combos deep link switches to heal / spectator without touching stored stats
+  // 1. combos deep link switches to heal without overwriting hidden combat pathway or stored stats
   const healPreset = resolveStartupState({
     search: "?mode=heal&pathway=spectator&from=combos",
     storedState: stored,
@@ -756,7 +772,11 @@ test("?mode=heal&pathway=spectator&from=combos and target=direct switch view wit
   });
   assert.equal(healPreset.source, "preset");
   assert.equal(healPreset.state.mode, "heal");
-  assert.equal(healPreset.state.myPathway, "spectator");
+  assert.equal(
+    healPreset.state.myPathway,
+    stored.myPathway,
+    "heal deep-link must NOT silently overwrite hidden combat pathway",
+  );
   assert.equal(healPreset.state.healOptions.convert, true);
   assert.equal(healPreset.state.healOptions.talent, true);
   assert.equal(healPreset.activePreset.query.from.id, "combos");
@@ -952,4 +972,364 @@ test("#v2= share hash round-trip for heal mode and scaled builtin opponent divin
   assert.equal(loadedLegacy.opponent.defDivinity, null);
   assert.equal(loadedLegacy.opponent.atkDivinity, null);
   assert.equal(loadedLegacy.importMeta.myHeal, null);
+  assert.equal(loadedLegacy.snapshotA.heal, null);
+});
+
+function walkFakeNodes(root, pred, out = []) {
+  if (!root || typeof root !== "object") return out;
+  if (pred(root)) out.push(root);
+  for (const child of root.children || []) {
+    walkFakeNodes(child, pred, out);
+  }
+  return out;
+}
+
+test("Module 1 P0/P1: share preview safe merge, save-to-library, import-as-opponent, exit cleanup & hashchange", async () => {
+  const data = await loadData();
+  const stored = makeUserStoredState(data);
+  stored.myHeal = { atk: 12000, baseHealEnh: 600, directHealEnh: 1350 };
+  stored.healOptions = { convert: false, talent: true };
+  stored.library.defense.push({ id: "def-1", name: "我的肉套", stats: { def: 8500, maxHp: 70000 } });
+  stored.snapshotA.pve = { myPanel: { atk: 15000 }, pathwayId: "singer", targetId: "sanctum-2-150", savedAt: 1700000000000 };
+  stored.snapshotA.heal = { myPanel: { atk: 11000, baseHealEnh: 500 }, healOptions: { convert: true, talent: false }, savedAt: 1700000000000 };
+  stored.compareRef.pve = "off-1";
+
+  // Build teammate PVP-offense share hash with custom opponent note
+  const mate = createInitialState(data, { withSamples: false });
+  mate.mode = "pvp-offense";
+  mate.myPathway = "demoness";
+  mate.myOffense = { atk: 18888, pd: 5500, divinity: 41 };
+  mate.myDefense = { def: 7777, armor: 1800, divinity: 41 };
+  mate.opponent.customDef = { def: 6900, armor: 1400, divinity: 41 };
+  mate.opponent.customDefNote = "区一肉盾";
+  mate.opponent.defSource = { kind: "custom" };
+  const mateHash = encodeShareHash(data, mate);
+
+  // Verify custom opponent note round-trips cleanly without "自定义对手（自定义对手）"
+  const mateDecoded = decodeShareHash(data, mateHash);
+  assert.equal(mateDecoded.opponent.customDefNote, "区一肉盾");
+  assert.equal(resolveOpponentDef(data, mateDecoded).label, "自定义对手（区一肉盾）");
+
+  // Also verify empty custom note doesn't produce duplicate wording
+  mate.opponent.customDefNote = "";
+  const mateNoNoteDecoded = decodeShareHash(data, encodeShareHash(data, mate));
+  assert.notEqual(mateNoNoteDecoded.opponent.customDefNote, "自定义对手");
+  assert.ok(!resolveOpponentDef(data, mateNoNoteDecoded).label.includes("自定义对手（自定义对手）"));
+
+  // 1. Pure mergePreviewIntoSavedState preserves 100% of library, snapshotA, compareRef, myHeal, other opponent side
+  const merged = mergePreviewIntoSavedState(stored, mateDecoded, data);
+  assert.equal(merged.mode, "pvp-offense");
+  assert.equal(merged.myOffense.atk, 18888);
+  assert.equal(merged.myPathway, "demoness");
+  assert.deepEqual(merged.myDefense, stored.myDefense);
+  assert.deepEqual(merged.myHeal, stored.myHeal);
+  assert.deepEqual(merged.healOptions, stored.healOptions);
+  assert.deepEqual(merged.library, stored.library);
+  assert.deepEqual(merged.snapshotA, stored.snapshotA);
+  assert.deepEqual(merged.compareRef, stored.compareRef);
+  assert.deepEqual(merged.opponent.customAtk, stored.opponent.customAtk);
+
+  // 2. UI test: preview disables "存方案", clicking "覆盖当前模式（保留方案库）" merges cleanly & clears URL search+hash
+  const env1 = createFakeDomEnv({
+    search: "?mode=pve",
+    hash: mateHash,
+    initialStorage: { [STORE_KEY]: JSON.stringify(stored) },
+  });
+  try {
+    const app = mountCalculatorApp(env1.rootEl, { data });
+    assert.equal(app.ui.isPreviewBannerVisible, true);
+    const saveLibBtnInPanel = walkFakeNodes(
+      app.dom.inputCol,
+      (n) => n.tagName === "BUTTON" && n.textContent === "存方案",
+    )[0];
+    assert.ok(saveLibBtnInPanel && saveLibBtnInPanel.disabled, "存方案 button must be disabled during preview");
+
+    const mergeBtn = walkFakeNodes(
+      app.dom.bannerHost,
+      (n) => n.tagName === "BUTTON" && n.textContent.includes("覆盖当前模式"),
+    )[0];
+    assert.ok(mergeBtn);
+    mergeBtn.click();
+
+    assert.equal(app.ui.isPreviewBannerVisible, false);
+    assert.equal(env1.window.location.hash, "");
+    assert.equal(env1.window.location.search, "");
+    const persisted = JSON.parse(env1.storage.getItem(STORE_KEY));
+    assert.equal(persisted.myOffense.atk, 18888);
+    assert.equal(persisted.library.offense.length, 1);
+    assert.equal(persisted.library.defense.length, 1);
+    assert.equal(persisted.myHeal.directHealEnh, 1350);
+    assert.equal(persisted.snapshotA.heal.myPanel.atk, 11000);
+  } finally {
+    env1.cleanup();
+  }
+
+  // 3. UI test: "另存为方案库" keeps user's active panel untouched and adds shared panel to library
+  const env2 = createFakeDomEnv({
+    hash: mateHash,
+    initialStorage: { [STORE_KEY]: JSON.stringify(stored) },
+  });
+  try {
+    const app = mountCalculatorApp(env2.rootEl, { data });
+    const toLibBtn = walkFakeNodes(
+      app.dom.bannerHost,
+      (n) => n.tagName === "BUTTON" && n.textContent === "另存为方案库",
+    )[0];
+    assert.ok(toLibBtn);
+    toLibBtn.click();
+    assert.equal(app.ui.isPreviewBannerVisible, false);
+    assert.equal(app.state.mode, "pve");
+    assert.equal(app.state.myOffense.atk, 16200, "active offense panel must remain untouched");
+    assert.equal(app.state.library.offense.length, 2);
+    assert.equal(app.state.library.offense[0].stats.atk, 18888);
+  } finally {
+    env2.cleanup();
+  }
+
+  // 4. UI test: "导入为 PVP 对手" keeps user's own panels & library untouched
+  const env3 = createFakeDomEnv({
+    hash: mateHash,
+    initialStorage: { [STORE_KEY]: JSON.stringify(stored) },
+  });
+  try {
+    const app = mountCalculatorApp(env3.rootEl, { data });
+    const asOppBtn = walkFakeNodes(
+      app.dom.bannerHost,
+      (n) => n.tagName === "BUTTON" && n.textContent.includes("导入为 PVP 对手"),
+    )[0];
+    assert.ok(asOppBtn);
+    asOppBtn.click();
+    assert.equal(app.ui.isPreviewBannerVisible, false);
+    assert.equal(app.state.mode, "pvp-defense");
+    assert.equal(app.state.opponent.customAtk.atk, 18888);
+    assert.equal(app.state.myOffense.atk, 16200);
+    assert.equal(app.state.library.offense.length, 1);
+  } finally {
+    env3.cleanup();
+  }
+
+  // 5. First-time visitor exiting preview recovers sample banner + isUsingDefaultOffenseSample, and clears undo/notice
+  const env4 = createFakeDomEnv({ hash: mateHash });
+  try {
+    const app = mountCalculatorApp(env4.rootEl, { data });
+    app.ui.importUndoByTarget.myHeal = { prevPanel: { atk: 1 } };
+    app.ui.panelNotice = { tone: "ok", text: "stale" };
+    const exitBtn = walkFakeNodes(
+      app.dom.bannerHost,
+      (n) => n.tagName === "BUTTON" && n.textContent.includes("退出"),
+    )[0];
+    assert.ok(exitBtn);
+    exitBtn.click();
+    assert.equal(app.ui.isPreviewBannerVisible, false);
+    assert.equal(app.ui.isSampleBannerVisible, true);
+    assert.equal(app.ui.isUsingDefaultOffenseSample, true);
+    assert.equal(app.ui.importUndoByTarget.myHeal, null);
+    assert.equal(app.ui.panelNotice, null);
+    assert.equal(env4.storage.getItem(STORE_KEY), null, "exiting preview must not write localStorage for first-time visitor");
+  } finally {
+    env4.cleanup();
+  }
+
+  // 6. Live in-page hashchange enters preview and exits back to pre-preview state
+  const env5 = createFakeDomEnv({
+    initialStorage: { [STORE_KEY]: JSON.stringify(stored) },
+  });
+  try {
+    const app = mountCalculatorApp(env5.rootEl, { data });
+    assert.equal(app.ui.isPreviewBannerVisible, false);
+    assert.equal(app.state.myOffense.atk, 16200);
+    env5.window.location.hash = mateHash;
+    env5.window.dispatchEvent("hashchange");
+    assert.equal(app.ui.isPreviewBannerVisible, true);
+    assert.equal(app.state.myOffense.atk, 18888);
+    const exitBtn = walkFakeNodes(
+      app.dom.bannerHost,
+      (n) => n.tagName === "BUTTON" && n.textContent.includes("退出"),
+    )[0];
+    exitBtn.click();
+    assert.equal(app.ui.isPreviewBannerVisible, false);
+    assert.equal(app.state.myOffense.atk, 16200);
+  } finally {
+    env5.cleanup();
+  }
+});
+
+test("Module 1 P0/P1: input blur clamp, atk avg sample flag, browse-only guard, A/B restore pathway, undo & summary", async () => {
+  const data = await loadData();
+
+  // 1. relevantKeysForMode supports healDirect option
+  assert.deepEqual(relevantKeysForMode("heal", { healDirect: true }), [...HEAL_DIRECT_KEYS]);
+  assert.ok(relevantKeysForMode("heal").includes("skEnh"));
+  assert.ok(!relevantKeysForMode("heal", { healDirect: true }).includes("skEnh"));
+
+  // 2. ?mode=pve without `from` on first-time visitor (already pve) must NOT trigger redundant preset banner
+  const noopPve = resolveStartupState({ search: "?mode=pve", storedState: null, data });
+  assert.equal(noopPve.activePreset, null);
+  assert.equal(noopPve.source, "sample");
+
+  // 3. First-time visitor browsing modes does not write localStorage; atk avg clears default sample flag; blur clamps DOM
+  const env1 = createFakeDomEnv();
+  try {
+    const app = mountCalculatorApp(env1.rootEl, { data });
+    // Contract checks: ui fields & choose tab order
+    assert.equal(app.ui.statView, "matrix");
+    assert.deepEqual(app.ui.sealedSim, { activeIds: [], lv: 70, star: 2 });
+    assert.equal(app.ui.multiSwap, null);
+
+    // Browse to PVP offense and back to PVE -> must NOT write localStorage
+    const pvpOffTab = walkFakeNodes(app.dom.toolbar, (n) => n.id === "calc-mode-tab-pvp-offense")[0];
+    const pveTab = walkFakeNodes(app.dom.toolbar, (n) => n.id === "calc-mode-tab-pve")[0];
+    pvpOffTab.click();
+    assert.equal(env1.storage.getItem(STORE_KEY), null, "browse-only mode switch must not pollute localStorage");
+    const pveTab2 = walkFakeNodes(app.dom.toolbar, (n) => n.id === "calc-mode-tab-pve")[0];
+    pveTab2.click();
+    assert.equal(env1.storage.getItem(STORE_KEY), null);
+
+    // Input clamp write-back on blur (ignorePct max = 100)
+    const igInput = walkFakeNodes(app.dom.inputCol, (n) => n.tagName === "INPUT" && n.name === "ignorePct")[0];
+    assert.ok(igInput);
+    igInput.value = "999";
+    igInput.dispatchEvent("input");
+    assert.equal(app.state.myOffense.ignorePct, 100);
+    igInput.dispatchEvent("blur");
+    assert.equal(igInput.value, "100", "blur must write clamped value back to DOM input");
+  } finally {
+    env1.cleanup();
+  }
+
+  // 4. makeAtkAvgBar clears isUsingDefaultOffenseSample so switching PVE -> PVP keeps entered attack
+  const envAvg = createFakeDomEnv();
+  try {
+    const app = mountCalculatorApp(envAvg.rootEl, { data });
+    assert.equal(app.ui.isUsingDefaultOffenseSample, true);
+    const minIn = walkFakeNodes(app.dom.inputCol, (n) => n.id === "calc-atk-min")[0];
+    const maxIn = walkFakeNodes(app.dom.inputCol, (n) => n.id === "calc-atk-max")[0];
+    const applyBtn = walkFakeNodes(app.dom.inputCol, (n) => n.tagName === "BUTTON" && n.textContent === "填入均值")[0];
+    minIn.value = "18000";
+    maxIn.value = "20000";
+    applyBtn.click();
+    assert.equal(app.state.myOffense.atk, 19000);
+    assert.equal(app.ui.isUsingDefaultOffenseSample, false);
+    assert.equal(app.ui.isSampleBannerVisible, false);
+    const pvpOffTab = walkFakeNodes(app.dom.toolbar, (n) => n.id === "calc-mode-tab-pvp-offense")[0];
+    pvpOffTab.click();
+    assert.equal(app.state.myOffense.atk, 19000, "entered attack via avg bar must survive PVE -> PVP switch");
+  } finally {
+    envAvg.cleanup();
+  }
+
+  // 5. Undo on clear + closing notice × keeps undo alive + A/B restore restores myPathway + target divinity tracking
+  const stored = makeUserStoredState(data);
+  const env2 = createFakeDomEnv({
+    search: "?mode=pvp-offense&target=balanced&from=gvg",
+    initialStorage: { [STORE_KEY]: JSON.stringify(stored) },
+  });
+  try {
+    const app = mountCalculatorApp(env2.rootEl, { data });
+    assert.ok(app.ui.activePreset);
+
+    // Manual mode switch clears activePreset and location.search
+    const pveTab = walkFakeNodes(app.dom.toolbar, (n) => n.id === "calc-mode-tab-pve")[0];
+    pveTab.click();
+    assert.equal(app.ui.activePreset, null);
+    assert.equal(env2.window.location.search, "");
+
+    // Clear offense -> undo survives clicking × on notice
+    const clearBtn = walkFakeNodes(app.dom.inputCol, (n) => n.tagName === "BUTTON" && n.textContent === "清空")[0];
+    clearBtn.click();
+    assert.equal(app.state.myOffense.atk, undefined);
+    assert.ok(app.ui.importUndoByTarget.myOffense);
+    const closeNotice = walkFakeNodes(app.dom.panelNoticeSlot, (n) => n.className.includes("calc-notice-close"))[0];
+    assert.ok(closeNotice);
+    closeNotice.click();
+    assert.equal(app.ui.panelNotice, null);
+    assert.ok(app.ui.importUndoByTarget.myOffense, "closing notice × must NOT destroy undo record");
+    applyUndoImport(app, "myOffense");
+    assert.equal(app.state.myOffense.atk, 16200);
+
+    // Cross-side divinity undo restores other side's importMeta
+    app.state.importMeta.myDefense = {
+      source: "paste",
+      importMode: "pvp-defense",
+      importedKeys: ["def"],
+      carryKeys: ["divinity"],
+      skippedKeys: [],
+      importTimestamp: 1700000000000,
+      reviewed: false,
+    };
+    app.ui.importUndoByTarget.myOffense = {
+      prevPanel: { ...app.state.myOffense },
+      prevImportMeta: null,
+      mirroredDivinityChanged: true,
+      hadMirroredDivinity: true,
+      prevMirroredDivinity: 42,
+      prevOtherImportMeta: { ...app.state.importMeta.myDefense, carryKeys: ["divinity"], reviewed: false },
+      label: "粘贴导入",
+    };
+    app.state.myDefense.divinity = 50;
+    app.state.importMeta.myDefense.carryKeys = [];
+    app.state.importMeta.myDefense.reviewed = true;
+    applyUndoImport(app, "myOffense");
+    assert.equal(app.state.myDefense.divinity, 42);
+    assert.deepEqual(app.state.importMeta.myDefense.carryKeys, ["divinity"]);
+    assert.equal(app.state.importMeta.myDefense.reviewed, false);
+
+    // A/B snapshot target key changes when builtin opponent divinity changes
+    app.state.mode = "pvp-offense";
+    app.state.opponent.defSource = { kind: "builtin", id: "balanced" };
+    app.state.opponent.defDivinity = null;
+    const keyDefault = snapshotTargetKey(data, app.state);
+    app.state.opponent.defDivinity = 55;
+    const key55 = snapshotTargetKey(data, app.state);
+    assert.notEqual(keyDefault, key55);
+
+    // A/B restore restores myPathway
+    app.state.mode = "pve";
+    app.state.myPathway = "demoness";
+    app.state.snapshotA.pve = {
+      myPanel: { ...stored.myOffense, atk: 15555 },
+      pathwayId: "singer",
+      targetId: "sanctum-2-152",
+      savedAt: Date.now(),
+    };
+    app.ui.activeTab = "ab";
+    app.renderResultColumn();
+    const expandBtn = walkFakeNodes(app.dom.resultCol, (n) => n.tagName === "BUTTON" && n.textContent === "展开全部")[0];
+    assert.ok(expandBtn, "A/B view should expose 展开全部 button");
+    expandBtn.click();
+    assert.equal(app.ui.abExpandAll, true);
+    const restoreAbBtn = walkFakeNodes(app.dom.resultCol, (n) => n.tagName === "BUTTON" && n.textContent === "恢复换前属性")[0];
+    assert.ok(restoreAbBtn);
+    restoreAbBtn.click();
+    assert.equal(app.state.myOffense.atk, 15555);
+    assert.equal(app.state.myPathway, "singer", "A/B restore must restore myPathway");
+
+    // Diagnostic summary text works across combat & heal modes with zero banned words
+    const pveSummary = buildDiagnosticSummaryText(app);
+    assert.ok(pveSummary && pveSummary.includes("【S2 计算器体检】") && pveSummary.includes("#v2="));
+    app.state.mode = "heal";
+    app.state.myHeal = { atk: 12000, baseHealEnh: 600, directHealEnh: 1300 };
+    const healSummary = buildDiagnosticSummaryText(app);
+    assert.ok(healSummary && healSummary.includes("观众 · 治疗") && healSummary.includes("#v2="));
+    for (const banned of ["白沐", "baimu", "80111", "80211", "压穿"]) {
+      assert.ok(!pveSummary.includes(banned) && !healSummary.includes(banned));
+    }
+  } finally {
+    env2.cleanup();
+  }
+
+  // 6. Corrupted v2 localStorage falls back cleanly to v1 migration
+  const fallbackMem = makeMemoryStorage({
+    [STORE_KEY]: "{broken-json",
+    [LEGACY_STORE_KEY]: JSON.stringify({
+      version: 1,
+      mode: "pve",
+      myPathway: "seer",
+      myOffense: { atk: 14444 },
+    }),
+  });
+  const recovered = loadStoredState(data, fallbackMem);
+  assert.equal(recovered.version, 2);
+  assert.equal(recovered.myPathway, "seer");
+  assert.equal(recovered.myOffense.atk, 14444);
 });

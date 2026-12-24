@@ -11,6 +11,7 @@ import {
   resolveOpponentDef,
   saveStoredState,
 } from "../state/store.mjs";
+import { decodeShareHash } from "../state/codec.mjs";
 import { resolveStartupState, restoreViewSnapshot } from "../state/preset-query.mjs";
 import { bindTablistKeys, el } from "./dom.mjs";
 import { renderBanners } from "./banners.mjs";
@@ -67,8 +68,12 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       healTab: "convert",
       healGoal: 100,
       healXmatView: "unit",
+      statView: "matrix",
       xmatView: "onepct",
       xmatSat: 1,
+      sealedSim: { activeIds: [], lv: 70, star: 2 },
+      multiSwap: null,
+      abExpandAll: false,
       panelDrawer: null,
       panelNotice: null,
       atkAvgOpen: false,
@@ -78,6 +83,8 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       driftOpen: false,
       copyStatusText: "",
       copyTimer: null,
+      summaryCopyStatusText: "",
+      summaryCopyTimer: null,
       activePanelTargetKey: null,
       prefillShareText: "",
       importDialogOpen: false,
@@ -85,6 +92,7 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       isUsingDefaultOffenseSample: startup.isUsingDefaultOffenseSample,
       isPreviewBannerVisible: startup.isPreviewBannerVisible,
       savedBeforePreview: startup.savedBeforePreview,
+      hadStoredBeforePreview: Boolean(startup.hadStoredBeforePreview),
       activePreset: startup.activePreset,
       hasPersistedInSession: false,
       importUndoByTarget: {
@@ -100,11 +108,45 @@ export function mountCalculatorApp(rootEl, bootstrap) {
         defense: { aKey: "maxHp", aAmt: 3000, bKey: "def", bAmt: 400 },
       },
     },
-    persist() {
-      if (!app.ui.isPreviewBannerVisible) {
-        saveStoredState(app.state);
-        app.ui.hasPersistedInSession = true;
+    persist({ browseOnly = false } = {}) {
+      if (app.ui.isPreviewBannerVisible) return;
+      if (
+        browseOnly &&
+        app.ui.isSampleBannerVisible &&
+        app.ui.isUsingDefaultOffenseSample &&
+        !app.ui.hasPersistedInSession
+      ) {
+        return;
       }
+      saveStoredState(app.state);
+      app.ui.hasPersistedInSession = true;
+    },
+    clearSearchQuery({ openOnly = false } = {}) {
+      try {
+        if (typeof window === "undefined" || !window.location || !window.location.search) return;
+        if (openOnly) {
+          const params = new URLSearchParams(window.location.search);
+          if (!params.has("open")) return;
+          params.delete("open");
+          const qs = params.toString();
+          const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+          window.history.replaceState(null, "", nextUrl);
+          return;
+        }
+        window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      } catch {}
+    },
+    clearImportUndo() {
+      app.ui.importUndoByTarget = {
+        myOffense: null,
+        myDefense: null,
+        myHeal: null,
+        oppDef: null,
+        oppAtk: null,
+      };
+    },
+    buildCombatInputs(s = app.state) {
+      return buildCombatInputs(s);
     },
     announceStatus(msg) {
       if (!app.dom.liveStatus) return;
@@ -336,7 +378,7 @@ export function mountCalculatorApp(rootEl, bootstrap) {
     tabPanel.setAttribute("role", "tabpanel");
     tabPanel.setAttribute("aria-labelledby", `calc-result-tab-${app.ui.activeTab}`);
     if (app.ui.activeTab === "choose") {
-      tabPanel.append(renderChoicePk(app, res, ctx), renderOnePctTable(app, res, ctx));
+      tabPanel.append(renderOnePctTable(app, res, ctx), renderChoicePk(app, res, ctx));
     } else if (app.ui.activeTab === "probs") {
       tabPanel.append(renderProbsAndTiers(res, ctx), renderHardBars(res, ctx), renderSimBlock(app, res, ctx));
     } else {
@@ -414,15 +456,19 @@ export function mountCalculatorApp(rootEl, bootstrap) {
       undoRecord = {
         prevPanel: clone(state.myHeal || {}),
         prevImportMeta: state.importMeta.myHeal ? clone(state.importMeta.myHeal) : null,
+        label: source === "ocr" ? "截图导入" : "粘贴导入",
       };
       if (!state.myHeal || typeof state.myHeal !== "object") state.myHeal = {};
       applied.forEach(([k, v]) => {
         state.myHeal[k] = v;
       });
+      ui.isSampleBannerVisible = false;
+      ui.isUsingDefaultOffenseSample = false;
       if (typeof buildImportMeta === "function") {
         state.importMeta.myHeal = buildImportMeta({
           source,
           importMode: "heal",
+          healDirect: state.healOptions?.convert === false,
           prevPanel: undoRecord.prevPanel,
           importedKeys: appliedKeys,
           skippedKeys: skippedKeys || [],
@@ -441,6 +487,8 @@ export function mountCalculatorApp(rootEl, bootstrap) {
         mirroredDivinityChanged: hasDiv,
         hadMirroredDivinity,
         prevMirroredDivinity: otherObj.divinity,
+        prevOtherImportMeta: hasDiv && state.importMeta[otherKey] ? clone(state.importMeta[otherKey]) : null,
+        label: source === "ocr" ? "截图导入" : "粘贴导入",
       };
       applied.forEach(([k, v]) => {
         targetObj[k] = v;
@@ -468,37 +516,76 @@ export function mountCalculatorApp(rootEl, bootstrap) {
         });
       }
     } else if (targetKey === "oppDef") {
+      const baseBefore = sanitizeMap(resolveOpponentDef(DATA, state).stats, OPP_DEF_KEYS);
       undoRecord = {
         prevSource: clone(state.opponent.defSource),
         prevCustomDef: state.opponent.customDef ? clone(state.opponent.customDef) : null,
         prevCustomDefNote: state.opponent.customDefNote,
+        prevCustomDefBasedOn: state.opponent.customDefBasedOn || null,
+        prevImportMeta: state.importMeta.oppDef ? clone(state.importMeta.oppDef) : null,
+        label: source === "ocr" ? "截图导入对手" : "粘贴导入对手",
       };
-      const base = sanitizeMap(resolveOpponentDef(DATA, state).stats, OPP_DEF_KEYS);
+      const base = clone(baseBefore);
       applied.forEach(([k, v]) => {
         if (OPP_DEF_KEYS.includes(k)) base[k] = v;
       });
       state.opponent.customDef = base;
       state.opponent.customDefNote = source === "ocr" ? "截图导入" : "粘贴导入";
+      state.opponent.customDefBasedOn = null;
       state.opponent.defSource = { kind: "custom" };
+      const impSet = new Set(appliedKeys.filter((k) => OPP_DEF_KEYS.includes(k)));
+      const carryKeys = OPP_DEF_KEYS.filter(
+        (k) => !impSet.has(k) && baseBefore[k] !== undefined && baseBefore[k] !== null && baseBefore[k] !== "",
+      );
+      state.importMeta.oppDef = {
+        source: source === "ocr" ? "ocr" : "paste",
+        importMode: "pvp-offense",
+        importedKeys: [...impSet],
+        carryKeys,
+        skippedKeys: (skippedKeys || []).filter((k) => OPP_DEF_KEYS.includes(k)),
+        importTimestamp: Date.now(),
+        reviewed: carryKeys.length === 0,
+      };
     } else {
       const curOpp = resolveOpponentAtk(DATA, state);
+      const baseBefore = sanitizeMap(curOpp.stats, OPP_ATK_KEYS);
       undoRecord = {
         prevSource: clone(state.opponent.atkSource),
         prevCustomAtk: state.opponent.customAtk ? clone(state.opponent.customAtk) : null,
         prevCustomAtkNote: state.opponent.customAtkNote,
         prevCustomAtkPathwayId: state.opponent.customAtkPathwayId,
+        prevAtkPathwayId: state.opponent.atkPathwayId,
+        prevCustomAtkBasedOn: state.opponent.customAtkBasedOn || null,
+        prevImportMeta: state.importMeta.oppAtk ? clone(state.importMeta.oppAtk) : null,
+        label: source === "ocr" ? "截图导入对手" : "粘贴导入对手",
       };
-      const base = sanitizeMap(curOpp.stats, OPP_ATK_KEYS);
+      const base = clone(baseBefore);
       applied.forEach(([k, v]) => {
         if (OPP_ATK_KEYS.includes(k)) base[k] = v;
       });
       state.opponent.customAtk = base;
       state.opponent.customAtkPathwayId = curOpp.pathwayId || "demoness";
       state.opponent.customAtkNote = source === "ocr" ? "截图导入" : "粘贴导入";
+      state.opponent.customAtkBasedOn = null;
       state.opponent.atkSource = { kind: "custom" };
+      const impSet = new Set(appliedKeys.filter((k) => OPP_ATK_KEYS.includes(k)));
+      const carryKeys = OPP_ATK_KEYS.filter(
+        (k) => !impSet.has(k) && baseBefore[k] !== undefined && baseBefore[k] !== null && baseBefore[k] !== "",
+      );
+      state.importMeta.oppAtk = {
+        source: source === "ocr" ? "ocr" : "paste",
+        importMode: "pvp-defense",
+        importedKeys: [...impSet],
+        carryKeys,
+        skippedKeys: (skippedKeys || []).filter((k) => OPP_ATK_KEYS.includes(k)),
+        importTimestamp: Date.now(),
+        reviewed: carryKeys.length === 0,
+      };
     }
 
-    ui.importUndoByTarget[targetKey] = undoRecord;
+    if (!ui.isPreviewBannerVisible) {
+      ui.importUndoByTarget[targetKey] = undoRecord;
+    }
     ui.panelNotice = { tone: "ok", text: `已填入 ${applied.length} 项属性。`, undoTargetKey: targetKey };
     app.persist();
     app.renderBanners();
@@ -540,7 +627,13 @@ export function mountCalculatorApp(rootEl, bootstrap) {
     };
   }
 
-  async function requestOpenImportDialog({ targetKey, tab = "paste", initialImageFile = null, triggerEl = null } = {}) {
+  async function requestOpenImportDialog({
+    targetKey,
+    tab = "paste",
+    initialImageFile = null,
+    triggerEl = null,
+    fromOpenParam = false,
+  } = {}) {
     if (app.ui.isPreviewBannerVisible) return;
     if (!importerLoader.hasSource) {
       app.ui.panelNotice = {
@@ -569,11 +662,18 @@ export function mountCalculatorApp(rootEl, bootstrap) {
         targetKey:
           targetKey ||
           app.ui.activePanelTargetKey ||
-          (app.state.mode === "pvp-defense" ? "myDefense" : "myOffense"),
+          (app.state.mode === "heal"
+            ? "myHeal"
+            : app.state.mode === "pvp-defense"
+              ? "myDefense"
+              : "myOffense"),
         tab,
         initialImageFile,
         triggerEl,
       });
+      if (fromOpenParam) {
+        app.clearSearchQuery({ openOnly: Boolean(app.ui.activePreset) });
+      }
     } catch (err) {
       if (triggerEl && triggerEl.tagName === "BUTTON" && triggerEl.isConnected) {
         triggerEl.disabled = false;
@@ -672,12 +772,42 @@ export function mountCalculatorApp(rootEl, bootstrap) {
     mobileBarCtrl.setupMobileBarObserver();
   }
 
+  function bindHashChangeListener() {
+    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+    window.addEventListener("hashchange", () => {
+      const rawHash = window.location?.hash || "";
+      const decoded = decodeShareHash(DATA, rawHash);
+      if (!decoded) return;
+      if (!app.ui.isPreviewBannerVisible) {
+        const currentStored = loadStoredState(DATA);
+        app.ui.hadStoredBeforePreview = Boolean(currentStored || app.ui.hasPersistedInSession);
+        app.ui.savedBeforePreview = clone(app.state);
+      }
+      app.state = decoded;
+      app.ui.isPreviewBannerVisible = true;
+      app.ui.isSampleBannerVisible = false;
+      app.ui.isUsingDefaultOffenseSample = false;
+      app.ui.activePreset = null;
+      app.ui.panelDrawer = null;
+      app.ui.panelNotice = null;
+      app.ui.leftTab = "mine";
+      app.clearImportUndo();
+      app.renderBanners();
+      app.renderToolbar();
+      app.renderInputColumn();
+      app.renderResultColumn();
+      app.announceStatus("已打开分享面板预览（不会改动你的本地面板）");
+    });
+  }
+
   buildShell();
   bindGlobalPasteListener();
+  bindHashChangeListener();
 
   if (startup.openImport && !app.ui.isPreviewBannerVisible) {
     requestOpenImportDialog({
       tab: startup.importTab || "paste",
+      fromOpenParam: true,
     });
   }
 

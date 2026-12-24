@@ -83,8 +83,15 @@ export function sanitizeLibrary(data, rawLib) {
 
 export function sanitizeSnapshot(data, raw, mode) {
   if (!raw || typeof raw !== "object") return null;
-  const allowedKeys = mode === "pvp-defense" ? ALL_DEFENSE_KEYS : ALL_OFFENSE_KEYS;
   const savedAtNum = Number(raw.savedAt);
+  if (mode === "heal") {
+    return {
+      myPanel: sanitizeMap(raw.myPanel, ALL_HEAL_KEYS),
+      healOptions: sanitizeHealOptions(raw.healOptions),
+      savedAt: Number.isFinite(savedAtNum) && savedAtNum > 0 ? Math.floor(savedAtNum) : 0,
+    };
+  }
+  const allowedKeys = mode === "pvp-defense" ? ALL_DEFENSE_KEYS : ALL_OFFENSE_KEYS;
   return {
     myPanel: sanitizeMap(raw.myPanel, allowedKeys),
     pathwayId: data.pathways.some((p) => p.id === raw.pathwayId) ? raw.pathwayId : "demoness",
@@ -143,6 +150,8 @@ export function sanitizeImportMeta(rawMeta) {
     myOffense: sanitizeImportMetaEntry(rawMeta?.myOffense),
     myDefense: sanitizeImportMetaEntry(rawMeta?.myDefense),
     myHeal: sanitizeImportMetaEntry(rawMeta?.myHeal),
+    oppDef: sanitizeImportMetaEntry(rawMeta?.oppDef),
+    oppAtk: sanitizeImportMetaEntry(rawMeta?.oppAtk),
   };
 }
 
@@ -168,12 +177,14 @@ export function createInitialState(data, { withSamples = true } = {}) {
       defDivinity: null,
       customDef: null,
       customDefNote: "",
+      customDefBasedOn: null,
       atkSource: { kind: "builtin", id: defaultDefPresetId },
       atkDivinity: null,
       atkPathwayId: defPreset.pathwayId || "demoness",
       customAtk: null,
       customAtkPathwayId: defPreset.pathwayId || "demoness",
       customAtkNote: "",
+      customAtkBasedOn: null,
     },
     library: {
       offense: [],
@@ -183,6 +194,7 @@ export function createInitialState(data, { withSamples = true } = {}) {
       pve: null,
       "pvp-offense": null,
       "pvp-defense": null,
+      heal: null,
     },
     compareRef: {
       pve: null,
@@ -193,6 +205,8 @@ export function createInitialState(data, { withSamples = true } = {}) {
       myOffense: null,
       myDefense: null,
       myHeal: null,
+      oppDef: null,
+      oppAtk: null,
     },
   };
 }
@@ -230,55 +244,72 @@ export function loadStoredState(data, storage = getDefaultStorage()) {
   try {
     const rawV2 = storage.getItem(STORE_KEY);
     if (rawV2) {
-      const parsed = JSON.parse(rawV2);
-      if (parsed && parsed.version === 2) {
-        const lib = sanitizeLibrary(data, parsed.library);
-        const customDef =
-          parsed.opponent?.customDef && typeof parsed.opponent.customDef === "object"
-            ? sanitizeMap(parsed.opponent.customDef, OPP_DEF_KEYS)
-            : null;
-        const customAtk =
-          parsed.opponent?.customAtk && typeof parsed.opponent.customAtk === "object"
-            ? sanitizeMap(parsed.opponent.customAtk, OPP_ATK_KEYS)
-            : null;
-        const defSource = sanitizeSource(data, parsed.opponent?.defSource, "defense", lib.defense, customDef !== null);
-        const atkSource = sanitizeSource(data, parsed.opponent?.atkSource, "offense", lib.offense, customAtk !== null);
-        const defPreset = findDefPreset(data, atkSource.kind === "builtin" ? atkSource.id : defaultDefPresetId);
-        const validMode = CALC_MODES.includes(parsed.mode) ? parsed.mode : "pve";
-        return {
-          version: 2,
-          mode: validMode,
-          myPathway: data.pathways.some((p) => p.id === parsed.myPathway) ? parsed.myPathway : "demoness",
-          dungeonId: data.dungeons.some((d) => d.id === parsed.dungeonId) ? parsed.dungeonId : defaultDungeonId,
-          myOffense: sanitizeMap(parsed.myOffense, ALL_OFFENSE_KEYS),
-          myDefense: sanitizeMap(parsed.myDefense, ALL_DEFENSE_KEYS),
-          myHeal: sanitizeMap(parsed.myHeal, ALL_HEAL_KEYS),
-          healOptions: sanitizeHealOptions(parsed.healOptions),
-          opponent: {
-            defSource,
-            defDivinity: sanitizeDivinity(parsed.opponent?.defDivinity),
-            customDef,
-            customDefNote: String(parsed.opponent?.customDefNote || "").trim().slice(0, 18),
-            atkSource,
-            atkDivinity: sanitizeDivinity(parsed.opponent?.atkDivinity),
-            atkPathwayId: data.pathways.some((p) => p.id === parsed.opponent?.atkPathwayId)
-              ? parsed.opponent.atkPathwayId
-              : defPreset.pathwayId || "demoness",
-            customAtk,
-            customAtkPathwayId: data.pathways.some((p) => p.id === parsed.opponent?.customAtkPathwayId)
-              ? parsed.opponent.customAtkPathwayId
-              : defPreset.pathwayId || "demoness",
-            customAtkNote: String(parsed.opponent?.customAtkNote || "").trim().slice(0, 18),
-          },
-          library: lib,
-          snapshotA: {
-            pve: sanitizeSnapshot(data, parsed.snapshotA?.pve, "pve"),
-            "pvp-offense": sanitizeSnapshot(data, parsed.snapshotA?.["pvp-offense"], "pvp-offense"),
-            "pvp-defense": sanitizeSnapshot(data, parsed.snapshotA?.["pvp-defense"], "pvp-defense"),
-          },
-          compareRef: sanitizeCompareRef(parsed.compareRef, lib),
-          importMeta: sanitizeImportMeta(parsed.importMeta),
-        };
+      try {
+        const parsed = JSON.parse(rawV2);
+        if (parsed && parsed.version === 2) {
+          const lib = sanitizeLibrary(data, parsed.library);
+          const customDef =
+            parsed.opponent?.customDef && typeof parsed.opponent.customDef === "object"
+              ? sanitizeMap(parsed.opponent.customDef, OPP_DEF_KEYS)
+              : null;
+          const customAtk =
+            parsed.opponent?.customAtk && typeof parsed.opponent.customAtk === "object"
+              ? sanitizeMap(parsed.opponent.customAtk, OPP_ATK_KEYS)
+              : null;
+          const defSource = sanitizeSource(data, parsed.opponent?.defSource, "defense", lib.defense, customDef !== null);
+          const atkSource = sanitizeSource(data, parsed.opponent?.atkSource, "offense", lib.offense, customAtk !== null);
+          const defPreset = findDefPreset(data, atkSource.kind === "builtin" ? atkSource.id : defaultDefPresetId);
+          const validMode = CALC_MODES.includes(parsed.mode) ? parsed.mode : "pve";
+          const rawDefBasedOn = parsed.opponent?.customDefBasedOn ?? defSource?.basedOn ?? null;
+          const rawAtkBasedOn = parsed.opponent?.customAtkBasedOn ?? atkSource?.basedOn ?? null;
+          const customDefBasedOn =
+            rawDefBasedOn && data.pvpOffensePresets.some((p) => p.id === String(rawDefBasedOn))
+              ? String(rawDefBasedOn)
+              : null;
+          const customAtkBasedOn =
+            rawAtkBasedOn && data.pvpDefensePresets.some((p) => p.id === String(rawAtkBasedOn))
+              ? String(rawAtkBasedOn)
+              : null;
+          return {
+            version: 2,
+            mode: validMode,
+            myPathway: data.pathways.some((p) => p.id === parsed.myPathway) ? parsed.myPathway : "demoness",
+            dungeonId: data.dungeons.some((d) => d.id === parsed.dungeonId) ? parsed.dungeonId : defaultDungeonId,
+            myOffense: sanitizeMap(parsed.myOffense, ALL_OFFENSE_KEYS),
+            myDefense: sanitizeMap(parsed.myDefense, ALL_DEFENSE_KEYS),
+            myHeal: sanitizeMap(parsed.myHeal, ALL_HEAL_KEYS),
+            healOptions: sanitizeHealOptions(parsed.healOptions),
+            opponent: {
+              defSource,
+              defDivinity: sanitizeDivinity(parsed.opponent?.defDivinity),
+              customDef,
+              customDefNote: String(parsed.opponent?.customDefNote || "").trim().slice(0, 18),
+              customDefBasedOn,
+              atkSource,
+              atkDivinity: sanitizeDivinity(parsed.opponent?.atkDivinity),
+              atkPathwayId: data.pathways.some((p) => p.id === parsed.opponent?.atkPathwayId)
+                ? parsed.opponent.atkPathwayId
+                : defPreset.pathwayId || "demoness",
+              customAtk,
+              customAtkPathwayId: data.pathways.some((p) => p.id === parsed.opponent?.customAtkPathwayId)
+                ? parsed.opponent.customAtkPathwayId
+                : defPreset.pathwayId || "demoness",
+              customAtkNote: String(parsed.opponent?.customAtkNote || "").trim().slice(0, 18),
+              customAtkBasedOn,
+            },
+            library: lib,
+            snapshotA: {
+              pve: sanitizeSnapshot(data, parsed.snapshotA?.pve, "pve"),
+              "pvp-offense": sanitizeSnapshot(data, parsed.snapshotA?.["pvp-offense"], "pvp-offense"),
+              "pvp-defense": sanitizeSnapshot(data, parsed.snapshotA?.["pvp-defense"], "pvp-defense"),
+              heal: sanitizeSnapshot(data, parsed.snapshotA?.heal, "heal"),
+            },
+            compareRef: sanitizeCompareRef(parsed.compareRef, lib),
+            importMeta: sanitizeImportMeta(parsed.importMeta),
+          };
+        }
+      } catch {
+        // Corrupted v2 payload falls through cleanly to v1 migration.
       }
     }
 
@@ -297,6 +328,7 @@ export function loadStoredState(data, storage = getDefaultStorage()) {
       pve: sanitizeSnapshot(data, v1.snapshotA?.pve, "pve"),
       "pvp-offense": sanitizeSnapshot(data, v1.snapshotA?.["pvp-offense"], "pvp-offense"),
       "pvp-defense": sanitizeSnapshot(data, v1.snapshotA?.["pvp-defense"], "pvp-defense"),
+      heal: null,
     };
 
     const offPreset = findOffPreset(data, v1.opponent?.offensePresetId || defaultOffPresetId);
@@ -304,6 +336,7 @@ export function loadStoredState(data, storage = getDefaultStorage()) {
     if (Object.keys(defOv).length > 0) {
       migrated.opponent.customDef = sanitizeMap({ ...offPreset.stats, ...defOv }, OPP_DEF_KEYS);
       migrated.opponent.defSource = { kind: "custom", basedOn: offPreset.id };
+      migrated.opponent.customDefBasedOn = offPreset.id;
       migrated.opponent.customDefNote = offPreset.label;
     } else {
       migrated.opponent.defSource = { kind: "builtin", id: offPreset.id };
@@ -319,6 +352,7 @@ export function loadStoredState(data, storage = getDefaultStorage()) {
     if (Object.keys(atkOv).length > 0) {
       migrated.opponent.customAtk = sanitizeMap({ ...defPreset.stats, ...atkOv }, OPP_ATK_KEYS);
       migrated.opponent.atkSource = { kind: "custom", basedOn: defPreset.id };
+      migrated.opponent.customAtkBasedOn = defPreset.id;
       migrated.opponent.customAtkNote = defPreset.label;
     } else {
       migrated.opponent.atkSource = { kind: "builtin", id: defPreset.id };
@@ -354,13 +388,15 @@ export function resolveOpponentDef(data, s) {
     }
   }
   if (src?.kind === "custom" && s.opponent.customDef !== null) {
-    const note = s.opponent.customDefNote;
+    const rawNote = String(s.opponent.customDefNote || "").trim();
+    const note = rawNote && rawNote !== "自定义对手" ? rawNote : "";
     return {
       kind: "custom",
-      basedOn: src.basedOn || null,
+      basedOn: src.basedOn || s.opponent.customDefBasedOn || null,
       stats: s.opponent.customDef,
       label: note ? `自定义对手（${note}）` : "自定义对手",
-      shortLabel: "自定义对手",
+      shortLabel: note || "自定义对手",
+      note,
       badge: "自定义",
     };
   }
@@ -406,14 +442,16 @@ export function resolveOpponentAtk(data, s) {
     }
   }
   if (src?.kind === "custom" && s.opponent.customAtk !== null) {
-    const note = s.opponent.customAtkNote;
+    const rawNote = String(s.opponent.customAtkNote || "").trim();
+    const note = rawNote && rawNote !== "自定义对手" ? rawNote : "";
     return {
       kind: "custom",
-      basedOn: src.basedOn || null,
+      basedOn: src.basedOn || s.opponent.customAtkBasedOn || null,
       stats: s.opponent.customAtk,
       pathwayId: s.opponent.customAtkPathwayId || "demoness",
       label: note ? `自定义对手（${note}）` : "自定义对手",
-      shortLabel: "自定义对手",
+      shortLabel: note || "自定义对手",
+      note,
       badge: "自定义",
     };
   }

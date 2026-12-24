@@ -39,18 +39,30 @@ export function renderCarryBannerInto(app, slotEl, slotName) {
   if (!slotEl) return;
   const { state, ui } = app;
   slotEl.replaceChildren();
-  const meta = state.importMeta[slotName];
+  const meta = state.importMeta?.[slotName];
   if (!meta || meta.reviewed) return;
-  const relKeys = relevantKeysForMode(state.mode);
+  const isOppSlot = slotName === "oppDef" || slotName === "oppAtk";
+  const relKeys =
+    slotName === "oppDef"
+      ? OPP_DEF_KEYS
+      : slotName === "oppAtk"
+        ? OPP_ATK_KEYS
+        : relevantKeysForMode(state.mode, {
+            healDirect: state.mode === "heal" && state.healOptions?.convert === false,
+          });
   const visibleCarry = meta.carryKeys.filter((k) => relKeys.includes(k));
   const crossSkipped =
-    meta.importMode !== state.mode ? meta.skippedKeys.filter((k) => relKeys.includes(k)) : [];
+    !isOppSlot && meta.importMode !== state.mode ? meta.skippedKeys.filter((k) => relKeys.includes(k)) : [];
   if (visibleCarry.length === 0 && crossSkipped.length === 0) return;
 
   const box = el("div", "calc-import-carry");
   const parts = [];
   if (visibleCarry.length > 0) {
-    parts.push(`以下项未在导入中找到，沿用旧值：${visibleCarry.map((k) => FIELD_LABELS[k] || k).join("、")}`);
+    parts.push(
+      isOppSlot
+        ? `以下对手项未在导入中找到，沿用当前模板或旧值：${visibleCarry.map((k) => FIELD_LABELS[k] || k).join("、")}`
+        : `以下项未在导入中找到，沿用旧值：${visibleCarry.map((k) => FIELD_LABELS[k] || k).join("、")}`,
+    );
   }
   if (crossSkipped.length > 0) {
     parts.push(
@@ -59,7 +71,7 @@ export function renderCarryBannerInto(app, slotEl, slotName) {
   }
   box.appendChild(el("span", "calc-import-carry__text", parts.join("；")));
   box.appendChild(mkBtn("calc-action-btn calc-action-btn--sm", "已核对", () => {
-    if (state.importMeta[slotName]) state.importMeta[slotName].reviewed = true;
+    if (state.importMeta?.[slotName]) state.importMeta[slotName].reviewed = true;
     app.persist();
     renderCarryBannerInto(app, slotEl, slotName);
     if (ui.activeTab === "ab") app.renderResultColumn();
@@ -76,10 +88,16 @@ export function applyUndoImport(app, targetKey) {
   if (targetKey === "myOffense" || targetKey === "myDefense") {
     state[targetKey] = clone(undo.prevPanel || {});
     state.importMeta[targetKey] = undo.prevImportMeta ? clone(undo.prevImportMeta) : null;
+    if (targetKey === "myOffense" && undo.prevPathway) {
+      state.myPathway = undo.prevPathway;
+    }
     if (undo.mirroredDivinityChanged) {
       const otherKey = targetKey === "myOffense" ? "myDefense" : "myOffense";
       if (undo.hadMirroredDivinity) state[otherKey].divinity = undo.prevMirroredDivinity;
       else delete state[otherKey].divinity;
+      if (Object.prototype.hasOwnProperty.call(undo, "prevOtherImportMeta")) {
+        state.importMeta[otherKey] = undo.prevOtherImportMeta ? clone(undo.prevOtherImportMeta) : null;
+      }
     }
   } else if (targetKey === "myHeal") {
     state.myHeal = clone(undo.prevPanel || {});
@@ -90,6 +108,10 @@ export function applyUndoImport(app, targetKey) {
       : { kind: "builtin", id: getDefaultOffPresetId(data) };
     state.opponent.customDef = undo.prevCustomDef ? clone(undo.prevCustomDef) : null;
     state.opponent.customDefNote = undo.prevCustomDefNote || "";
+    state.opponent.customDefBasedOn = undo.prevCustomDefBasedOn || null;
+    if (Object.prototype.hasOwnProperty.call(undo, "prevImportMeta")) {
+      state.importMeta.oppDef = undo.prevImportMeta ? clone(undo.prevImportMeta) : null;
+    }
   } else if (targetKey === "oppAtk") {
     state.opponent.atkSource = undo.prevSource
       ? clone(undo.prevSource)
@@ -97,8 +119,16 @@ export function applyUndoImport(app, targetKey) {
     state.opponent.customAtk = undo.prevCustomAtk ? clone(undo.prevCustomAtk) : null;
     state.opponent.customAtkNote = undo.prevCustomAtkNote || "";
     state.opponent.customAtkPathwayId = undo.prevCustomAtkPathwayId || "demoness";
+    if (undo.prevAtkPathwayId) state.opponent.atkPathwayId = undo.prevAtkPathwayId;
+    state.opponent.customAtkBasedOn = undo.prevCustomAtkBasedOn || null;
+    if (Object.prototype.hasOwnProperty.call(undo, "prevImportMeta")) {
+      state.importMeta.oppAtk = undo.prevImportMeta ? clone(undo.prevImportMeta) : null;
+    }
   }
-  ui.panelNotice = { tone: "ok", text: "已撤销上次导入，面板属性已恢复。" };
+  ui.panelNotice = {
+    tone: "ok",
+    text: undo.label ? `已撤销「${undo.label}」，面板已恢复。` : "已撤销上次操作，面板属性已恢复。",
+  };
   app.persist();
   app.renderToolbar();
   app.renderInputColumn();
@@ -107,7 +137,7 @@ export function applyUndoImport(app, targetKey) {
 
 export function renderPanelNoticeInto(app, slot, targetKey = app.ui.activePanelTargetKey) {
   if (!slot) return;
-  const { data, state, ui } = app;
+  const { data, state, dom, ui } = app;
   slot.replaceChildren();
   const makeNoticeBox = (cls, text, undoKey = null) => {
     const box = el("div", cls);
@@ -117,11 +147,16 @@ export function renderPanelNoticeInto(app, slot, targetKey = app.ui.activePanelT
     if (undoKey) {
       const actions = el("span", "calc-panel-notice__actions");
       if (ui.importUndoByTarget[undoKey]) {
-        actions.appendChild(mkBtn("calc-link-btn", "撤销导入", () => applyUndoImport(app, undoKey)));
+        actions.appendChild(mkBtn("calc-link-btn", "撤销", () => applyUndoImport(app, undoKey)));
       }
       const closeBtn = mkBtn("calc-notice-close", "×", () => {
         ui.panelNotice = null;
-        ui.importUndoByTarget[undoKey] = null;
+        if (ui.importUndoByTarget[undoKey]) {
+          ui.importUndoByTarget[undoKey].noticeDismissed = true;
+        }
+        if (dom.undoPanelBtn && dom.undoPanelBtn.isConnected) {
+          dom.undoPanelBtn.hidden = !ui.importUndoByTarget[undoKey];
+        }
         renderPanelNoticeInto(app, slot, targetKey);
       });
       closeBtn.setAttribute("aria-label", "关闭提示");
@@ -152,8 +187,8 @@ export function renderPanelNoticeInto(app, slot, targetKey = app.ui.activePanelT
     return;
   }
 
-  if (targetKey && ui.importUndoByTarget[targetKey]) {
-    slot.appendChild(makeNoticeBox("calc-panel-notice", "上次导入可撤销", targetKey));
+  if (targetKey && ui.importUndoByTarget[targetKey] && !ui.importUndoByTarget[targetKey].noticeDismissed) {
+    slot.appendChild(makeNoticeBox("calc-panel-notice", "上次操作可撤销", targetKey));
     return;
   }
 
@@ -163,7 +198,7 @@ export function renderPanelNoticeInto(app, slot, targetKey = app.ui.activePanelT
     if (!isOff && num(resolved.stats.atk, 0) <= 0) {
       slot.appendChild(makeNoticeBox("calc-panel-notice calc-panel-notice--warn", "对手攻击当前为 0，仅按技能段计算。"));
     } else if (resolved.kind === "custom") {
-      const note = isOff ? state.opponent.customDefNote : state.opponent.customAtkNote;
+      const note = resolved.note;
       slot.appendChild(
         makeNoticeBox(
           "calc-panel-notice",
@@ -233,8 +268,29 @@ function createFieldInput(app, def, valueObj, onChange, { fallbackValue = undefi
     if (!Number.isFinite(n)) return;
     const min = def.min !== undefined ? def.min : 0;
     const max = def.max !== undefined ? def.max : 9999999;
-    onChange(Math.min(max, Math.max(min, n)));
+    const clamped = def.step === "1" ? Math.round(Math.min(max, Math.max(min, n))) : Math.min(max, Math.max(min, n));
+    onChange(clamped);
   });
+
+  const syncClampedDom = () => {
+    const raw = input.value.trim();
+    if (raw === "") return;
+    const n = Number(raw);
+    if (!Number.isFinite(n)) {
+      const fallback = valueObj[def.key] !== undefined ? valueObj[def.key] : fallbackValue;
+      input.value = fmtInputVal(fallback);
+      return;
+    }
+    const min = def.min !== undefined ? def.min : 0;
+    const max = def.max !== undefined ? def.max : 9999999;
+    const clamped = def.step === "1" ? Math.round(Math.min(max, Math.max(min, n))) : Math.min(max, Math.max(min, n));
+    if (clamped !== n) {
+      input.value = String(clamped);
+      onChange(clamped);
+    }
+  };
+  input.addEventListener("change", syncClampedDom);
+  input.addEventListener("blur", syncClampedDom);
 
   if (isAtkTool) return { node: wrap, input };
   return wrap;
@@ -291,6 +347,11 @@ function makeAtkAvgBar(app, getAtkInput, onApplyAvg) {
     if (atkEl) atkEl.value = String(avg);
     ui.atkAvgOpen = false;
     bar.hidden = true;
+    if (ui.isSampleBannerVisible || ui.isUsingDefaultOffenseSample) {
+      ui.isSampleBannerVisible = false;
+      ui.isUsingDefaultOffenseSample = false;
+      app.renderBanners();
+    }
     onApplyAvg(avg);
   });
 
@@ -449,18 +510,50 @@ function buildPanelDrawer(app, { isOpp, panelKind, currentStats, currentPathwayI
       renderPanelNoticeInto(app, dom.panelNoticeSlot);
       return;
     }
+    const undoKey = expectSide === "defense" ? "oppDef" : "oppAtk";
+    if (!ui.isPreviewBannerVisible) {
+      if (expectSide === "defense") {
+        ui.importUndoByTarget.oppDef = {
+          prevSource: clone(state.opponent.defSource),
+          prevCustomDef: state.opponent.customDef ? clone(state.opponent.customDef) : null,
+          prevCustomDefNote: state.opponent.customDefNote,
+          prevCustomDefBasedOn: state.opponent.customDefBasedOn || null,
+          prevImportMeta: state.importMeta.oppDef ? clone(state.importMeta.oppDef) : null,
+          label: "导入队友链接",
+        };
+      } else {
+        ui.importUndoByTarget.oppAtk = {
+          prevSource: clone(state.opponent.atkSource),
+          prevCustomAtk: state.opponent.customAtk ? clone(state.opponent.customAtk) : null,
+          prevCustomAtkNote: state.opponent.customAtkNote,
+          prevCustomAtkPathwayId: state.opponent.customAtkPathwayId,
+          prevAtkPathwayId: state.opponent.atkPathwayId,
+          prevCustomAtkBasedOn: state.opponent.customAtkBasedOn || null,
+          prevImportMeta: state.importMeta.oppAtk ? clone(state.importMeta.oppAtk) : null,
+          label: "导入队友链接",
+        };
+      }
+    }
     if (expectSide === "defense") {
       state.opponent.customDef = parsed.stats;
       state.opponent.customDefNote = parsed.note;
+      state.opponent.customDefBasedOn = null;
       state.opponent.defSource = { kind: "custom" };
+      state.importMeta.oppDef = null;
     } else {
       state.opponent.customAtk = parsed.stats;
       state.opponent.customAtkPathwayId = parsed.pathwayId;
       state.opponent.customAtkNote = parsed.note;
+      state.opponent.customAtkBasedOn = null;
       state.opponent.atkSource = { kind: "custom" };
+      state.importMeta.oppAtk = null;
     }
     ui.panelDrawer = null;
-    ui.panelNotice = { tone: "ok", text: "已导入队友面板，可直接测算或点「存方案」留存。" };
+    ui.panelNotice = {
+      tone: "ok",
+      text: "已导入队友面板，可直接测算或点「存方案」留存。",
+      undoTargetKey: undoKey,
+    };
     app.persist();
     app.renderToolbar();
     app.renderInputColumn();
@@ -488,6 +581,7 @@ export function renderInputColumn(app) {
   dom.oppBadge = null;
   dom.panelNoticeSlot = null;
   dom.resetTplBtn = null;
+  dom.undoPanelBtn = null;
 
   const isPve = state.mode === "pve";
   const isPvpDefMode = state.mode === "pvp-defense";
@@ -602,6 +696,48 @@ export function renderInputColumn(app) {
     return btn;
   };
 
+  const recordMyUndo = (label) => {
+    if (ui.isPreviewBannerVisible) return;
+    const slotKey = isPvpDefMode ? "myDefense" : "myOffense";
+    ui.importUndoByTarget[slotKey] = {
+      prevPanel: clone(state[slotKey] || {}),
+      prevImportMeta: state.importMeta[slotKey] ? clone(state.importMeta[slotKey]) : null,
+      prevPathway: !isPvpDefMode ? state.myPathway : undefined,
+      label,
+    };
+  };
+
+  const recordOppUndo = (label) => {
+    if (ui.isPreviewBannerVisible) return;
+    if (isPvpDefMode) {
+      ui.importUndoByTarget.oppAtk = {
+        prevSource: clone(state.opponent.atkSource),
+        prevCustomAtk: state.opponent.customAtk ? clone(state.opponent.customAtk) : null,
+        prevCustomAtkNote: state.opponent.customAtkNote,
+        prevCustomAtkPathwayId: state.opponent.customAtkPathwayId,
+        prevAtkPathwayId: state.opponent.atkPathwayId,
+        prevCustomAtkBasedOn: state.opponent.customAtkBasedOn || null,
+        prevImportMeta: state.importMeta.oppAtk ? clone(state.importMeta.oppAtk) : null,
+        label,
+      };
+    } else {
+      ui.importUndoByTarget.oppDef = {
+        prevSource: clone(state.opponent.defSource),
+        prevCustomDef: state.opponent.customDef ? clone(state.opponent.customDef) : null,
+        prevCustomDefNote: state.opponent.customDefNote,
+        prevCustomDefBasedOn: state.opponent.customDefBasedOn || null,
+        prevImportMeta: state.importMeta.oppDef ? clone(state.importMeta.oppDef) : null,
+        label,
+      };
+    }
+  };
+
+  const undoPanelBtn = mkBtn("calc-action-btn calc-action-btn--sm", "撤销", () => {
+    applyUndoImport(app, targetKey);
+  });
+  undoPanelBtn.hidden = !ui.importUndoByTarget[targetKey];
+  dom.undoPanelBtn = undoPanelBtn;
+
   const bar = el("div", "calc-panel-bar");
   if (!isOpp) {
     const loadSel = el("select", "calc-select calc-select--sm");
@@ -643,24 +779,28 @@ export function renderInputColumn(app) {
       const v = loadSel.value;
       if (!v) return;
       if (v === "sample-def") {
+        recordMyUndo("载入防御示例");
         state.myDefense = clone(data.pvpDefenseSample);
-        ui.panelNotice = { tone: "ok", text: "已载入 PVP 70(41)级防御示例。" };
+        ui.panelNotice = { tone: "ok", text: "已载入 PVP 70(41)级防御示例。", undoTargetKey: targetKey };
       } else if (v === "sample-pve") {
+        recordMyUndo("载入 PVE 示例");
         state.myOffense = clone(data.pveSample);
-        ui.panelNotice = { tone: "ok", text: "已载入 PVE 150级示例。" };
+        ui.panelNotice = { tone: "ok", text: "已载入 PVE 150级示例。", undoTargetKey: targetKey };
       } else if (v === "sample-pvp") {
+        recordMyUndo("载入 PVP 示例");
         state.myOffense = clone(data.pvpOffenseSample || data.pveSample);
-        ui.panelNotice = { tone: "ok", text: "已载入 PVP 70(41)级示例。" };
+        ui.panelNotice = { tone: "ok", text: "已载入 PVP 70(41)级示例。", undoTargetKey: targetKey };
       } else if (v.startsWith("saved:")) {
         const item = libList.find((x) => x.id === v.slice(6));
         if (item) {
+          recordMyUndo(`载入方案「${item.name}」`);
           if (isPvpDefMode) {
             state.myDefense = clone(item.stats);
           } else {
             state.myOffense = clone(item.stats);
             if (item.pathwayId) state.myPathway = item.pathwayId;
           }
-          ui.panelNotice = { tone: "ok", text: `已载入方案：「${item.name}」。` };
+          ui.panelNotice = { tone: "ok", text: `已载入方案：「${item.name}」。`, undoTargetKey: targetKey };
         }
       }
       state.importMeta[isPvpDefMode ? "myDefense" : "myOffense"] = null;
@@ -677,12 +817,18 @@ export function renderInputColumn(app) {
       `calc-action-btn calc-action-btn--sm ${ui.panelDrawer === "save" ? "calc-action-btn--accent" : ""}`,
       "存方案",
       () => {
+        if (ui.isPreviewBannerVisible) return;
         ui.panelDrawer = ui.panelDrawer === "save" ? null : "save";
         app.renderInputColumn();
       },
     );
+    if (ui.isPreviewBannerVisible) {
+      saveToggle.disabled = true;
+      saveToggle.title = previewDisabledHint;
+    }
 
     const clearBtn = mkBtn("calc-action-btn calc-action-btn--sm", "清空", () => {
+      recordMyUndo(isPvpDefMode ? "清空防御面板" : "清空进攻面板");
       if (isPvpDefMode) {
         state.myDefense = {};
         state.importMeta.myDefense = null;
@@ -692,7 +838,11 @@ export function renderInputColumn(app) {
       }
       ui.isSampleBannerVisible = false;
       ui.isUsingDefaultOffenseSample = false;
-      ui.panelNotice = { tone: "ok", text: isPvpDefMode ? "已清空我的防御面板。" : "已清空我的进攻面板。" };
+      ui.panelNotice = {
+        tone: "ok",
+        text: isPvpDefMode ? "已清空我的防御面板。" : "已清空我的进攻面板。",
+        undoTargetKey: targetKey,
+      };
       app.persist();
       app.renderBanners();
       app.renderInputColumn();
@@ -700,7 +850,7 @@ export function renderInputColumn(app) {
     });
 
     const importPanelBtn = makeImportPanelBtn();
-    bar.append(loadSel, importPanelBtn, saveToggle, clearBtn);
+    bar.append(loadSel, importPanelBtn, saveToggle, clearBtn, undoPanelBtn);
   } else {
     const mirrorBtn = el(
       "button",
@@ -716,10 +866,13 @@ export function renderInputColumn(app) {
           renderPanelNoticeInto(app, dom.panelNoticeSlot);
           return;
         }
+        recordOppUndo("套用我的进攻");
         state.opponent.customAtk = copy;
         state.opponent.customAtkPathwayId = state.myPathway;
         state.opponent.customAtkNote = "我的进攻";
+        state.opponent.customAtkBasedOn = null;
         state.opponent.atkSource = { kind: "custom" };
+        state.importMeta.oppAtk = null;
       } else {
         const copy = sanitizeMap(state.myDefense, OPP_DEF_KEYS);
         if (Object.keys(copy).length === 0) {
@@ -727,14 +880,18 @@ export function renderInputColumn(app) {
           renderPanelNoticeInto(app, dom.panelNoticeSlot);
           return;
         }
+        recordOppUndo("套用我的防御");
         state.opponent.customDef = copy;
         state.opponent.customDefNote = "我的防御";
+        state.opponent.customDefBasedOn = null;
         state.opponent.defSource = { kind: "custom" };
+        state.importMeta.oppDef = null;
       }
       ui.panelDrawer = null;
       ui.panelNotice = {
         tone: "ok",
         text: isPvpDefMode ? "已拷贝「我的进攻」作镜像对手（后续可各自微调）。" : "已拷贝「我的防御」作镜像对手（后续可各自微调）。",
+        undoTargetKey: targetKey,
       };
       app.persist();
       app.renderToolbar();
@@ -746,30 +903,45 @@ export function renderInputColumn(app) {
       `calc-action-btn calc-action-btn--sm ${ui.panelDrawer === "import" ? "calc-action-btn--accent" : ""}`,
       "导入队友链接",
       () => {
+        if (ui.isPreviewBannerVisible) return;
         ui.panelDrawer = ui.panelDrawer === "import" ? null : "import";
         app.renderInputColumn();
       },
     );
+    if (ui.isPreviewBannerVisible) {
+      importToggle.disabled = true;
+      importToggle.title = previewDisabledHint;
+    }
 
     const saveToggle = mkBtn(
       `calc-action-btn calc-action-btn--sm ${ui.panelDrawer === "save" ? "calc-action-btn--accent" : ""}`,
       "存方案",
       () => {
+        if (ui.isPreviewBannerVisible) return;
         ui.panelDrawer = ui.panelDrawer === "save" ? null : "save";
         app.renderInputColumn();
       },
     );
+    if (ui.isPreviewBannerVisible) {
+      saveToggle.disabled = true;
+      saveToggle.title = previewDisabledHint;
+    }
 
     const resetTplBtn = mkBtn("calc-action-btn calc-action-btn--sm", "恢复模板", () => {
-      const baseId = isPvpDefMode ? state.opponent.atkSource?.basedOn : state.opponent.defSource?.basedOn;
+      const baseId = isPvpDefMode
+        ? state.opponent.atkSource?.basedOn || state.opponent.customAtkBasedOn
+        : state.opponent.defSource?.basedOn || state.opponent.customDefBasedOn;
+      recordOppUndo("恢复内置模板");
       if (isPvpDefMode) {
         const preset = findDefPreset(data, baseId);
         state.opponent.atkSource = { kind: "builtin", id: preset.id };
         state.opponent.atkPathwayId = preset.pathwayId || "demoness";
+        state.importMeta.oppAtk = null;
       } else {
         state.opponent.defSource = { kind: "builtin", id: findOffPreset(data, baseId).id };
+        state.importMeta.oppDef = null;
       }
-      ui.panelNotice = { tone: "ok", text: "已切回内置模板基准。" };
+      ui.panelNotice = { tone: "ok", text: "已切回内置模板基准。", undoTargetKey: targetKey };
       app.persist();
       app.renderToolbar();
       app.renderInputColumn();
@@ -779,18 +951,24 @@ export function renderInputColumn(app) {
     dom.resetTplBtn = resetTplBtn;
 
     const clearBtn = mkBtn("calc-action-btn calc-action-btn--sm", "清空", () => {
+      recordOppUndo(isPvpDefMode ? "清空对手攻击" : "清空对手防御");
       if (isPvpDefMode) {
         state.opponent.customAtk = {};
         state.opponent.customAtkNote = "已清空";
+        state.opponent.customAtkBasedOn = null;
         state.opponent.atkSource = { kind: "custom" };
+        state.importMeta.oppAtk = null;
       } else {
         state.opponent.customDef = {};
         state.opponent.customDefNote = "已清空";
+        state.opponent.customDefBasedOn = null;
         state.opponent.defSource = { kind: "custom" };
+        state.importMeta.oppDef = null;
       }
       ui.panelNotice = {
         tone: "ok",
         text: isPvpDefMode ? "已清空对手攻击面板（空格按 0 算）。" : "已清空对手防御面板（空格按 0 算）。",
+        undoTargetKey: targetKey,
       };
       app.persist();
       app.renderToolbar();
@@ -799,7 +977,7 @@ export function renderInputColumn(app) {
     });
 
     const importPanelBtn = makeImportPanelBtn();
-    bar.append(mirrorBtn, importPanelBtn, importToggle, saveToggle, resetTplBtn, clearBtn);
+    bar.append(mirrorBtn, importPanelBtn, importToggle, saveToggle, resetTplBtn, clearBtn, undoPanelBtn);
   }
   panel.appendChild(bar);
 
@@ -809,15 +987,13 @@ export function renderInputColumn(app) {
     panel.appendChild(pHint);
   }
 
-  if (ui.panelDrawer) {
+  if (ui.panelDrawer && !ui.isPreviewBannerVisible) {
     panel.appendChild(buildPanelDrawer(app, { isOpp, panelKind, currentStats, currentPathwayId }));
   }
 
   const carryBannerSlot = el("div", "calc-import-carry-slot");
   dom.carryBannerSlot = carryBannerSlot;
-  if (!isOpp) {
-    renderCarryBannerInto(app, carryBannerSlot, isPvpDefMode ? "myDefense" : "myOffense");
-  }
+  renderCarryBannerInto(app, carryBannerSlot, targetKey);
   panel.appendChild(carryBannerSlot);
 
   const noticeSlot = el("div", "calc-panel-notice-slot");
@@ -826,7 +1002,7 @@ export function renderInputColumn(app) {
   panel.appendChild(noticeSlot);
 
   const stripCarryKey = (slotName, k) => {
-    const m = state.importMeta[slotName];
+    const m = state.importMeta?.[slotName];
     if (!m || !Array.isArray(m.carryKeys)) return false;
     const idx = m.carryKeys.indexOf(k);
     if (idx < 0) return false;
@@ -862,19 +1038,27 @@ export function renderInputColumn(app) {
         state.opponent.customAtk = sanitizeMap(cur.stats, OPP_ATK_KEYS);
         state.opponent.customAtkPathwayId = cur.pathwayId;
         state.opponent.customAtkNote = cur.kind === "builtin" ? cur.shortLabel : cur.label;
+        state.opponent.customAtkBasedOn = cur.kind === "builtin" ? cur.id : null;
         state.opponent.atkSource = cur.kind === "builtin" ? { kind: "custom", basedOn: cur.id } : { kind: "custom" };
       }
       if (val === undefined) delete state.opponent.customAtk[key];
       else state.opponent.customAtk[key] = val;
+      if (stripCarryKey("oppAtk", key) && dom.carryBannerSlot) {
+        renderCarryBannerInto(app, dom.carryBannerSlot, "oppAtk");
+      }
     } else {
       if (state.opponent.defSource?.kind !== "custom" || state.opponent.customDef === null) {
         const cur = resolveOpponentDef(data, state);
         state.opponent.customDef = sanitizeMap(cur.stats, OPP_DEF_KEYS);
         state.opponent.customDefNote = cur.kind === "builtin" ? cur.shortLabel : cur.label;
+        state.opponent.customDefBasedOn = cur.kind === "builtin" ? cur.id : null;
         state.opponent.defSource = cur.kind === "builtin" ? { kind: "custom", basedOn: cur.id } : { kind: "custom" };
       }
       if (val === undefined) delete state.opponent.customDef[key];
       else state.opponent.customDef[key] = val;
+      if (stripCarryKey("oppDef", key) && dom.carryBannerSlot) {
+        renderCarryBannerInto(app, dom.carryBannerSlot, "oppDef");
+      }
     }
     app.syncTargetChrome();
     app.persist();

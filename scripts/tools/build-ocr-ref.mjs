@@ -202,7 +202,6 @@ function buildRefFromManifest(manifest, onlyImages = null) {
         }
         for (let i = 0; i < parts.length; i += 1) {
           const ch = row.tokens[i];
-          if (ch === "." || ch === "-") continue;
           const g = glyph(scan, cell, parts[i], 12, 16);
           addNum(ch, g);
         }

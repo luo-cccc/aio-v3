@@ -101,7 +101,7 @@ export function renderHomeDualMirrorPreview(branches, slotRule = "") {
             <dd class="mirror-pillar__val tabular-nums">${escapeHtml(branch.pvpHeadline || "")}</dd>
           </div>
           <div class="mirror-pillar">
-            <dt class="mirror-pillar__label">免装配镜像绞杀</dt>
+            <dt class="mirror-pillar__label">免装配镜阵</dt>
             <dd class="mirror-pillar__val tabular-nums">${escapeHtml(branch.mirrorRole || "")}</dd>
           </div>
         </dl>
@@ -290,7 +290,7 @@ export function renderDualPathwayGrimoire(branches) {
               ${
                 branch.mirrorRole
                   ? `<div class="branch-headline-row">
-                      <dt>镜像绞杀</dt>
+                      <dt>镜像绞杀 / 镜像袭杀</dt>
                       <dd class="tabular-nums">${escapeHtml(branch.mirrorRole)}</dd>
                     </div>`
                   : ""

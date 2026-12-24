@@ -28,7 +28,7 @@ export function renderCombosPage(siteModel, buildMeta) {
   const upcomingPatch = demoness?.mechanics?.upcomingPatch || null;
   const patchItems = asArray(upcomingPatch?.items);
   const demonessPatchBannerHtml = patchItems.length
-    ? `<div class="patch-banner" role="note">${iconUse("alert", "patch-banner__icon")}<p class="patch-banner__text"><strong>${escapeHtml(upcomingPatch.title)}</strong>：预计最晚 12月23日前调整灾厄分支与蛊惑 / 黑焰 / 痛苦鞭挞联动；现有魔女连招码对应现行版本，改版生效后实测更新。</p><a class="patch-banner__link" href="mechanics.html#upcoming-patch">查看 ${patchItems.length} 项预告 →</a></div>`
+    ? `<div class="patch-banner" role="note">${iconUse("alert", "patch-banner__icon")}<p class="patch-banner__text"><strong>${escapeHtml(upcomingPatch.title)}</strong>：12/23 灾厄分支与蛊惑 / 黑焰 / 痛苦鞭挞技改已正式实装，最新 5 套 12/24 远程魔女连招码已按新版机制更新。</p><a class="patch-banner__link" href="mechanics.html#upcoming-patch">查看 ${patchItems.length} 项实装改动 →</a></div>`
     : "";
 
   const spectatorBranches = asArray(spectator?.combos?.branches);

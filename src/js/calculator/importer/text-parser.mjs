@@ -15,19 +15,20 @@ export const INPUT_ALIASES = Object.freeze({
   "物理攻击": al("atk", "phys"), "物攻": al("atk", "phys"), "魔法攻击": al("atk", "magic"), "魔攻": al("atk", "magic"), "攻击": al("atk"),
   "物理破防": al("pd", "phys"), "魔法破防": al("pd", "magic"), "破防": al("pd"),
   "忽视物理防御": al("ignorePct", "phys"), "忽视魔法防御": al("ignorePct", "magic"), "忽视防御": al("ignorePct"),
-  "破甲": al("armorBreak"), "魔法穿刺": al("pen", "magic"), "物理穿刺": al("pen", "phys"), "穿刺": al("pen"), "穿透": al("pen"),
+  "破甲": al("armorBreak"), "魔法穿刺": al("pen", "magic"), "魔穿": al("pen", "magic"), "物理穿刺": al("pen", "phys"), "物穿": al("pen", "phys"), "穿刺": al("pen"), "穿透": al("pen"),
   "暴击伤害减免": al("critDmgRed"), "暴伤减免": al("critDmgRed"), "抗爆伤": al("critDmgRed"),
   "暴击伤害": al("critDmg"), "暴伤": al("critDmg"), "爆伤": al("critDmg"),
-  "抗暴击": al("antiCrit"), "抗暴": al("antiCrit"), "魔法暴击": al("crit", "magic"), "物理暴击": al("crit", "phys"), "暴击": al("crit"),
-  "技能增强": al("skEnh"), "技能强化": al("skEnh"), "伤害加深": al("deep"), "增伤": al("up"),
+  "抗暴击": al("antiCrit"), "暴击抵抗": al("antiCrit"), "抗暴": al("antiCrit"), "暴抗": al("antiCrit"),
+  "魔法暴击": al("crit", "magic"), "魔爆": al("crit", "magic"), "物理暴击": al("crit", "phys"), "物爆": al("crit", "phys"), "暴击": al("crit"),
+  "技能增强": al("skEnh"), "技能强化": al("skEnh"), "技强": al("skEnh"), "伤害加深": al("deep"), "全增伤": al("up"), "增伤": al("up"),
   "怪物专攻": al("monsterSpec"), "怪物压制": al("monsterSup"), "途径专攻": al("pathAtk"), "途径压制": al("pathSup"),
   "最终伤害增强": al("lastDmg"), "终伤增强": al("lastDmg"), "技能等级": al("skillLv"),
   "神性等级": al("divinity"), "神性": al("divinity"),
-  "物理防御": al("def", "phys"), "魔法防御": al("def", "magic"), "防御": al("def"), "护甲": al("armor"),
+  "物理防御": al("def", "phys"), "物防": al("def", "phys"), "魔法防御": al("def", "magic"), "魔防": al("def", "magic"), "防御": al("def"), "护甲": al("armor"),
   "技能抵挡": al("skResist"), "技抵": al("skResist"), "格挡": al("block"),
-  "伤害减免": al("dmgReduce"), "减伤": al("reduce"), "途径专防": al("pathDef"), "途径抵抗": al("pathResist"),
+  "伤害减免": al("dmgReduce"), "全减伤": al("reduce"), "减伤": al("reduce"), "途径专防": al("pathDef"), "途径抵抗": al("pathResist"),
   "最终伤害抵挡": al("lastResist"), "终伤抵挡": al("lastResist"),
-  "最大生命值": al("maxHp"), "生命值": al("maxHp"), "生命": al("maxHp"), "气血": al("maxHp"),
+  "最大生命值": al("maxHp"), "生命值": al("maxHp"), "生命": al("maxHp"), "气血": al("maxHp"), "血量": al("maxHp"),
   "治疗增强基础值": al("baseHealEnh"), "基础治疗增强": al("baseHealEnh"), "原始治疗增强": al("baseHealEnh"),
   "最终治疗增强": al("directHealEnh"), "治疗增强": al("directHealEnh"),
   "治疗增幅": al("healAmp"), "控制精准": al("ctrlAcc"), "控制命中": al("ctrlAcc"), "控制增强": al("ctrlEnh"),
@@ -40,9 +41,13 @@ const ALIAS_PAT = Object.keys(INPUT_ALIASES)
   .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   .join("|");
 const PAIR_RE_SRC = `(?:^|[^\\u4e00-\\u9fa5])(${ALIAS_PAT})[:：=]?(-?\\d+(?:\\.\\d+)?(?:[-/]\\d+(?:\\.\\d+)?)?%?)(?![\\d./])`;
-const DIV_PAREN_SRC = `(技能等级|(?:角色|人物|神性)?等级|神性)[:：=]?(\\d{1,3})\\((\\d{1,3})\\)级?`;
+const DIV_PAREN_SRC = `(?:(技能等级|(?:角色|人物|神性)?等级|神性)[:：=]?|(?<![\\d\\u4e00-\\u9fa5-]))(\\d{1,3})\\((\\d{1,3})\\)级?(?![\\d.%])`;
 const BARE_LV_SRC = `(?:^|[^\\u4e00-\\u9fa5])等级[:：=]?(\\d{1,3})(?![\\d.(])`;
-const RECV_HEAL_AMP_SRC = `(受到治疗增幅|受治疗增幅|受疗增幅)[:：=]?(-?\\d+(?:\\.\\d+)?%?)`;
+const RECV_HEAL_AMP_SRC = `(受到的治疗增幅|受到治疗增幅|受治疗增幅|受疗增幅)[:：=]?(-?\\d+(?:\\.\\d+)?%?)`;
+const OCR_DEC_PCT_KEYS = new Set([
+  "ignorePct", "deep", "up", "reduce", "dmgReduce", "healAmp",
+  "monsterSup", "pathSup", "pathResist", "critDmgRed", "targetRecvMod", "sceneHealMod",
+]);
 
 const normalizeText = (raw) =>
   String(raw ?? "")
@@ -67,13 +72,14 @@ export function buildImportMeta({
   prevPanel = {},
   importedKeys = [],
   skippedKeys = [],
+  healDirect = false,
   timestamp = Date.now(),
 } = {}) {
   const mode =
     importMode === "pvp-offense" || importMode === "pvp-defense" || importMode === "heal"
       ? importMode
       : "pve";
-  const rel = relevantKeysForMode(mode);
+  const rel = relevantKeysForMode(mode, { healDirect: mode === "heal" && Boolean(healDirect) });
   const relSet = new Set(rel);
   const imp = [...new Set((Array.isArray(importedKeys) ? importedKeys : []).filter((k) => relSet.has(k)))];
   const skip = [...new Set((Array.isArray(skippedKeys) ? skippedKeys : []).filter((k) => FIELD_SPECS[k]))];
@@ -202,19 +208,27 @@ export function interpretRows(rows, options = {}) {
     if (err) { warnings.push(err); skip(key, label, rawText, err); continue; }
     const missPct = Boolean(fs.pct && !m[2] && !row.suppressPctWarn);
     const critLow = key === "critDmg" && val < 100;
+    const ocrDotSuspect = Boolean(
+      om && !rawText.includes(".") && (
+        (OCR_DEC_PCT_KEYS.has(key) && Math.abs(val) > 100) ||
+        (key === "critDmg" && val > 300)
+      ),
+    );
     push(key, {
       ...base,
       value: val,
       rawText,
-      softWarn: missPct,
-      hardWarn: ocrWarn || critLow,
-      reason: critLow
-        ? "暴伤应填总倍率（如 164.2），低于 100 请核对"
-        : ocrWarn
-          ? "请核对识别结果"
-          : missPct
-            ? "缺少百分号，请核对单位"
-            : row.note || rawText,
+      softWarn: missPct && !ocrDotSuspect,
+      hardWarn: ocrWarn || critLow || ocrDotSuspect,
+      reason: ocrDotSuspect
+        ? "疑似漏识别小数点，请核对"
+        : critLow
+          ? "暴伤应填总倍率（如 164.2），低于 100 请核对"
+          : ocrWarn
+            ? "请核对识别结果"
+            : missPct
+              ? "缺少百分号，请核对单位"
+              : row.note || rawText,
     });
   }
 

@@ -187,10 +187,10 @@ export function renderCombatSectionPage(siteModel, buildMeta, mode) {
   const upcomingPatch = demoness?.mechanics?.upcomingPatch || null;
   const patchItems = asArray(upcomingPatch?.items);
   const patchBannerCopy = isGvg
-    ? `灾厄分支与痛苦鞭挞 / 蛊惑 ${patchItems.length} 项重调（预计最晚 12月23日前生效）；当前攻略保留现行实装版本，生效后复测更新。`
-    : "【疾病】将新增对怪疫病与溢出增伤被动，痛苦鞭挞与灾厄分支同步重调（预计最晚 12月23日前生效）；当前保留现行实装机制。";
+    ? "12/23 灾厄分支与痛苦鞭挞 / 蛊惑 / 镜像袭杀技改已正式实装，下方机制对照已同步最新数值。"
+    : "12/23【疾病】对怪被动「瘟疫肆虐」(+55%) 与痛苦鞭挞、灾厄分支技改已正式实装，下方机制对照已同步最新数值。";
   const patchBannerHtml = patchItems.length
-    ? `<div class="patch-banner" role="note">${icon("alert", "patch-banner__icon")}<p class="patch-banner__text"><strong>${escapeHtml(upcomingPatch.title)}</strong>：${escapeHtml(patchBannerCopy)}</p><a class="patch-banner__link" href="mechanics.html#upcoming-patch">查看完整 ${patchItems.length} 项预告 →</a></div>`
+    ? `<div class="patch-banner" role="note">${icon("alert", "patch-banner__icon")}<p class="patch-banner__text"><strong>${escapeHtml(upcomingPatch.title)}</strong>：${escapeHtml(patchBannerCopy)}</p><a class="patch-banner__link" href="mechanics.html#upcoming-patch">查看完整 ${patchItems.length} 项实装改动 →</a></div>`
     : "";
   const drawerOpenAttr = guides.length === 0 ? " open" : "";
 

@@ -50,7 +50,7 @@ export function renderMechanicsPage(siteModel, buildMeta) {
   const upcomingPatch = mechanics.upcomingPatch || null;
   const patchItems = asArray(upcomingPatch?.items);
   const patchNoticeHtml = patchItems.length
-    ? `<div class="pn-strip"><div class="container"><details class="pn" id="upcoming-patch"><summary class="pn-sum">${icon("alert", "pn-ic")}<span class="pn-txt"><strong>${escapeHtml(upcomingPatch.title)}</strong>（${escapeHtml(upcomingPatch.effectiveBy || "即将生效")}）：本页保留现行实装数据，点击查看 ${patchItems.length} 项改动。</span><span class="pn-tog"><span>展开</span>${icon("chevronDown", "pn-chev")}</span></summary><div class="pn-body"><ol class="pn-list">${patchItems.map((it) => `<li><b>${escapeHtml(it.scope || "")}</b><p>${escapeHtml(it.text || "")}</p></li>`).join("")}</ol>${upcomingPatch.note ? `<p class="pn-note">${escapeHtml(upcomingPatch.note)}</p>` : ""}</div></details></div></div>`
+    ? `<div class="pn-strip"><div class="container"><details class="pn" id="upcoming-patch"><summary class="pn-sum">${icon("alert", "pn-ic")}<span class="pn-txt"><strong>${escapeHtml(upcomingPatch.title)}</strong>（${escapeHtml(upcomingPatch.effectiveBy || "已实装")}）：本页已同步最新实装数值，点击查看 ${patchItems.length} 项改动明细。</span><span class="pn-tog"><span>展开</span>${icon("chevronDown", "pn-chev")}</span></summary><div class="pn-body"><ol class="pn-list">${patchItems.map((it) => `<li><b>${escapeHtml(it.scope || "")}</b><p>${escapeHtml(it.text || "")}</p></li>`).join("")}</ol>${upcomingPatch.note ? `<p class="pn-note">${escapeHtml(upcomingPatch.note)}</p>` : ""}</div></details></div></div>`
     : "";
   const showcases = asArray(activeClass.showcases);
 
@@ -126,7 +126,7 @@ export function renderMechanicsPage(siteModel, buildMeta) {
 <nav class="mechanics-subnav" aria-label="技能与机制速查导航">
   <div class="container mechanics-subnav__inner">
     <div class="mechanics-subnav__links">
-      ${patchItems.length ? `<a class="mechanics-subnav__link mechanics-subnav__link--amber" href="#upcoming-patch">12/23 调整预告</a>` : ""}
+      ${patchItems.length ? `<a class="mechanics-subnav__link mechanics-subnav__link--amber" href="#upcoming-patch">12/23 实装改动</a>` : ""}
       <a class="mechanics-subnav__link" href="#keyart-theater">官方主视觉</a>
       <a class="mechanics-subnav__link" href="#sequence-grimoire">序列与双天赋</a>
       <a class="mechanics-subnav__link" href="#clip-theater">实机演示</a>
@@ -189,12 +189,12 @@ ${patchNoticeHtml}
       <div class="lore-col">
         <dt class="lore-col__key">技能装配规则</dt>
         <dd class="lore-col__val tabular-nums">普通 8 选 4 · 特殊免装配</dd>
-        <dd class="lore-col__desc">普通技能仅可装配 4 个；暗刃、镜子替身与镜像绞杀等 8 项特殊技能无需装配即可固定使用。</dd>
+        <dd class="lore-col__desc">普通技能仅可装配 4 个；暗刃、镜子替身与镜像绞杀/镜像袭杀等 8 项特殊技能无需装配即可固定使用。</dd>
       </div>
       <div class="lore-col">
         <dt class="lore-col__key">对怪 / 对人核心倍率</dt>
         <dd class="lore-col__val tabular-nums">黑焰 409.4% / 鞭挞 547.5%</dd>
-        <dd class="lore-col__desc">近程黑焰对怪翻倍、对人回落 204.7%；远程痛苦鞭挞 ≥2 种减益达 547.5%，对人对怪一致。</dd>
+        <dd class="lore-col__desc">近程黑焰对怪翻倍、对人回落 204.7%；远程痛苦鞭挞固定 547.5%（基础 456.3%），镜像袭杀点蚀骨之丝达 150%。</dd>
       </div>
     </dl>
 

@@ -35,6 +35,7 @@ export function createImporterLoader({ importerHref = "", preloaded = null } = {
       script.addEventListener("load", () => {
         const api = getLoaded();
         if (!api) {
+          script.parentNode?.removeChild(script);
           pending = null;
           reject(new Error("面板导入模块初始化为空，请刷新页面后重试。"));
           return;
@@ -42,6 +43,7 @@ export function createImporterLoader({ importerHref = "", preloaded = null } = {
         resolve(api);
       });
       script.addEventListener("error", () => {
+        script.parentNode?.removeChild(script);
         pending = null;
         reject(new Error("面板导入模块加载失败，请检查网络或刷新重试。"));
       });

@@ -7,6 +7,27 @@ import { findPathway, resolveOpponentAtk } from "../state/store.mjs";
 import { targetOptionValue } from "./toolbar.mjs";
 import { el, fmtInt, fmtNum, formatDiffVal, formatSignedPctNum, mkBtn } from "./dom.mjs";
 
+export function snapshotTargetKey(data, state) {
+  const base = targetOptionValue(data, state);
+  if (state.mode === "pvp-offense") {
+    const isBuiltin = state.opponent.defSource?.kind !== "custom" && state.opponent.defSource?.kind !== "saved";
+    const divTag =
+      isBuiltin && state.opponent.defDivinity !== null && state.opponent.defDivinity !== undefined
+        ? String(state.opponent.defDivinity)
+        : "default";
+    return `${base}@${divTag}`;
+  }
+  if (state.mode === "pvp-defense") {
+    const isBuiltin = state.opponent.atkSource?.kind !== "custom" && state.opponent.atkSource?.kind !== "saved";
+    const divTag =
+      isBuiltin && state.opponent.atkDivinity !== null && state.opponent.atkDivinity !== undefined
+        ? String(state.opponent.atkDivinity)
+        : "default";
+    return `${base}@${divTag}@${resolveOpponentAtk(data, state).pathwayId}`;
+  }
+  return base;
+}
+
 export function getLibraryBaselineForMode(app, mode) {
   const { state } = app;
   const refId = state.compareRef[mode];
@@ -52,6 +73,8 @@ export function renderABCompare(app, res, ctx) {
 
   const btns = el("div", "calc-ab-actions");
   const baseSel = el("select", "calc-select calc-select--sm calc-ab-select");
+  baseSel.id = "calc-ab-base";
+  baseSel.name = "calc-ab-base";
   baseSel.setAttribute("aria-label", "选择对比基准");
   const snapOpt = el("option", "", snap ? "上次快照（记为换装前）" : "上次快照（未记录）");
   snapOpt.value = "snapshot";
@@ -79,7 +102,7 @@ export function renderABCompare(app, res, ctx) {
     state.snapshotA[state.mode] = {
       myPanel: clone(curPanel),
       pathwayId: isOff ? state.myPathway : resolveOpponentAtk(data, state).pathwayId,
-      targetId: targetOptionValue(data, state),
+      targetId: snapshotTargetKey(data, state),
       savedAt: Date.now(),
     };
     state.compareRef[state.mode] = null;
@@ -93,9 +116,17 @@ export function renderABCompare(app, res, ctx) {
 
   if (baseline) {
     const restoreBtn = mkBtn("btn-outline btn-outline--sm", "恢复换前属性", () => {
-      if (isOff) state.myOffense = clone(baseline.myPanel);
-      else state.myDefense = clone(baseline.myPanel);
-      if (baseline.kind === "snapshot") {
+      if (isOff) {
+        state.myOffense = clone(baseline.myPanel);
+        if (baseline.pathwayId && data.pathways.some((p) => p.id === baseline.pathwayId)) {
+          state.myPathway = baseline.pathwayId;
+        }
+      } else {
+        state.myDefense = clone(baseline.myPanel);
+      }
+      if (baseline.kind === "library") {
+        state.importMeta[slot] = null;
+      } else if (baseline.kind === "snapshot") {
         const meta = state.importMeta[slot];
         if (meta && meta.importTimestamp >= (baseline.savedAt || 0)) {
           state.importMeta[slot] = null;
@@ -105,6 +136,7 @@ export function renderABCompare(app, res, ctx) {
       ui.isSampleBannerVisible = false;
       app.persist();
       app.renderBanners();
+      app.renderToolbar();
       app.renderInputColumn();
       app.renderResultColumn();
     });
@@ -184,13 +216,20 @@ export function renderABCompare(app, res, ctx) {
     );
     cautions.push(box);
   }
-  if (baseline.kind === "snapshot" && baseline.targetId && baseline.targetId !== targetOptionValue(data, state)) {
+  const baseTargetId = baseline.targetId || "";
+  const targetChanged =
+    baseline.kind === "snapshot" &&
+    Boolean(baseTargetId) &&
+    (baseTargetId.includes("@")
+      ? baseTargetId !== snapshotTargetKey(data, state)
+      : baseTargetId !== targetOptionValue(data, state));
+  if (targetChanged) {
     const box = el("div", "calc-ab-caution calc-ab-caution--subtle");
     box.appendChild(
       el(
         "span",
         "calc-ab-caution__text",
-        "当前副本或对手与「记为换装前」时不同，下面拆解已统一按当前目标重新计算。",
+        "当前副本、对手或对手神性/途径与「记为换装前」时不同，下面拆解已统一按当前目标重新计算。",
       ),
     );
     cautions.push(box);
@@ -267,13 +306,30 @@ export function renderABCompare(app, res, ctx) {
 
   const maxAbs = Math.max(0.01, ...swap.parts.map((p) => Math.abs(p.contributionPct)));
   const list = el("div", "calc-attr-list");
+  const detailRows = [];
+
+  if (swap.parts.length > 0) {
+    const expandBtn = mkBtn("calc-link-btn", ui.abExpandAll ? "收起全部" : "展开全部", () => {
+      ui.abExpandAll = !ui.abExpandAll;
+      expandBtn.textContent = ui.abExpandAll ? "收起全部" : "展开全部";
+      detailRows.forEach((r) => {
+        r.open = ui.abExpandAll;
+      });
+    });
+    btns.appendChild(expandBtn);
+  }
+
   swap.parts.forEach((p) => {
     const row = el("details", "calc-attr-row");
+    row.open = Boolean(ui.abExpandAll);
+    detailRows.push(row);
     const sum = el("summary", "calc-attr-row__summary");
 
     const nameWrap = el("span", "calc-attr-row__name");
     const pLabel = p.key === "pathway" ? "途径倍率" : FIELD_LABELS[p.key] || p.key;
     nameWrap.appendChild(el("span", "calc-attr-row__label", pLabel));
+    const briefDiff = `${formatDiffVal(p.key, p.beforeVal)} → ${formatDiffVal(p.key, p.afterVal)}`;
+    nameWrap.appendChild(el("span", "calc-attr-tag calc-attr-tag--muted tabular-nums", briefDiff));
     if (p.isMeta) nameWrap.appendChild(el("span", "calc-attr-tag", "机制项"));
     if (p.isZeroImpact) nameWrap.appendChild(el("span", "calc-attr-tag calc-attr-tag--muted", "无影响"));
 

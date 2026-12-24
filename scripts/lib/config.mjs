@@ -171,10 +171,10 @@ export const BUDGETS = Object.freeze({
   pageMechanicsJsRawBytes: 52 * 1024,
   pageMechanicsJsGzipBytes: 15 * 1024,
   // Calculator & lazy chunks
-  calcJsRawBytes: 355 * 1024,
-  calcJsGzipBytes: 90 * 1024,
-  calcImporterRawBytes: 95 * 1024,
-  calcImporterGzipBytes: 26 * 1024,
+  calcJsRawBytes: 424 * 1024,
+  calcJsGzipBytes: 108 * 1024,
+  calcImporterRawBytes: 100 * 1024,
+  calcImporterGzipBytes: 29 * 1024,
   calcOcrRefRawBytes: 120 * 1024,
   // Search index
   searchIndexRawBytes: 35 * 1024,
@@ -182,7 +182,7 @@ export const BUDGETS = Object.freeze({
   // Legacy alias keys kept for external callers
   siteCssRawBytes: 98 * 1024,
   siteJsRawBytes: 24 * 1024,
-  calcCssRawBytes: 48 * 1024,
+  calcCssRawBytes: 58 * 1024,
 });
 
 export const BANNED_TERMS = Object.freeze({

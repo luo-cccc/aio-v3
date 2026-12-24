@@ -307,3 +307,82 @@ export function computeHealConversionRows(panel = {}, { saturation = 1, xmatAffi
   xmatRows.sort((a, b) => (b.actualGain - a.actualGain) || (b.flatGain - a.flatGain) || a.id.localeCompare(b.id));
   return { unitRows, xmatRows };
 }
+
+/**
+ * Group reverse-solve results by unit family (flat/integer vs percentage) so
+ * % values and integer points are never sorted on the same raw numeric scale.
+ */
+export function computeHealReverseGroups(
+  panel = {},
+  specs = [],
+  goalDeltaEnhanced = 100,
+  { saturation = 1, xmatAffixes = null, talent = false } = {},
+) {
+  const goal = Math.max(0, num(goalDeltaEnhanced, 0));
+  const sat = clamp(num(saturation, 1), 0.5, 1);
+  const rollSizeMap = new Map();
+  const pool = Array.isArray(xmatAffixes?.heal) ? xmatAffixes.heal : [];
+  for (const affix of pool) {
+    if (!affix || !affix.statKey || NON_ROLLABLE_HEAL_KEYS.has(affix.statKey)) continue;
+    const sz = num(affix.maxVal, 0) * sat;
+    if (sz <= 0) continue;
+    const prev = rollSizeMap.get(affix.statKey) || 0;
+    if (sz > prev) rollSizeMap.set(affix.statKey, sz);
+  }
+
+  const intRows = [];
+  const pctRows = [];
+  for (const spec of specs) {
+    const need = goal > 0 ? solveHealTarget(panel, spec.key, goal, { convert: true, talent }) : 0;
+    const singleRoll = !spec.isPct ? rollSizeMap.get(spec.key) || 0 : 0;
+    const rollsNeeded = need !== null && singleRoll > 0 ? need / singleRoll : null;
+    const item = { ...spec, need, singleRoll, rollsNeeded };
+    if (spec.isPct) pctRows.push(item);
+    else intRows.push(item);
+  }
+
+  const cmpInt = (a, b) => {
+    const aOk = a.need !== null;
+    const bOk = b.need !== null;
+    if (aOk !== bOk) return aOk ? -1 : 1;
+    if (Boolean(a.nonRollable) !== Boolean(b.nonRollable)) return a.nonRollable ? 1 : -1;
+    if (!aOk) return 0;
+    const aRoll = a.rollsNeeded !== null;
+    const bRoll = b.rollsNeeded !== null;
+    if (aRoll !== bRoll) return aRoll ? -1 : 1;
+    if (aRoll && bRoll) return a.rollsNeeded - b.rollsNeeded || a.need - b.need;
+    return a.need - b.need;
+  };
+  const cmpPct = (a, b) => {
+    const aOk = a.need !== null;
+    const bOk = b.need !== null;
+    if (aOk !== bOk) return aOk ? -1 : 1;
+    if (Boolean(a.nonRollable) !== Boolean(b.nonRollable)) return a.nonRollable ? 1 : -1;
+    if (!aOk) return 0;
+    return a.need - b.need;
+  };
+
+  intRows.sort(cmpInt);
+  pctRows.sort(cmpPct);
+  return { intRows, pctRows };
+}
+
+/**
+ * Lightweight A/B snapshot comparison for Spectator healing panels.
+ */
+export function compareHealPanels(beforePanel = {}, afterPanel = {}, { convert = true, talent = false } = {}) {
+  const before = evalHeal(beforePanel, { convert, talent });
+  const after = evalHeal(afterPanel, { convert, talent });
+  const deltaEnhanced = after.enhanced - before.enhanced;
+  const pctEnhanced = before.enhanced > 0 ? (deltaEnhanced / before.enhanced) * 100 : 0;
+  const deltaAdjusted = after.adjusted - before.adjusted;
+  const pctAdjusted = before.adjusted > 0 ? (deltaAdjusted / before.adjusted) * 100 : 0;
+  const skillDiffs = after.rows.map((row, idx) => {
+    const prev = before.rows[idx];
+    const diff = row.total - (prev ? prev.total : 0);
+    const pct = prev && prev.total > 0 ? (diff / prev.total) * 100 : 0;
+    return { id: row.id, name: row.name, beforeTotal: prev ? prev.total : 0, afterTotal: row.total, diff, pct };
+  });
+  const verdict = Math.abs(deltaAdjusted) < 0.5 ? "tie" : deltaAdjusted > 0 ? "gain" : "loss";
+  return { before, after, deltaEnhanced, pctEnhanced, deltaAdjusted, pctAdjusted, skillDiffs, verdict };
+}

@@ -1154,7 +1154,7 @@ export function buildLlmsFullTxt(siteModel, { siteUrl = DEFAULT_SITE_URL, buildD
       `- 概述：${branch.summary}`,
       `- PVE 特点：${branch.pveHeadline}`,
       `- PVP 特点：${branch.pvpHeadline}`,
-      `- 镜像绞杀分工：${branch.mirrorRole}`,
+      `- 镜像绞杀 / 镜像袭杀分工：${branch.mirrorRole}`,
       `- 核心驱动天赋「${branch.engine?.name || ""}」：${branch.engine?.desc || ""}`,
       "",
       "主干天赋：",

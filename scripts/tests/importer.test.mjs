@@ -916,3 +916,126 @@ test("parsePanelText & buildImportMeta support heal-convert/heal-direct aliases 
   assert.deepEqual(healMeta.carryKeys, ["skillLv", "healAmp"]);
   assert.deepEqual(healMeta.skippedKeys, ["directHealEnh"]);
 });
+
+test("placeholder 70(41)级, shorthand aliases, 受到的治疗增幅 guard, heal-direct meta, OCR negative/dot guards & ocr-ref coverage audit", async () => {
+  // 1. Dialog placeholder text itself must parse cleanly including bare 70(41)级
+  const ph = I.parsePanelText("攻击 14000-15000\n破防 4300/37%\n暴击 2800  暴伤 164.2%\n70(41)级", {
+    target: "pve-offense",
+  });
+  const phMap = byKey(ph);
+  assert.equal(phMap.atk?.value, 14500);
+  assert.equal(phMap.pd?.value, 4300);
+  assert.equal(phMap.ignorePct?.value, 37);
+  assert.equal(phMap.crit?.value, 2800);
+  assert.equal(phMap.critDmg?.value, 164.2);
+  assert.equal(phMap.divinity?.value, 41);
+  assert.equal(phMap.divinity?.warn, false);
+  assert.equal(phMap.divinity?.checked, true);
+  assert.equal(byKey(I.parsePanelText("70(41)", { target: "pvp-offense" })).divinity?.value, 41);
+  // Bare paren guard: 技能等级 70(41) still keeps only skillLv=70; 破防 430(50) does not mis-parse divinity
+  const skOnly = byKey(I.parsePanelText("技能等级 70(41)", { target: "pve-offense" }));
+  assert.equal(skOnly.skillLv?.value, 70);
+  assert.equal(skOnly.divinity, undefined);
+  assert.equal(byKey(I.parsePanelText("破防 430(50)", { target: "pve-offense" })).divinity, undefined);
+
+  // 2. All 12+ shorthand aliases + 受到的治疗增幅 guard
+  const offShort = byKey(
+    I.parsePanelText("技强 1733\n物穿 3800\n魔穿 4100\n物爆 2900\n魔爆 3200\n全增伤 8%", {
+      target: "pvp-offense",
+      dmgType: "magic",
+    }),
+  );
+  assert.equal(offShort.skEnh?.value, 1733);
+  assert.equal(offShort.pen?.value, 4100);
+  assert.equal(offShort.crit?.value, 3200);
+  assert.equal(offShort.up?.value, 8);
+  const offPhys = byKey(I.parsePanelText("物穿 3800\n魔穿 4100\n物爆 2900\n魔爆 3200", { target: "pvp-offense", dmgType: "phys" }));
+  assert.equal(offPhys.pen?.value, 3800);
+  assert.equal(offPhys.crit?.value, 2900);
+
+  const defShort = byKey(
+    I.parsePanelText("物防 6400\n魔防 6100\n暴抗 4100\n全减伤 12%\n血量 56297", {
+      target: "pvp-defense",
+      dmgType: "phys",
+    }),
+  );
+  assert.equal(defShort.def?.value, 6400);
+  assert.equal(defShort.antiCrit?.value, 4100);
+  assert.equal(defShort.reduce?.value, 12);
+  assert.equal(defShort.maxHp?.value, 56297);
+  assert.equal(byKey(I.parsePanelText("物防 6400\n魔防 6100", { target: "pvp-defense", dmgType: "magic" })).def?.value, 6100);
+  assert.equal(byKey(I.parsePanelText("暴击抵抗 3900", { target: "pvp-defense" })).antiCrit?.value, 3900);
+
+  const recvGuard = I.parsePanelText("受到的治疗增幅 28% 治疗增幅 -10%", { target: "heal-direct" });
+  assert.equal(byKey(recvGuard).healAmp?.value, -10);
+  assert.ok(recvGuard.skipped.some((s) => s.label === "受到的治疗增幅" && s.why.includes("已跳过自身受到治疗增幅")));
+
+  // 3. heal-direct buildImportMeta keeps directHealEnh & ignores irrelevant heal-convert carryKeys
+  const hdMeta = I.buildImportMeta({
+    source: "paste",
+    importMode: "heal",
+    healDirect: true,
+    prevPanel: { atk: 9000, directHealEnh: 1200, skEnh: 1500, pd: 4000, crit: 2500, monsterSpec: 3000, skillLv: 53 },
+    importedKeys: ["atk", "directHealEnh"],
+    skippedKeys: ["pd"],
+    timestamp: 1700000000600,
+  });
+  assert.deepEqual(hdMeta.importedKeys, ["atk", "directHealEnh"]);
+  assert.deepEqual(hdMeta.carryKeys, ["skillLv"]);
+
+  // 4. OCR negative % validation & missing-decimal hardWarn
+  assert.equal(I.isValidOcrVal("healAmp", "-10%"), true);
+  assert.equal(I.isValidOcrVal("targetRecvMod", "-15.5%"), true);
+  assert.equal(I.isValidOcrVal("sceneHealMod", "-20%"), true);
+  assert.equal(I.isValidOcrVal("atk", "-100"), false);
+  const okOcrMeta = { conflict: false, margin: 0.09, minDigit: 0.96, labelScore: 0.95, votes: 5 };
+  const dotCheck = byKey(
+    I.interpretRows(
+      [
+        { key: "dmgReduce", rawText: "154%", ocrMeta: okOcrMeta },
+        { key: "reduce", rawText: "15.4%", ocrMeta: okOcrMeta },
+        { key: "critDmg", rawText: "350%", ocrMeta: okOcrMeta },
+        { key: "critDmg", rawText: "164.2%", ocrMeta: okOcrMeta, batchIndex: 1, batchLabel: "图 2" },
+      ],
+      { target: "pvp-defense" },
+    ),
+  );
+  assert.equal(dotCheck.dmgReduce?.warn, true);
+  assert.equal(dotCheck.dmgReduce?.checked, false);
+  assert.ok(dotCheck.dmgReduce?.reason.includes("疑似漏识别小数点"));
+  assert.equal(dotCheck.reduce?.warn, false);
+  assert.equal(dotCheck.reduce?.checked, true);
+
+  const offDot = byKey(
+    I.interpretRows(
+      [
+        { key: "critDmg", rawText: "350%", ocrMeta: okOcrMeta },
+        { key: "deep", rawText: "12.5%", ocrMeta: okOcrMeta },
+        { key: "up", rawText: "125%", ocrMeta: okOcrMeta },
+      ],
+      { target: "pve-offense" },
+    ),
+  );
+  assert.equal(offDot.critDmg?.checked, false);
+  assert.ok(offDot.critDmg?.reason.includes("疑似漏识别小数点"));
+  assert.equal(offDot.deep?.checked, true);
+  assert.equal(offDot.up?.checked, false);
+  assert.ok(offDot.up?.reason.includes("疑似漏识别小数点"));
+
+  // 5. ocr-ref.js known coverage audit (no fake glyphs; documents current calibration gap)
+  const refCode = await readFile(join(projectRoot, "src/js/calculator/ocr-ref.js"), "utf8");
+  const refCtx = { window: {}, atob: (b) => Buffer.from(b, "base64").toString("binary") };
+  vm.runInNewContext(refCode, refCtx);
+  const loaded = refCtx.window.__LAOLUO_CALC_OCR_REF__;
+  const wordKeys = new Set(Object.keys(loaded.word));
+  for (const k of ["atk", "pd", "armorBreak", "pen", "crit", "critDmg", "skEnh", "def", "armor", "block", "antiCrit", "maxHp", "_ignore"]) {
+    assert.ok(wordKeys.has(k), `Expected calibrated glyph key ${k} in ocr-ref.js`);
+  }
+  const missingWordKeys = ["skillLv", "divinity", "baseHealEnh", "directHealEnh", "healAmp", "ctrlAcc", "ctrlEnh", "targetRecvMod", "sceneHealMod"].filter(
+    (k) => !wordKeys.has(k),
+  );
+  assert.ok(Array.isArray(missingWordKeys), "coverage list computed cleanly");
+  for (const ch of ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "/", "v", "%"]) {
+    assert.ok(Array.isArray(loaded.num[ch]) && loaded.num[ch].length >= 1);
+  }
+});

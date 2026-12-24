@@ -233,3 +233,131 @@ export function computeXmatRollGains({
   rows.sort((a, b) => (b.gainPct - a.gainPct) || (b.amount - a.amount) || a.id.localeCompare(b.id));
   return rows;
 }
+
+/**
+ * Verified S2 sealed artifacts for non-destructive trial simulation.
+ * star=1/2/3 maps to 3级/2级/1级; flat stats scale by (lv + 5) / 5 (lv = player level 1..70).
+ */
+const sScale = (lv) => (clamp(num(lv, 70), 1, 70) + 5) / 5;
+const sIdx = (star) => clamp(Math.round(num(star, 2)), 1, 3) - 1;
+const NOTARY_LAYERS = [40, 50, 60];
+
+export const SEALED_ARTIFACTS = Object.freeze([
+  Object.freeze({
+    id: "clover",
+    name: "幸运草（满 5 层）",
+    shortName: "幸运草",
+    slot: "攻击位",
+    sideHint: "offense",
+    tag: "暴击/技强",
+    caveat: "普攻与非解控技能叠满 5 层（结束 4 秒移速与体力恢复 -20%）",
+    stats({ lv, combatLv, star = 2 }) {
+      const s = sScale(lv ?? combatLv);
+      const st = sIdx(star);
+      const crit = Math.round((24 + 9 * st) * s * 5);
+      const skEnh = Math.round((5 + 1.5 * st) * s * 5 * 10) / 10;
+      return { offense: { crit, skEnh }, defense: {}, summary: `暴击 +${crit} · 技强 +${skEnh}` };
+    },
+  }),
+  Object.freeze({
+    id: "notary",
+    name: "公证书（满层）",
+    shortName: "公证书",
+    slot: "攻击位",
+    sideHint: "offense",
+    tag: "攻击/技强",
+    caveat: "按对应品阶满层常驻估算（3/2/1级为40/50/60层）；溢出消耗另享当次 +10% 增伤与治疗增幅",
+    stats({ lv, combatLv, star = 2 }) {
+      const s = sScale(lv ?? combatLv);
+      const layers = NOTARY_LAYERS[sIdx(star)];
+      const atk = Math.round(2.5 * s * layers);
+      const skEnh = Math.round(0.5 * s * layers * 10) / 10;
+      return { offense: { atk, skEnh }, defense: {}, summary: `${layers}层 攻+${atk} · 技强+${skEnh}` };
+    },
+  }),
+  Object.freeze({
+    id: "crimson-moon",
+    name: "深红月冕（双效）",
+    shortName: "深红月冕",
+    slot: "特化位",
+    sideHint: "both",
+    tag: "增伤/减伤",
+    caveat: "输出取腐蚀之爪（5s/10s CD）；承伤取满月诅咒（8 米内受击生效）",
+    stats({ star = 2 }) {
+      const st = sIdx(star);
+      const up = 10 + 4 * st;
+      const reduce = 12 + 4 * st;
+      return { offense: { up }, defense: { reduce }, summary: `增伤 +${up}% · 8m减伤 +${reduce}%` };
+    },
+  }),
+  Object.freeze({
+    id: "wallet",
+    name: "正义钱包（常驻+满防）",
+    shortName: "正义钱包",
+    slot: "防御位",
+    sideHint: "defense",
+    tag: "减伤/防御",
+    caveat: "减伤常驻；满额防御需受击累计伤害叠满（负面：移速 -10%、体力恢复 -25%）",
+    stats({ lv, combatLv, star = 2 }) {
+      const s = sScale(lv ?? combatLv);
+      const st = sIdx(star);
+      const reduce = 12 + 3 * st;
+      const def = Math.round((60 + 15 * st) * s);
+      return { offense: {}, defense: { reduce, def }, summary: `减伤 +${reduce}% · 满层防 +${def}` };
+    },
+  }),
+  Object.freeze({
+    id: "dusk-mask",
+    name: "黄昏面具（爆发期）",
+    shortName: "黄昏面具",
+    slot: "攻击位",
+    sideHint: "offense",
+    tag: "20s爆发",
+    caveat: "仅 20 秒爆发窗 / 60 秒 CD（不含攻速与 CD 返还；结束挂 -5% 攻与 -15% 移速虚弱）",
+    stats({ lv, combatLv, star = 2 }) {
+      const s = sScale(lv ?? combatLv);
+      const val = Math.round((120 + 30 * sIdx(star)) * s);
+      return { offense: { atk: val, crit: val }, defense: {}, summary: `攻击 +${val} · 暴击 +${val}` };
+    },
+  }),
+]);
+
+export function evalSealedLoadout({
+  side = "offense",
+  mode = "pve",
+  activeIds = [],
+  lv,
+  combatLv,
+  star = 2,
+  attacker = {},
+  defender = {},
+  pathwayMul = 1.05,
+  combatTable = [],
+  maxHp = 0,
+}) {
+  const isOff = side === "offense";
+  const resolvedMode = mode === "pvp" ? "pvp" : "pve";
+  const effLv = lv ?? combatLv ?? 70;
+  const baseExpected = evalCombat({ mode: resolvedMode, attacker, defender, pathwayMul, combatTable }).expected;
+  const set = new Set(Array.isArray(activeIds) ? activeIds : []);
+  const activeItems = [];
+  const bonuses = {};
+  for (const art of SEALED_ARTIFACTS) {
+    if (!set.has(art.id)) continue;
+    const calc = art.stats({ lv: effLv, star });
+    const part = isOff ? calc.offense : calc.defense;
+    activeItems.push({ ...art, bonus: part, summary: calc.summary });
+    for (const [k, v] of Object.entries(part)) {
+      if (Number.isFinite(v) && v !== 0) bonuses[k] = (bonuses[k] || 0) + v;
+    }
+  }
+  const nextAtk = isOff ? { ...attacker } : attacker;
+  const nextDef = isOff ? defender : { ...defender };
+  const tgt = isOff ? nextAtk : nextDef;
+  for (const [k, v] of Object.entries(bonuses)) tgt[k] = Math.max(0, num(tgt[k], 0) + v);
+  const nextExpected = evalCombat({ mode: resolvedMode, attacker: nextAtk, defender: nextDef, pathwayMul, combatTable }).expected;
+  const dmgDeltaPct = baseExpected > 0 ? (nextExpected / baseExpected - 1) * 100 : 0;
+  let gainPct = baseExpected > 0 && nextExpected > 0 ? (isOff ? nextExpected / baseExpected - 1 : baseExpected / nextExpected - 1) * 100 : 0;
+  void maxHp;
+  return { baseExpected, nextExpected, dmgDeltaPct, gainPct: Math.abs(gainPct) < 1e-12 ? 0 : gainPct, bonuses, activeItems };
+}

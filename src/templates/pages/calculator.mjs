@@ -58,7 +58,7 @@ export function renderCalculatorPage(siteModel, buildMeta) {
   <div class="container calc-instrument-hero__inner">
     <div class="calc-instrument-hero__main">
       <h1 class="calc-instrument-hero__title" id="calc-hero-title">S2 属性计算器</h1>
-      <p class="calc-instrument-hero__sub">打本、打架、扛伤与观众治疗换算一套算清——非凡物质洗词条哪个更赚、哪项已经溢出，填面板或双屏截图合并导入立出结果。</p>
+      <p class="calc-instrument-hero__sub">打本、打架、扛伤与观众治疗换算一套算清——非凡物质洗词条哪个更赚、哪项已经溢出，填面板或支持 Ctrl+V 贴截图 3 秒导入立出结果。</p>
     </div>
     <div class="calc-instrument-hero__meta">
       <span class="meta-tag meta-tag--crimson">
@@ -85,6 +85,8 @@ export function renderCalculatorPage(siteModel, buildMeta) {
         <ul>${dungeonListHtml}</ul>
         <h3>内置途径系数</h3>
         <ul>${pathwayListHtml}</ul>
+        <h3>观众治疗参考</h3>
+        <p>开启 JavaScript 后可切换「观众 · 治疗」模式，支持进攻属性换算 / 空想姿态直填治疗增强双口径、目标反推与 6 项核心治疗技能估算。也可先前往 <a href="combos.html#spectator-combos">观众一键连招码</a> 查看配招。</p>
         <p>你也可以先返回 <a href="gvg.html">魔女 GVG</a>、<a href="pve.html">魔女 PVE</a> 或 <a href="combos.html">一键连招码</a> 查看图文攻略。</p>
       </div>
     </noscript>

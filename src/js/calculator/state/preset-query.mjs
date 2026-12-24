@@ -138,7 +138,9 @@ export function captureViewSnapshot(state) {
     myPathway: state.myPathway,
     dungeonId: state.dungeonId,
     defSource: clone(state.opponent.defSource),
+    defDivinity: state.opponent.defDivinity ?? null,
     atkSource: clone(state.opponent.atkSource),
+    atkDivinity: state.opponent.atkDivinity ?? null,
     atkPathwayId: state.opponent.atkPathwayId,
     healConvert: state.healOptions?.convert !== false,
   };
@@ -156,14 +158,17 @@ export function applyPresetToState(baseState, preset, data, { isUsingDefaultOffe
       else if (preset.mode === "pvp-offense") next.myOffense = clone(data.pvpOffenseSample);
     }
   }
-  if (preset.pathway) next.myPathway = preset.pathway;
+  // Heal mode hides the pathway selector; never silently overwrite the player's combat pathway.
+  if (preset.pathway && targetMode !== "heal") next.myPathway = preset.pathway;
   if (preset.target) {
     if (targetMode === "pve") {
       next.dungeonId = preset.target;
     } else if (targetMode === "pvp-offense") {
       next.opponent.defSource = { kind: "builtin", id: preset.target };
+      next.opponent.defDivinity = null;
     } else if (targetMode === "pvp-defense") {
       next.opponent.atkSource = { kind: "builtin", id: preset.target };
+      next.opponent.atkDivinity = null;
       if (preset.targetPathwayId) next.opponent.atkPathwayId = preset.targetPathwayId;
     } else if (targetMode === "heal") {
       if (!next.healOptions || typeof next.healOptions !== "object") {
@@ -183,7 +188,13 @@ export function restoreViewSnapshot(currentState, viewSnapshot, data, { isUsingD
   next.myPathway = viewSnapshot.myPathway || next.myPathway;
   next.dungeonId = viewSnapshot.dungeonId || next.dungeonId;
   if (viewSnapshot.defSource) next.opponent.defSource = clone(viewSnapshot.defSource);
+  if (Object.prototype.hasOwnProperty.call(viewSnapshot, "defDivinity")) {
+    next.opponent.defDivinity = viewSnapshot.defDivinity;
+  }
   if (viewSnapshot.atkSource) next.opponent.atkSource = clone(viewSnapshot.atkSource);
+  if (Object.prototype.hasOwnProperty.call(viewSnapshot, "atkDivinity")) {
+    next.opponent.atkDivinity = viewSnapshot.atkDivinity;
+  }
   if (viewSnapshot.atkPathwayId) next.opponent.atkPathwayId = viewSnapshot.atkPathwayId;
   if (typeof viewSnapshot.healConvert === "boolean") {
     if (!next.healOptions || typeof next.healOptions !== "object") {
@@ -198,6 +209,39 @@ export function restoreViewSnapshot(currentState, viewSnapshot, data, { isUsingD
   return next;
 }
 
+function doesPresetChangeView(baseState, preset) {
+  if (!preset || !preset.hasViewPreset) return false;
+  const targetMode = preset.mode || baseState.mode;
+  if (preset.mode && preset.mode !== baseState.mode) return true;
+  if (preset.pathway && targetMode !== "heal" && preset.pathway !== baseState.myPathway) return true;
+  if (preset.target) {
+    if (targetMode === "pve") {
+      if (preset.target !== baseState.dungeonId) return true;
+    } else if (targetMode === "pvp-offense") {
+      if (
+        baseState.opponent.defSource?.kind !== "builtin" ||
+        baseState.opponent.defSource?.id !== preset.target ||
+        (baseState.opponent.defDivinity !== null && baseState.opponent.defDivinity !== undefined)
+      ) {
+        return true;
+      }
+    } else if (targetMode === "pvp-defense") {
+      if (
+        baseState.opponent.atkSource?.kind !== "builtin" ||
+        baseState.opponent.atkSource?.id !== preset.target ||
+        (preset.targetPathwayId && baseState.opponent.atkPathwayId !== preset.targetPathwayId) ||
+        (baseState.opponent.atkDivinity !== null && baseState.opponent.atkDivinity !== undefined)
+      ) {
+        return true;
+      }
+    } else if (targetMode === "heal") {
+      const wantConvert = preset.target !== "direct";
+      if ((baseState.healOptions?.convert !== false) !== wantConvert) return true;
+    }
+  }
+  return false;
+}
+
 export function resolveStartupState({ hash = "", search = "", storedState = null, data, guides = null }) {
   const sharedPreview = decodeShareHash(data, hash);
   if (sharedPreview) {
@@ -205,6 +249,7 @@ export function resolveStartupState({ hash = "", search = "", storedState = null
       source: "share",
       state: sharedPreview,
       savedBeforePreview: storedState ? clone(storedState) : createInitialState(data, { withSamples: true }),
+      hadStoredBeforePreview: Boolean(storedState),
       isPreviewBannerVisible: true,
       isSampleBannerVisible: false,
       isUsingDefaultOffenseSample: false,
@@ -221,18 +266,21 @@ export function resolveStartupState({ hash = "", search = "", storedState = null
 
   const preset = parsePresetQuery(search, data, { currentMode: baseState.mode, guides });
   if (preset.active) {
+    const viewChanged = doesPresetChangeView(baseState, preset);
+    const shouldActivateBanner = Boolean(preset.hasViewPreset && (preset.from || viewChanged));
     const previousView = captureViewSnapshot(baseState);
-    const nextState = preset.hasViewPreset
+    const nextState = shouldActivateBanner
       ? applyPresetToState(baseState, preset, data, { isUsingDefaultOffenseSample })
       : baseState;
     return {
-      source: preset.hasViewPreset ? "preset" : hasStored ? "stored" : "sample",
+      source: shouldActivateBanner ? "preset" : hasStored ? "stored" : "sample",
       state: nextState,
       savedBeforePreview: null,
+      hadStoredBeforePreview: hasStored,
       isPreviewBannerVisible: false,
       isSampleBannerVisible,
       isUsingDefaultOffenseSample,
-      activePreset: preset.hasViewPreset ? { query: preset, previousView, hasStoredStats: hasStored } : null,
+      activePreset: shouldActivateBanner ? { query: preset, previousView, hasStoredStats: hasStored } : null,
       openImport: preset.openImport,
       importTab: preset.importTab,
     };
@@ -242,6 +290,7 @@ export function resolveStartupState({ hash = "", search = "", storedState = null
     source: hasStored ? "stored" : "sample",
     state: baseState,
     savedBeforePreview: null,
+    hadStoredBeforePreview: hasStored,
     isPreviewBannerVisible: false,
     isSampleBannerVisible,
     isUsingDefaultOffenseSample,

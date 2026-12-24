@@ -35,4 +35,5 @@ export {
   matchLabel,
   readNumeric,
   readPanel,
+  isValidOcrVal,
 } from "./ocr-core.mjs";

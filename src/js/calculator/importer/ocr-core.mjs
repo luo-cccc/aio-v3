@@ -405,7 +405,7 @@ function collectRailLabels(tone, ref, cuts) {
   return out;
 }
 
-const isValidOcrVal = (k, t) =>
+export const isValidOcrVal = (k, t) =>
   k === "pd"
     ? /^\d{1,7}(?:\/\d+(?:\.\d+)?%?)?$/.test(t)
     : k === "maxHp"
@@ -413,7 +413,7 @@ const isValidOcrVal = (k, t) =>
       : k === "atk"
         ? /^\d{1,7}(?:-\d{1,7})?$/.test(t)
         : PCT_KEYS.has(k)
-          ? /^\d+(?:\.\d+)?%$/.test(t)
+          ? /^-?\d+(?:\.\d+)?%$/.test(t)
           : /^\d{1,8}$/.test(t);
 
 function readValueAdaptive(tone, label, allLabels, ref) {

@@ -7,8 +7,8 @@ import { clamp, formatProbTriplet, num } from "../engine/math.mjs";
 import { evalCombat, getSegmentShare } from "../engine/combat.mjs";
 import { buildStepBars, solveDeltaForOnePct } from "../engine/solver.mjs";
 import { buildHardThresholds } from "../engine/insights.mjs";
-import { PCT_KEYS, STEP_STATS_DEFENSE, STEP_STATS_OFFENSE } from "../state/schema.mjs";
-import { el, fmtDelta, fmtInt, fmtNum, fmtStepTick } from "./dom.mjs";
+import { PCT_KEYS, STEP_STATS_DEFENSE, STEP_STATS_OFFENSE, clone } from "../state/schema.mjs";
+import { bindTablistKeys, el, fmtDelta, fmtInt, fmtNum, fmtStepTick } from "./dom.mjs";
 
 export function renderProbsAndTiers(res, ctx) {
   const card = el("div", "calc-block");
@@ -335,12 +335,26 @@ export function buildDualSimView(app, res, ctx, simKey) {
     const trackWrap = el("div", "calc-slider-track-wrap");
     const input = document.createElement("input");
     input.type = "range";
+    input.id = `calc-sim-range-${cfg.key}`;
+    input.name = `sim-range-${cfg.key}`;
     input.className = "calc-range";
     input.min = String(cfg.min);
     input.max = String(cfg.max);
     input.step = String(cfg.step);
     input.value = String(clamp(getVal(), cfg.min, cfg.max));
     input.setAttribute("aria-label", `模拟调整${cfg.label}`);
+
+    const numIn = document.createElement("input");
+    numIn.type = "number";
+    numIn.id = `calc-sim-num-${cfg.key}`;
+    numIn.name = `sim-num-${cfg.key}`;
+    numIn.className = "calc-input calc-slider-num tabular-nums";
+    numIn.min = String(cfg.min);
+    numIn.max = String(cfg.max);
+    numIn.step = String(cfg.step);
+    numIn.inputMode = cfg.step < 1 ? "decimal" : "numeric";
+    numIn.value = String(Number(clamp(getVal(), cfg.min, cfg.max).toFixed(cfg.step < 1 ? 1 : 0)));
+    numIn.setAttribute("aria-label", `精确输入${cfg.label}`);
 
     const onDragStart = () => stage.classList.add("is-dragging");
     const onDragEnd = () => stage.classList.remove("is-dragging");
@@ -349,9 +363,27 @@ export function buildDualSimView(app, res, ctx, simKey) {
     input.addEventListener("pointercancel", onDragEnd);
     input.addEventListener("blur", onDragEnd);
     input.addEventListener("input", () => {
-      setVal(Number(input.value));
+      const v = Number(input.value);
+      setVal(v);
+      numIn.value = String(Number(v.toFixed(cfg.step < 1 ? 1 : 0)));
       sync();
     });
+    numIn.addEventListener("input", () => {
+      const raw = numIn.value.trim();
+      if (raw === "") return;
+      const v = Number(raw);
+      if (!Number.isFinite(v)) return;
+      const cl = clamp(v, cfg.min, cfg.max);
+      setVal(cl);
+      input.value = String(cl);
+      sync();
+    });
+    const clampNumBack = () => {
+      const v = clamp(getVal(), cfg.min, cfg.max);
+      numIn.value = String(Number(v.toFixed(cfg.step < 1 ? 1 : 0)));
+    };
+    numIn.addEventListener("change", clampNumBack);
+    numIn.addEventListener("blur", clampNumBack);
 
     trackWrap.appendChild(input);
     let markEl = null;
@@ -364,9 +396,10 @@ export function buildDualSimView(app, res, ctx, simKey) {
       markEl = el("span", "calc-slider-mark");
       trackWrap.appendChild(markEl);
     }
-
-    row.append(top, trackWrap);
-    return { row, input, valSpan, markEl, cfg };
+    const ctrlLine = el("div", "calc-slider-ctrl");
+    ctrlLine.append(trackWrap, numIn);
+    row.append(top, ctrlLine);
+    return { row, input, numIn, valSpan, markEl, cfg };
   };
 
   const sA = makeSlider(
@@ -393,6 +426,8 @@ export function buildDualSimView(app, res, ctx, simKey) {
       fn();
       sA.input.value = String(clamp(simA, cfgA.min, cfgA.max));
       sB.input.value = String(clamp(simB, cfgB.min, cfgB.max));
+      sA.numIn.value = String(Number(clamp(simA, cfgA.min, cfgA.max).toFixed(cfgA.step < 1 ? 1 : 0)));
+      sB.numIn.value = String(Number(clamp(simB, cfgB.min, cfgB.max).toFixed(cfgB.step < 1 ? 1 : 0)));
       sync();
     });
     actionsRow.appendChild(btn);
@@ -428,15 +463,37 @@ export function buildDualSimView(app, res, ctx, simKey) {
     simB = cfgB.cur;
     sA.input.value = String(clamp(simA, cfgA.min, cfgA.max));
     sB.input.value = String(clamp(simB, cfgB.min, cfgB.max));
+    sA.numIn.value = String(Number(clamp(simA, cfgA.min, cfgA.max).toFixed(cfgA.step < 1 ? 1 : 0)));
+    sB.numIn.value = String(Number(clamp(simB, cfgB.min, cfgB.max).toFixed(cfgB.step < 1 ? 1 : 0)));
     sync();
   });
 
   const applyBtn = el("button", "calc-action-btn calc-action-btn--accent", "用到我的面板");
   applyBtn.type = "button";
+  if (ui.isPreviewBannerVisible) {
+    applyBtn.disabled = true;
+    applyBtn.title = "预览分享面板中，点顶部保存或退出后可写入";
+  }
   applyBtn.addEventListener("click", () => {
+    if (ui.isPreviewBannerVisible) return;
+    const slot = isOff ? "myOffense" : "myDefense";
     const targetObj = isOff ? state.myOffense : state.myDefense;
+    ui.importUndoByTarget[slot] = {
+      prevPanel: clone(targetObj),
+      prevImportMeta: state.importMeta?.[slot] ? clone(state.importMeta[slot]) : null,
+    };
     targetObj[cfgA.key] = simA;
     targetObj[cfgB.key] = simB;
+    const meta = state.importMeta?.[slot];
+    if (meta && Array.isArray(meta.carryKeys)) {
+      meta.carryKeys = meta.carryKeys.filter((k) => k !== cfgA.key && k !== cfgB.key);
+      if (meta.carryKeys.length === 0) meta.reviewed = true;
+    }
+    ui.panelNotice = {
+      tone: "ok",
+      text: `已将模拟值（${cfgA.label} ${fmtNum(simA, 1)}${cfgA.unit}、${cfgB.label} ${fmtNum(simB, 1)}${cfgB.unit}）写入我的面板。`,
+      undoTargetKey: slot,
+    };
     ui.isSampleBannerVisible = false;
     ui.isUsingDefaultOffenseSample = false;
     app.persist();
@@ -605,6 +662,9 @@ export function buildStepsView(app, res, ctx) {
   const selWrap = el("label", "calc-inline-select");
   selWrap.appendChild(el("span", "calc-inline-select__label", "观察属性"));
   const sel = el("select", "calc-select");
+  sel.id = `calc-step-stat-${ctx.side}`;
+  sel.name = `step-stat-${ctx.side}`;
+  selWrap.htmlFor = sel.id;
   opts.forEach((o) => {
     const opt = el("option", "", o.unit ? `${o.label} (${o.unit})` : o.label);
     opt.value = o.key;
@@ -723,7 +783,10 @@ export function buildStepsView(app, res, ctx) {
 
   function updateStepReadout(idx) {
     const it = stepData.items[idx] || stepData.items[1];
-    colEls.forEach((c, i) => c.classList.toggle("is-selected", i === idx));
+    colEls.forEach((c, i) => {
+      c.classList.toggle("is-selected", i === idx);
+      c.setAttribute("aria-pressed", i === idx ? "true" : "false");
+    });
     if (it.index === 0) {
       readout.textContent = `当前${statLabel} ${fmtNum(it.val)}${PCT_KEYS.has(chosen) ? "%" : ""}，${isOff ? "预计单次伤害" : "预计单次承伤"} ${fmtInt(it.expected)}（基准线）。`;
       return;
@@ -750,6 +813,16 @@ export function buildStepsView(app, res, ctx) {
   stepData.items.forEach((it) => {
     const btn = el("button", "calc-step-col");
     btn.type = "button";
+    btn.setAttribute("aria-pressed", it.index === ui.selectedStepIdx ? "true" : "false");
+    const stepSummary =
+      it.index === 0
+        ? "当前基准"
+        : it.status === "capped"
+          ? `+${fmtDelta(chosen, it.delta)}，已封顶`
+          : it.status === "blind"
+            ? `+${fmtDelta(chosen, it.delta)}，未生效`
+            : `+${fmtDelta(chosen, it.delta)}，累计 +${it.cumPct.toFixed(1)}%`;
+    btn.setAttribute("aria-label", `${statLabel} ${stepSummary}`);
     const top = el(
       "span",
       `calc-vbar-top tabular-nums ${it.status === "gain" ? "is-ok" : it.status === "blind" ? "is-warn" : ""}`,
@@ -833,6 +906,8 @@ export function renderSimBlock(app, res, ctx) {
   );
 
   const switcher = el("div", "calc-mini-switch");
+  switcher.setAttribute("role", "tablist");
+  switcher.setAttribute("aria-label", "实时推演视图");
   const tabDefs = isOff
     ? [
         { id: "pair1", label: "破防 ↔ 忽视" },
@@ -845,9 +920,14 @@ export function renderSimBlock(app, res, ctx) {
         { id: "steps", label: "分档走势" },
       ];
   tabDefs.forEach((c) => {
+    const active = ui.activeSimTab === c.id;
     const btn = el("button", "calc-mini-btn", c.label);
     btn.type = "button";
-    if (ui.activeSimTab === c.id) btn.classList.add("is-active");
+    btn.id = `calc-sim-tab-${c.id}`;
+    btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+    btn.tabIndex = active ? 0 : -1;
+    if (active) btn.classList.add("is-active");
     btn.addEventListener("click", () => {
       if (ui.activeSimTab === c.id) return;
       ui.activeSimTab = c.id;
@@ -856,6 +936,7 @@ export function renderSimBlock(app, res, ctx) {
     });
     switcher.appendChild(btn);
   });
+  bindTablistKeys(switcher);
   head.append(titleWrap, switcher);
   card.appendChild(head);
 

@@ -9,6 +9,7 @@ import {
   ALL_OFFENSE_KEYS,
   OPP_ATK_KEYS,
   OPP_DEF_KEYS,
+  clone,
   sanitizeMap,
 } from "./schema.mjs";
 import {
@@ -52,7 +53,8 @@ export function encodeShareHash(data, s) {
     payload.t = oppDef.kind === "builtin" ? oppDef.id : "custom";
     if (oppDef.kind !== "builtin") {
       payload.o = sanitizeMap(oppDef.stats, OPP_DEF_KEYS);
-      payload.on = oppDef.shortLabel.slice(0, 18);
+      const note = oppDef.kind === "saved" ? oppDef.shortLabel : oppDef.note || "";
+      if (note && note !== "自定义对手") payload.on = note.slice(0, 18);
     } else if (oppDef.scaledDivinity !== null && oppDef.scaledDivinity !== undefined) {
       payload.od = oppDef.scaledDivinity;
     }
@@ -62,7 +64,8 @@ export function encodeShareHash(data, s) {
     payload.op = oppAtk.pathwayId;
     if (oppAtk.kind !== "builtin") {
       payload.o = sanitizeMap(oppAtk.stats, OPP_ATK_KEYS);
-      payload.on = oppAtk.shortLabel.slice(0, 18);
+      const note = oppAtk.kind === "saved" ? oppAtk.shortLabel : oppAtk.note || "";
+      if (note && note !== "自定义对手") payload.on = note.slice(0, 18);
     } else if (oppAtk.scaledDivinity !== null && oppAtk.scaledDivinity !== undefined) {
       payload.od = oppAtk.scaledDivinity;
     }
@@ -94,6 +97,7 @@ export function decodeSharePayload(data, rawText) {
     const mode = (isV2 ? modeMap : modeMap.slice(0, 3))[parsed.m] || "pve";
 
     if (isV2) {
+      const rawOn = String(parsed.on || "").trim().slice(0, 18);
       return {
         version: 2,
         mode,
@@ -106,13 +110,13 @@ export function decodeSharePayload(data, rawText) {
           talent: Boolean(parsed.ho?.t),
         },
         targetId: parsed.t ? String(parsed.t) : "",
-        oppPathwayId: data.pathways.some((p) => p.id === parsed.op) ? parsed.op : "demoness",
+        oppPathwayId: data.pathways.some((p) => p.id === parsed.op) ? parsed.op : "",
         oppDivinity: sanitizeDivinity(parsed.od),
         customOppStats:
           parsed.o && typeof parsed.o === "object"
             ? sanitizeMap(parsed.o, mode === "pvp-defense" ? OPP_ATK_KEYS : OPP_DEF_KEYS)
             : null,
-        customOppName: String(parsed.on || "").trim().slice(0, 18),
+        customOppName: rawOn === "自定义对手" ? "" : rawOn,
       };
     }
 
@@ -172,10 +176,11 @@ export function decodeShareHash(data, hash) {
       }
     }
   } else if (payload.mode === "pvp-defense") {
-    next.opponent.atkPathwayId = payload.oppPathwayId;
     if (payload.customOppStats) {
+      const oppPw = payload.oppPathwayId || "demoness";
+      next.opponent.atkPathwayId = oppPw;
       next.opponent.customAtk = payload.customOppStats;
-      next.opponent.customAtkPathwayId = payload.oppPathwayId;
+      next.opponent.customAtkPathwayId = oppPw;
       next.opponent.customAtkNote = payload.customOppName || "分享对手";
       next.opponent.atkSource = { kind: "custom" };
     } else {
@@ -187,6 +192,64 @@ export function decodeShareHash(data, hash) {
       }
     }
   }
+  return next;
+}
+
+/**
+ * Safely merge a previewed share state into the user's saved state:
+ * updates ONLY the previewed mode's active panel/target while preserving 100%
+ * of the user's panel library, A/B snapshots, compareRef, importMeta, and other modes.
+ */
+export function mergePreviewIntoSavedState(savedState, previewState, data) {
+  const next = savedState ? clone(savedState) : createInitialState(data, { withSamples: false });
+  if (!previewState || typeof previewState !== "object") return next;
+
+  const mode = previewState.mode || "pve";
+  next.mode = mode;
+
+  if (mode === "pve") {
+    next.myPathway = previewState.myPathway || next.myPathway;
+    next.dungeonId = previewState.dungeonId || next.dungeonId;
+    next.myOffense = clone(previewState.myOffense || {});
+    if (next.importMeta) next.importMeta.myOffense = null;
+  } else if (mode === "pvp-offense") {
+    next.myPathway = previewState.myPathway || next.myPathway;
+    next.myOffense = clone(previewState.myOffense || {});
+    if (next.importMeta) next.importMeta.myOffense = null;
+    const pOpp = previewState.opponent || {};
+    if (pOpp.defSource?.kind === "custom" && pOpp.customDef) {
+      next.opponent.customDef = clone(pOpp.customDef);
+      next.opponent.customDefNote = pOpp.customDefNote || "分享对手";
+      next.opponent.customDefBasedOn = null;
+      next.opponent.defSource = { kind: "custom" };
+      if (next.importMeta) next.importMeta.oppDef = null;
+    } else if (pOpp.defSource?.kind === "builtin") {
+      next.opponent.defSource = clone(pOpp.defSource);
+      next.opponent.defDivinity = pOpp.defDivinity ?? null;
+    }
+  } else if (mode === "pvp-defense") {
+    next.myDefense = clone(previewState.myDefense || {});
+    if (next.importMeta) next.importMeta.myDefense = null;
+    const pOpp = previewState.opponent || {};
+    if (pOpp.atkSource?.kind === "custom" && pOpp.customAtk) {
+      next.opponent.customAtk = clone(pOpp.customAtk);
+      next.opponent.customAtkPathwayId = pOpp.customAtkPathwayId || "demoness";
+      next.opponent.customAtkNote = pOpp.customAtkNote || "分享对手";
+      next.opponent.customAtkBasedOn = null;
+      next.opponent.atkPathwayId = pOpp.atkPathwayId || next.opponent.customAtkPathwayId;
+      next.opponent.atkSource = { kind: "custom" };
+      if (next.importMeta) next.importMeta.oppAtk = null;
+    } else if (pOpp.atkSource?.kind === "builtin") {
+      next.opponent.atkSource = clone(pOpp.atkSource);
+      next.opponent.atkDivinity = pOpp.atkDivinity ?? null;
+      next.opponent.atkPathwayId = pOpp.atkPathwayId || next.opponent.atkPathwayId;
+    }
+  } else if (mode === "heal") {
+    next.myHeal = clone(previewState.myHeal || {});
+    next.healOptions = clone(previewState.healOptions || { convert: true, talent: false });
+    if (next.importMeta) next.importMeta.myHeal = null;
+  }
+
   return next;
 }
 

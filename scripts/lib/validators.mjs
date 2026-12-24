@@ -781,6 +781,8 @@ export function validateBudgets({ pages, bundle, assets }) {
     if (!file?.relPath || typeof file.content !== "string") continue;
     if (file.relPath.startsWith("static/page-compat.") && file.relPath.endsWith(".css")) {
       checkRaw(file.relPath, file.content, BUDGETS.compatCssRawBytes);
+    } else if (file.relPath.startsWith("static/page-calculator.") && file.relPath.endsWith(".css")) {
+      checkRaw(file.relPath, file.content, BUDGETS.calcCssRawBytes);
     } else if (file.relPath.startsWith("static/page-") && file.relPath.endsWith(".css")) {
       checkRaw(file.relPath, file.content, BUDGETS.pageCssRawBytes);
     } else if (file.relPath.startsWith("static/page-home.") && file.relPath.endsWith(".js")) {
@@ -801,7 +803,7 @@ export function validateBudgets({ pages, bundle, assets }) {
   }
 
   checkRaw(bundle.searchJsFile || "search.js", bundle.searchJsContent, BUDGETS.searchJsRawBytes);
-  checkRaw(bundle.calcCssFile || "page-calculator.css", bundle.calcCssContent, BUDGETS.pageCssRawBytes);
+  checkRaw(bundle.calcCssFile || "page-calculator.css", bundle.calcCssContent, BUDGETS.calcCssRawBytes);
   checkRaw(bundle.calcJsFile || "calculator.js", bundle.calcJsContent, BUDGETS.calcJsRawBytes);
   checkGzip(bundle.calcJsFile || "calculator.js", bundle.calcJsContent, BUDGETS.calcJsGzipBytes);
   checkRaw(bundle.calcImporterFile || "calc-importer.js", bundle.calcImporterContent, BUDGETS.calcImporterRawBytes);

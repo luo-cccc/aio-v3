@@ -133,18 +133,22 @@ export const ALL_DEFENSE_KEYS = Object.freeze([
   "divinity",
 ]);
 
+export const HEAL_DIRECT_KEYS = PANEL_TARGETS["heal-direct"].keys;
+
 export const ALL_HEAL_KEYS = Object.freeze([
   ...new Set([...PANEL_TARGETS["heal-convert"].keys, ...PANEL_TARGETS["heal-direct"].keys]),
 ]);
 
-export function relevantKeysForMode(mode) {
+export function relevantKeysForMode(mode, { healDirect = false } = {}) {
   const id =
     mode === "pve"
       ? "pve-offense"
       : mode === "pvp-offense" || mode === "pvp-defense"
         ? mode
         : mode === "heal"
-          ? "heal-convert"
+          ? healDirect
+            ? "heal-direct"
+            : "heal-convert"
           : "";
   return id ? PANEL_TARGETS[id].keys.slice() : [];
 }

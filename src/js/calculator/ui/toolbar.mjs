@@ -3,7 +3,12 @@
    Zero innerHTML.
    ========================================================================== */
 
-import { OPP_ATK_KEYS, clone, sanitizeMap } from "../state/schema.mjs";
+import { num } from "../engine/math.mjs";
+import { evalCombat } from "../engine/combat.mjs";
+import { computeHealConversionRows, evalHeal } from "../engine/heal.mjs";
+import { buildDiagnostics } from "../engine/insights.mjs";
+import { computeXmatRollGains } from "../engine/scaling.mjs";
+import { MODE_LABELS, OPP_ATK_KEYS, clone, sanitizeMap } from "../state/schema.mjs";
 import {
   findDefPreset,
   getDefaultDefPresetId,
@@ -12,7 +17,110 @@ import {
   resolveOpponentDef,
 } from "../state/store.mjs";
 import { encodeShareHash } from "../state/codec.mjs";
-import { bindTablistKeys, el, fallbackCopy } from "./dom.mjs";
+import { bindTablistKeys, el, fallbackCopy, fmtInt, fmtNum } from "./dom.mjs";
+
+export function buildDiagnosticSummaryText(app) {
+  const { data, state, ui } = app;
+  const baseHref =
+    typeof window !== "undefined" && window.location?.href
+      ? window.location.href.split(/[?#]/)[0]
+      : "calculator.html";
+  const shareUrl = `${baseHref}${encodeShareHash(data, state)}`;
+  const sat = ui?.xmatSat || 1;
+  const satPct = Math.round(sat * 100);
+
+  if (state.mode === "heal") {
+    const panel = state.myHeal || {};
+    const isConvert = state.healOptions?.convert !== false;
+    const talent = Boolean(state.healOptions?.talent);
+    const res = evalHeal(panel, { convert: isConvert, talent });
+    const hasCore = isConvert
+      ? num(panel.atk, 0) > 0 || num(panel.baseHealEnh, 0) > 0 || res.enhanced > 0
+      : num(panel.atk, 0) > 0 || num(panel.directHealEnh, 0) > 0;
+    if (!hasCore) return null;
+
+    const lines = [
+      `【S2 计算器体检】观众 · 治疗（${isConvert ? "进攻属性换算" : "直填治疗增强"}${talent ? " · 疗愈天赋+10%" : ""}）`,
+      `最终治疗增强 ${fmtNum(res.enhanced, 1)}｜单次基准治疗 ${fmtInt(res.adjusted)}｜意识操纵7跳 ${fmtInt(res.rows[0].total)}`,
+    ];
+    if (isConvert) {
+      const { xmatRows } = computeHealConversionRows(panel, {
+        saturation: sat,
+        xmatAffixes: data.xmatAffixes || null,
+        talent,
+      });
+      const top2 = xmatRows.filter((r) => r.actualGain > 0.01).slice(0, 2);
+      if (top2.length > 0) {
+        lines.push(
+          `单条词条优先（${satPct}%档）：${top2.map((r) => `${r.label}(+${fmtNum(r.actualGain, 1)})`).join(" > ")}`,
+        );
+      }
+    }
+    lines.push(`面板链接：${shareUrl}`);
+    return lines.join("\n");
+  }
+
+  const ctx = app.buildCombatInputs(state);
+  const ready =
+    ctx.side === "offense"
+      ? num(ctx.attacker.atk, 0) > 0
+      : num(ctx.defender.def, 0) > 0 || num(ctx.defender.armor, 0) > 0 || num(ctx.maxHp, 0) > 0;
+  if (!ready) return null;
+
+  const res = evalCombat({
+    mode: ctx.mode,
+    attacker: ctx.attacker,
+    defender: ctx.defender,
+    pathwayMul: ctx.pathwayMul,
+    combatTable: data.combat,
+  });
+  const diags = buildDiagnostics({
+    side: ctx.side,
+    mode: ctx.mode,
+    state: res,
+    attacker: ctx.attacker,
+    defender: ctx.defender,
+    pathwayMul: ctx.pathwayMul,
+    combatTable: data.combat,
+    maxHp: ctx.maxHp,
+  });
+  const xmatRows = computeXmatRollGains({
+    side: ctx.side,
+    mode: ctx.mode,
+    saturation: sat,
+    attacker: ctx.attacker,
+    defender: ctx.defender,
+    pathwayMul: ctx.pathwayMul,
+    combatTable: data.combat,
+    maxHp: ctx.maxHp,
+    xmatAffixes: data.xmatAffixes || null,
+  });
+
+  const pwText = ctx.side === "defense" ? `对手${ctx.pathway.name}` : ctx.pathway.name;
+  const lines = [`【S2 计算器体检】${MODE_LABELS[state.mode]}｜${ctx.targetLabel}｜${pwText}`];
+  if (ctx.side === "offense") {
+    lines.push(
+      `期望伤害 ${fmtInt(res.expected)}（平 ${fmtInt(res.dNorm)} / 暴 ${fmtInt(res.dCrit)} / 挡 ${fmtInt(res.dBlock)}）｜暴击 ${(res.r * 100).toFixed(1)}% · 防格挡 ${(res.p * 100).toFixed(1)}%`,
+    );
+  } else {
+    const hitsTxt = ctx.maxHp > 0 && res.expected > 0 ? `（约扛 ${(ctx.maxHp / res.expected).toFixed(1)} 下）` : "";
+    lines.push(
+      `单次承伤 ${fmtInt(res.expected)}${hitsTxt}｜防御减伤 ${(res.defRatio * 100).toFixed(1)}% · 格挡 ${((1 - res.p) * 100).toFixed(1)}%`,
+    );
+  }
+  const top2 = xmatRows.filter((r) => r.gainPct > 0.01).slice(0, 2);
+  if (top2.length > 0) {
+    lines.push(
+      `单条词条优先（${satPct}%档）：${top2.map((r) => `${r.label}(+${r.gainPct.toFixed(2)}%)`).join(" > ")}`,
+    );
+  }
+  const alerts = diags.filter((d) => d.level !== "ok").slice(0, 2);
+  lines.push(
+    alerts.length > 0 ? `体检提醒：${alerts.map((d) => d.title).join("；")}` : "体检结论：面板无明显溢出或倒扣",
+  );
+  lines.push(`面板链接：${shareUrl}`);
+  return lines.join("\n");
+}
 
 export function targetOptionValue(data, s) {
   if (s.mode === "pve") return s.dungeonId;
@@ -112,6 +220,15 @@ export function renderToolbar(app) {
   dom.oppDivInput = null;
   dom.oppDivWrap = null;
   dom.oppDivResetBtn = null;
+  dom.shareBtn = null;
+  dom.summaryBtn = null;
+
+  const dismissPresetOnUserNav = () => {
+    const hadPreset = Boolean(ui.activePreset);
+    if (hadPreset) ui.activePreset = null;
+    app.clearSearchQuery();
+    if (hadPreset) app.renderBanners();
+  };
 
   const modeGroup = el("div", "calc-mode-tabs");
   modeGroup.setAttribute("role", "tablist");
@@ -137,15 +254,14 @@ export function renderToolbar(app) {
         if (m.id === "pve") state.myOffense = clone(data.pveSample);
         else if (m.id === "pvp-offense") state.myOffense = clone(data.pvpOffenseSample);
       }
-      if (m.id === "pve" || m.id === "heal") {
-        ui.leftTab = "mine";
-      }
+      ui.leftTab = "mine";
       ui.panelDrawer = null;
       ui.panelNotice = null;
       ui.atkAvgOpen = false;
       ui.showAllDiags = false;
       ui.selectedStepIdx = 1;
-      app.persist();
+      dismissPresetOnUserNav();
+      app.persist({ browseOnly: true });
       app.renderToolbar();
       app.renderInputColumn();
       app.renderResultColumn();
@@ -171,16 +287,22 @@ export function renderToolbar(app) {
     populateTargetSelect(app, targetSel);
     targetSel.addEventListener("change", () => {
       const val = targetSel.value;
+      dismissPresetOnUserNav();
       if (state.mode === "pve") {
         state.dungeonId = val;
-        app.persist();
+        app.persist({ browseOnly: true });
         app.renderResultColumn();
         return;
       }
       const isOff = state.mode === "pvp-offense";
       if (val === "custom:draft") {
-        if (isOff) state.opponent.defSource = { kind: "custom", basedOn: state.opponent.defSource?.basedOn };
-        else state.opponent.atkSource = { kind: "custom", basedOn: state.opponent.atkSource?.basedOn };
+        if (isOff) {
+          const basedOn = state.opponent.customDefBasedOn || state.opponent.defSource?.basedOn;
+          state.opponent.defSource = basedOn ? { kind: "custom", basedOn } : { kind: "custom" };
+        } else {
+          const basedOn = state.opponent.customAtkBasedOn || state.opponent.atkSource?.basedOn;
+          state.opponent.atkSource = basedOn ? { kind: "custom", basedOn } : { kind: "custom" };
+        }
       } else if (val.startsWith("saved:")) {
         const id = val.slice(6);
         if (isOff) state.opponent.defSource = { kind: "saved", id };
@@ -196,7 +318,7 @@ export function renderToolbar(app) {
         }
       }
       ui.panelNotice = null;
-      app.persist();
+      app.persist({ browseOnly: true });
       app.renderToolbar();
       app.renderInputColumn();
       app.renderResultColumn();
@@ -236,7 +358,7 @@ export function renderToolbar(app) {
         else state.opponent.atkDivinity = val;
         resetDivBtn.hidden = val === null;
         app.syncTargetChrome();
-        app.persist();
+        app.persist({ browseOnly: true });
         if (ui.leftTab === "opponent") app.renderInputColumn();
         app.renderResultColumn();
       };
@@ -251,6 +373,23 @@ export function renderToolbar(app) {
         if (!Number.isFinite(n)) return;
         applyDiv(Math.min(150, Math.max(0, Math.round(n))));
       });
+      const syncDivClamped = () => {
+        const raw = divIn.value.trim();
+        if (raw === "") return;
+        const n = Number(raw);
+        if (!Number.isFinite(n)) {
+          const cur = isOff ? state.opponent.defDivinity : state.opponent.atkDivinity;
+          divIn.value = cur === null || cur === undefined ? "" : String(cur);
+          return;
+        }
+        const clamped = Math.min(150, Math.max(0, Math.round(n)));
+        if (clamped !== n || String(clamped) !== raw) {
+          divIn.value = String(clamped);
+          applyDiv(clamped);
+        }
+      };
+      divIn.addEventListener("change", syncDivClamped);
+      divIn.addEventListener("blur", syncDivClamped);
       resetDivBtn.addEventListener("click", () => {
         divIn.value = "";
         applyDiv(null);
@@ -278,6 +417,8 @@ export function renderToolbar(app) {
       pwSel.appendChild(opt);
     });
     pwSel.addEventListener("change", () => {
+      dismissPresetOnUserNav();
+      let forkedToCustom = false;
       if (isDefMode) {
         const resolved = resolveOpponentAtk(data, state);
         if (resolved.kind === "builtin") {
@@ -288,13 +429,15 @@ export function renderToolbar(app) {
           state.opponent.customAtk = sanitizeMap(resolved.stats, OPP_ATK_KEYS);
           state.opponent.customAtkPathwayId = pwSel.value;
           state.opponent.customAtkNote = resolved.shortLabel;
+          state.opponent.customAtkBasedOn = null;
           state.opponent.atkSource = { kind: "custom" };
+          forkedToCustom = true;
         }
         app.syncTargetChrome();
       } else {
         state.myPathway = pwSel.value;
       }
-      app.persist();
+      app.persist({ browseOnly: !forkedToCustom });
       app.renderResultColumn();
     });
     dom.pwSel = pwSel;
@@ -303,29 +446,59 @@ export function renderToolbar(app) {
   }
 
   const actions = el("div", "calc-toolbar-actions");
+
+  const summaryBtn = el("button", "calc-action-btn", ui.summaryCopyStatusText || "复制体检摘要");
+  summaryBtn.type = "button";
+  dom.summaryBtn = summaryBtn;
+  summaryBtn.addEventListener("click", () => {
+    const text = buildDiagnosticSummaryText(app);
+    const setSummaryStatus = (msg) => {
+      ui.summaryCopyStatusText = msg;
+      if (dom.summaryBtn && dom.summaryBtn.isConnected) dom.summaryBtn.textContent = msg;
+      app.announceStatus(msg);
+      if (ui.summaryCopyTimer) clearTimeout(ui.summaryCopyTimer);
+      ui.summaryCopyTimer = setTimeout(() => {
+        ui.summaryCopyStatusText = "";
+        if (dom.summaryBtn && dom.summaryBtn.isConnected) dom.summaryBtn.textContent = "复制体检摘要";
+        if (dom.liveStatus) dom.liveStatus.textContent = "";
+      }, 2400);
+    };
+    if (!text) {
+      setSummaryStatus("先填核心属性");
+      return;
+    }
+    const done = (ok) => setSummaryStatus(ok ? "摘要已复制" : "复制失败");
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => done(true)).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  });
+
   const shareBtn = el("button", "calc-action-btn calc-action-btn--accent", ui.copyStatusText || "分享面板");
   shareBtn.type = "button";
+  dom.shareBtn = shareBtn;
   shareBtn.addEventListener("click", () => {
     const hash = encodeShareHash(data, state);
     const url = `${window.location.href.split(/[?#]/)[0]}${hash}`;
     const done = (ok) => {
       ui.copyStatusText = ok ? "链接已复制" : "复制失败";
-      shareBtn.textContent = ui.copyStatusText;
+      if (dom.shareBtn && dom.shareBtn.isConnected) dom.shareBtn.textContent = ui.copyStatusText;
       app.announceStatus(ui.copyStatusText);
       if (ui.copyTimer) clearTimeout(ui.copyTimer);
       ui.copyTimer = setTimeout(() => {
         ui.copyStatusText = "";
-        shareBtn.textContent = "分享面板";
+        if (dom.shareBtn && dom.shareBtn.isConnected) dom.shareBtn.textContent = "分享面板";
         if (dom.liveStatus) dom.liveStatus.textContent = "";
       }, 2400);
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(() => done(true)).catch(() => fallbackCopy(url, done));
     } else {
       fallbackCopy(url, done);
     }
   });
 
-  actions.appendChild(shareBtn);
+  actions.append(summaryBtn, shareBtn);
   dom.toolbar.append(modeGroup, controls, actions);
 }

@@ -40,15 +40,19 @@ const importDlg = {
   parseTimer: null,
   parseRes: null,
   rowStates: new Map(),
+  rowStatesBySource: { paste: new Map(), ocr: new Map() },
   ocrTheme: "auto",
   ocrStatus: "",
   ocrError: "",
+  ocrHint: "",
   ocrBatches: [],
   activeBatchIdx: 0,
+  pendingFiles: null,
   previewCanvas: null,
   cropCanvas: null,
   cropRect: null,
   dragStart: null,
+  dragOriginCrop: null,
   refs: null,
 };
 
@@ -84,6 +88,7 @@ function loadOcrRefScript() {
         window.__LAOLUO_CALC_OCR_REF__ = undefined;
       }
       if (!payload) {
+        s.parentNode?.removeChild(s);
         ocrRefPromise = null;
         ocrRefFailed = true;
         reject(new Error("识别字模加载为空"));
@@ -93,6 +98,7 @@ function loadOcrRefScript() {
       resolve(payload);
     });
     s.addEventListener("error", () => {
+      s.parentNode?.removeChild(s);
       ocrRefPromise = null;
       ocrRefFailed = true;
       reject(new Error("识别字模文件加载失败"));
@@ -115,7 +121,13 @@ function drawScaledToCanvas(source, srcW, srcH, maxDim) {
 }
 
 async function decodeImageFileToCanvas(file) {
-  if (!file || !ALLOWED_IMAGE_MIMES.includes(file.type)) {
+  const name = String(file?.name || "");
+  const mime = String(file?.type || "").toLowerCase();
+  if (mime === "image/heic" || mime === "image/heif" || /\.hei[cf]$/i.test(name)) {
+    throw new Error("暂不支持 HEIC/HEIF 格式，请先导出或另存为 JPG/PNG 再试。");
+  }
+  const extOk = !mime && /\.(?:png|jpe?g|webp|bmp|avif)$/i.test(name);
+  if (!file || (!ALLOWED_IMAGE_MIMES.includes(mime) && !extOk)) {
     throw new Error("请选 PNG、JPG、WebP、BMP 或 AVIF 格式的截图。");
   }
   if (file.size > MAX_IMAGE_BYTES) {
@@ -186,16 +198,26 @@ function validateImportValue(key, rawText) {
   return { valid: true, value: n };
 }
 
-function setImportParseResult(res, source) {
-  importDlg.activeSource = source;
-  importDlg.parseRes = res;
-  importDlg.rowStates = new Map();
+function setImportParseResult(res, source, { preserveEdits = false } = {}) {
+  const srcKey = source === "ocr" ? "ocr" : "paste";
+  const prevMap = preserveEdits ? importDlg.rowStatesBySource[srcKey] : new Map();
+  const nextMap = new Map();
   (res?.items || []).forEach((it) => {
-    importDlg.rowStates.set(it.key, {
-      checked: Boolean(it.checked),
-      valueText: String(it.value),
-    });
+    const prev = prevMap.get(it.key);
+    if (prev && prev.dirty) {
+      nextMap.set(it.key, prev);
+    } else {
+      nextMap.set(it.key, {
+        checked: Boolean(it.checked),
+        valueText: String(it.value),
+        dirty: false,
+      });
+    }
   });
+  importDlg.activeSource = srcKey;
+  importDlg.parseRes = res;
+  importDlg.rowStatesBySource[srcKey] = nextMap;
+  importDlg.rowStates = nextMap;
   renderImportDialogReview();
 }
 
@@ -206,7 +228,7 @@ function runPasteParse() {
     dmgType: importDlg.dmgType,
     currentStats: importDlg.targetAtOpen.currentStats,
   });
-  setImportParseResult(res, "paste");
+  setImportParseResult(res, "paste", { preserveEdits: true });
   updateImportDmgTypePill(res);
 }
 
@@ -273,7 +295,7 @@ function rebuildOcrMergedResult() {
     dmgType: importDlg.dmgType,
     currentStats: importDlg.targetAtOpen.currentStats,
   });
-  setImportParseResult(res, "ocr");
+  setImportParseResult(res, "ocr", { preserveEdits: true });
 }
 
 function scanOcrBatch(batch) {
@@ -334,54 +356,89 @@ function reRunAllOcrBatches() {
   rebuildOcrMergedResult();
 }
 
+function setOcrView(status, error = "", hint = "") {
+  importDlg.ocrStatus = status;
+  importDlg.ocrError = error;
+  importDlg.ocrHint = hint;
+}
+
+function resetOcrCanvasRefs() {
+  importDlg.ocrBatches = [];
+  importDlg.activeBatchIdx = 0;
+  importDlg.pendingFiles = null;
+  importDlg.previewCanvas = null;
+  importDlg.cropCanvas = null;
+  importDlg.cropRect = null;
+  importDlg.dragStart = null;
+  importDlg.dragOriginCrop = null;
+}
+
 async function handleOcrImageFiles(fileList) {
   if (!getOcrRefHref()) return;
   const files = Array.from(fileList || []).filter(Boolean);
   if (!files.length) return;
   const sid = importDlg.sessionId;
   const isStale = () => sid !== importDlg.sessionId || !importDlg.dialogEl?.open;
-  importDlg.ocrStatus = "loading";
-  importDlg.ocrError = "";
+  importDlg.pendingFiles = null;
+  setOcrView("loading");
   renderImportOcrSection();
   try {
     await loadOcrRefScript();
+  } catch (err) {
     if (isStale()) return;
-    for (const file of files) {
+    importDlg.pendingFiles = files;
+    setOcrView("error", err?.message || "截图识别失败，请改用「粘贴文字」。");
+    if (importDlg.activeTab === "ocr") renderImportOcrSection();
+    return;
+  }
+  if (isStale()) return;
+  let added = 0;
+  const failed = [];
+  for (const file of files) {
+    try {
       const canvas = await decodeImageFileToCanvas(file);
       if (isStale()) return;
-      const batch = {
-        previewCanvas: canvas,
-        cropRect: { x: 0, y: 0, w: canvas.width, h: canvas.height },
-        cropCanvas: null,
-        rows: [],
-      };
+      const batch = { previewCanvas: canvas, cropRect: { x: 0, y: 0, w: canvas.width, h: canvas.height }, cropCanvas: null, rows: [] };
       importDlg.ocrBatches.push(batch);
       scanOcrBatch(batch);
       importDlg.activeBatchIdx = importDlg.ocrBatches.length - 1;
       syncActiveOcrBatch();
+      added += 1;
+    } catch (err) {
+      if (isStale()) return;
+      failed.push(`${file.name || "截图"}：${err?.message || "读取失败"}`);
     }
-    if (isStale()) return;
-    importDlg.ocrStatus = "ready";
-    importDlg.ocrError = "";
-    if (importDlg.activeTab === "ocr") {
-      renderImportOcrSection();
-      rebuildOcrMergedResult();
-    }
-  } catch (err) {
-    if (isStale()) return;
-    importDlg.ocrStatus = "error";
-    importDlg.ocrError = err?.message || "截图识别失败，请改用「粘贴文字」。";
-    if (importDlg.activeTab === "ocr") renderImportOcrSection();
+  }
+  if (isStale()) return;
+  if (added > 0) setOcrView("ready", "", failed.length ? `部分截图未导入：${failed.join("；")}` : "");
+  else if (importDlg.ocrBatches.length > 0) setOcrView("ready", "", failed.join("；"));
+  else setOcrView("error", failed.join("；") || "截图识别失败，请改用「粘贴文字」。");
+  if (importDlg.activeTab === "ocr") {
+    renderImportOcrSection();
+    if (added > 0) rebuildOcrMergedResult();
   }
 }
 
+function retryLoadOcrRef() {
+  const queued = importDlg.pendingFiles;
+  ocrRefFailed = false;
+  importDlg.pendingFiles = null;
+  if (queued?.length) return handleOcrImageFiles(queued);
+  setOcrView("loading");
+  renderImportOcrSection();
+  const sid = importDlg.sessionId;
+  return loadOcrRefScript().then(
+    () => { if (sid === importDlg.sessionId && importDlg.dialogEl?.open) { setOcrView(""); renderImportOcrSection(); } },
+    (err) => { if (sid === importDlg.sessionId && importDlg.dialogEl?.open) { setOcrView("error", err?.message || "识别字模文件加载失败"); renderImportOcrSection(); } },
+  );
+}
+
 function clearOcrState() {
-  importDlg.ocrBatches = [];
-  syncActiveOcrBatch();
+  resetOcrCanvasRefs();
   importDlg.parseRes = null;
-  importDlg.rowStates = new Map();
-  importDlg.ocrStatus = "";
-  importDlg.ocrError = "";
+  importDlg.rowStatesBySource.ocr = new Map();
+  if (importDlg.activeSource === "ocr") importDlg.rowStates = importDlg.rowStatesBySource.ocr;
+  setOcrView("");
 }
 
 function renderImportOcrSection() {
@@ -481,14 +538,25 @@ function renderImportOcrSection() {
     refs.ocrPane.appendChild(strip);
   }
 
+  if (importDlg.targetAtOpen?.mode === "heal") {
+    refs.ocrPane.appendChild(
+      el("p", "calc-import-hint", "提示：等级/神性与部分治疗专属项（治疗增强、治疗增幅、控制等）暂缺字模，建议改用「粘贴文字」或导入后手补。"),
+    );
+  }
+
   if (importDlg.ocrStatus === "loading") {
     refs.ocrPane.appendChild(el("p", "calc-import-hint", "正在本地加载字模并识别截图（不上传图片）…"));
   } else if (importDlg.ocrStatus === "error") {
     const errBox = el("div", "calc-import-warn");
     errBox.appendChild(el("span", "", importDlg.ocrError || "识别出错，请重试或改用粘贴文字。"));
+    if (ocrRefFailed) {
+      errBox.appendChild(mkBtn("btn-outline btn-outline--sm", "重试加载字模", retryLoadOcrRef));
+    }
     const goPaste = mkBtn("calc-link-btn", "改用粘贴文字", () => switchImportTab("paste"));
     errBox.appendChild(goPaste);
     refs.ocrPane.appendChild(errBox);
+  } else if (importDlg.ocrHint) {
+    refs.ocrPane.appendChild(el("p", "calc-import-hint", importDlg.ocrHint));
   }
 
   if (importDlg.previewCanvas) {
@@ -505,6 +573,7 @@ function renderImportOcrSection() {
       };
     };
     cvs.addEventListener("pointerdown", (ev) => {
+      importDlg.dragOriginCrop = importDlg.cropRect ? { ...importDlg.cropRect } : null;
       importDlg.dragStart = toCanvasPt(ev);
       cvs.setPointerCapture?.(ev.pointerId);
     });
@@ -519,8 +588,21 @@ function renderImportOcrSection() {
     const endDrag = () => {
       if (!importDlg.dragStart) return;
       importDlg.dragStart = null;
-      if (importDlg.cropRect && importDlg.cropRect.w >= 16 && importDlg.cropRect.h >= 16) {
+      const r = importDlg.cropRect;
+      const fallback = importDlg.dragOriginCrop || { x: 0, y: 0, w: importDlg.previewCanvas.width, h: importDlg.previewCanvas.height };
+      importDlg.dragOriginCrop = null;
+      if (r && r.w >= 16 && r.h >= 16) {
+        if (r.w < MIN_CROP_WIDTH || r.h < MIN_CROP_HEIGHT) {
+          importDlg.cropRect = fallback;
+          importDlg.ocrHint = `选区太小（至少 ${MIN_CROP_WIDTH}×${MIN_CROP_HEIGHT} 像素），已保留原选区`;
+          renderImportOcrSection();
+          return;
+        }
+        importDlg.ocrHint = "";
         runOcrOnCurrentCrop();
+      } else {
+        importDlg.cropRect = fallback;
+        renderImportCropOverlay();
       }
     };
     cvs.addEventListener("pointerup", endDrag);
@@ -684,10 +766,12 @@ function renderImportDialogReview() {
 
       cb.addEventListener("change", () => {
         st.checked = cb.checked;
+        st.dirty = true;
         syncRowValidity();
       });
       valIn.addEventListener("input", () => {
         st.valueText = valIn.value;
+        st.dirty = true;
         syncRowValidity();
       });
 
@@ -702,6 +786,7 @@ function renderImportDialogReview() {
           const cBtn = mkBtn("calc-link-btn tabular-nums", label, () => {
             st.valueText = String(cv);
             st.checked = true;
+            st.dirty = true;
             valIn.value = st.valueText;
             cb.checked = true;
             syncRowValidity();
@@ -754,7 +839,7 @@ function switchImportTab(tab) {
   } else {
     renderImportOcrSection();
     if (importDlg.ocrBatches.length > 0) rebuildOcrMergedResult();
-    else setImportParseResult(null, "ocr");
+    else setImportParseResult(null, "ocr", { preserveEdits: true });
   }
 }
 
@@ -885,7 +970,8 @@ function ensureImportDialog(rootEl) {
     return b;
   });
   dmgPillWrap.appendChild(dmgSwitch);
-  pastePane.append(textarea, dmgPillWrap);
+  const pasteTip = el("p", "calc-import-hint", "支持 Ctrl+V 直接粘贴双屏截图；兼容技强/物防/暴抗/血量等简称及 70(41)级。");
+  pastePane.append(textarea, pasteTip, dmgPillWrap);
 
   const ocrPane = el("div", "calc-import-ocr");
   ocrPane.id = "calc-import-pane-ocr";
@@ -922,12 +1008,7 @@ function ensureImportDialog(rootEl) {
       clearTimeout(importDlg.parseTimer);
       importDlg.parseTimer = null;
     }
-    importDlg.ocrBatches = [];
-    importDlg.activeBatchIdx = 0;
-    importDlg.previewCanvas = null;
-    importDlg.cropCanvas = null;
-    importDlg.cropRect = null;
-    importDlg.dragStart = null;
+    resetOcrCanvasRefs();
     currentHost?.onDialogVisibilityChange?.(false);
     const trig = importDlg.lastTriggerEl;
     importDlg.lastTriggerEl = null;
@@ -967,14 +1048,11 @@ export function openImportDialog(hostContext, { targetKey, tab = "paste", initia
   importDlg.dmgType = "auto";
   importDlg.rawText = "";
   importDlg.parseRes = null;
-  importDlg.rowStates = new Map();
-  importDlg.ocrStatus = "";
-  importDlg.ocrError = "";
-  importDlg.ocrBatches = [];
-  importDlg.activeBatchIdx = 0;
-  importDlg.previewCanvas = null;
-  importDlg.cropCanvas = null;
-  importDlg.cropRect = null;
+  importDlg.rowStatesBySource = { paste: new Map(), ocr: new Map() };
+  importDlg.rowStates = importDlg.rowStatesBySource.paste;
+  ocrRefFailed = false;
+  setOcrView("");
+  resetOcrCanvasRefs();
   importDlg.refs.textarea.value = "";
   importDlg.refs.targetBadge.textContent = `目标：${importDlg.targetAtOpen.label}`;
   importDlg.refs.dmgPillWrap.hidden = true;

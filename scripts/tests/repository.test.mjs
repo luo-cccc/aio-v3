@@ -634,8 +634,11 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       assert.ok(indexHtml.includes(marker), `index.html missing ${marker}`);
     }
     assert.ok(!indexHtml.includes("<video"), "index.html must not embed dual video theater (belongs to mechanics.html)");
-    for (const marker of ['id="keyart-theater"', 'id="upcoming-patch"', "12月23日前【刺客】调整预告", "547.5%", "409.4%", 'id="sequence-grimoire"', 'id="clip-theater"', 'id="pvx-matrix"', 'id="skill-ledger"', "<video"]) {
+    for (const marker of ['id="keyart-theater"', 'id="upcoming-patch"', "12/23【刺客】技改已实装", "镜像袭杀", "瘟疫肆虐", "456.3%", "547.5%", "409.4%", 'id="sequence-grimoire"', 'id="clip-theater"', 'id="pvx-matrix"', 'id="skill-ledger"', "<video"]) {
       assert.ok(mechanicsHtml.includes(marker), `mechanics.html missing ${marker}`);
+    }
+    for (const obsolete of ["预计最晚 12月23日前生效", "3 层疫病仍只算 1 种"]) {
+      assert.ok(!mechanicsHtml.includes(obsolete), `mechanics.html must not contain obsolete copy: ${obsolete}`);
     }
     assert.ok(gvgHtml.includes("mechanics.html#upcoming-patch"), "gvg.html missing upcoming-patch banner link");
     assert.ok(pveHtml.includes("mechanics.html#upcoming-patch"), "pve.html missing upcoming-patch banner link");
@@ -771,12 +774,12 @@ test("end-to-end buildSite generates validated static site into a disposable rel
     const importerRawBytes = Buffer.byteLength(calcImporterJs, "utf8");
     const importerGzipBytes = gzipSync(calcImporterJs).length;
     assert.ok(
-      importerRawBytes <= 95 * 1024,
-      `${result.bundle.calcImporterFile} exceeds 95 KB raw budget (${importerRawBytes} bytes)`,
+      importerRawBytes <= BUDGETS.calcImporterRawBytes,
+      `${result.bundle.calcImporterFile} exceeds raw budget (${importerRawBytes} > ${BUDGETS.calcImporterRawBytes} bytes)`,
     );
     assert.ok(
-      importerGzipBytes <= 26 * 1024,
-      `${result.bundle.calcImporterFile} exceeds 26 KB gzip budget (${importerGzipBytes} bytes)`,
+      importerGzipBytes <= BUDGETS.calcImporterGzipBytes,
+      `${result.bundle.calcImporterFile} exceeds gzip budget (${importerGzipBytes} > ${BUDGETS.calcImporterGzipBytes} bytes)`,
     );
     for (const banned of ["白沐", "baimu", "500 评分", "抖音白沐"]) {
       assert.ok(!calcImporterJs.includes(banned), `${result.bundle.calcImporterFile} must not contain ${banned}`);

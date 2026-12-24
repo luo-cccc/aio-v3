@@ -49,7 +49,7 @@ scripts/                           零依赖构建、校验、单元测试、预
   new-content.mjs                  Frontmatter v2 攻略与连招脚手架
   tools/build-ocr-ref.mjs          OCR 参考字模重生成脚本（直接复用 src/js/calculator/importer/ocr-core.mjs）
   lib/                             11 个解耦核心模块（见下文模块职责表）
-  tests/                           8 套单元测试（共 79 项，全量覆盖构建/解析/计算器/前端交互）
+  tests/                           8 套单元测试（共 83 项，全量覆盖构建/解析/计算器/前端交互）
 wrangler.jsonc                     Cloudflare Workers 配置（name: aio-v3，assets.directory: ./public）
 public/                            构建生成的静态发布包（不入 Git）
 .tmp/ / .wrangler/ / .impeccable/  本地临时发布、预览与设计审校目录（不入 Git）
@@ -81,7 +81,7 @@ public/                            构建生成的静态发布包（不入 Git�
 
 ```powershell
 npm run check   # 只读全量静态门禁（20 页 + 107 资产 + 预算 + 安全 + 锚点）
-npm test        # 运行 8 套共 79 项 Node 原生单元测试
+npm test        # 运行 8 套共 83 项 Node 原生单元测试
 npm run build   # 构建并校验 public/ 发布包（支持 --output .tmp/releases/<name>）
 npm run dev     # 本地静态预览 http://127.0.0.1:4173/（支持 PORT 与 --host/--port/--build）
 npm run new     # 新建 Frontmatter v2 攻略或连招 JSON 条目
@@ -124,14 +124,14 @@ Windows 兼容封装：`powershell -ExecutionPolicy Bypass -File .\scripts\build
 | `combos.html`（含魔女 / 观众多码 / 占卜家 / 歌颂者） | ≤ 100 KB | ≤ 18 KB |
 | 其余内页 HTML（`gvg`/`pve`/`calculator`/`singer`） | ≤ 48 KB | — |
 | `static/core.<hash>.css` | ≤ 98 KB | ≤ 21 KB |
-| `static/page-*.<hash>.css`（`compat` ≤ 4 KB） | ≤ 48 KB | — |
+| `static/page-*.<hash>.css`（`compat` ≤ 4 KB，`page-calculator` ≤ 58 KB） | ≤ 48 KB | — |
 | `static/core.<hash>.js` | ≤ 24 KB | ≤ 7.5 KB |
 | `static/search.<hash>.js`（懒加载） | ≤ 15 KB | — |
 | `static/page-{home,mechanics}.<hash>.js` | ≤ 52 KB | ≤ 15 KB |
 | `static/page-sections.<hash>.js` | ≤ 30 KB | ≤ 9 KB |
 | `static/page-article.<hash>.js` | ≤ 16 KB | ≤ 5.5 KB |
-| `static/calculator.<hash>.js` | ≤ 355 KB | ≤ 90 KB |
-| `static/calc-importer.<hash>.js`（懒加载） | ≤ 95 KB | ≤ 26 KB |
+| `static/calculator.<hash>.js` | ≤ 424 KB | ≤ 108 KB |
+| `static/calc-importer.<hash>.js`（懒加载） | ≤ 100 KB | ≤ 29 KB |
 | `static/calc-ocr-ref.<hash>.js`（懒加载） | ≤ 120 KB | — |
 | `static/search-index.<hash>.json`（懒加载） | ≤ 35 KB | ≤ 12 KB |
 | 首屏桌面 / 移动 Hero 图 | ≤ 180 KB / ≤ 60 KB | — |
