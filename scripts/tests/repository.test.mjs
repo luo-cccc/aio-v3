@@ -851,17 +851,21 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     LEGACY_SINGER_GUIDE_URLS,
     "All 6 Singer legacy guides must preserve exact chronological order",
   );
-  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-gvg-12-23-live");
+  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-gvg-12-24-melee");
+  assert.ok(
+    siteModel.demoness.gvg.guides.some((g) => g.id === "demoness-s2-gvg-12-23-live"),
+    "Merged 12/23 live guide must remain published in Demoness GVG guides",
+  );
 
   const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
   assert.ok(
     indexHtml.includes('id="featured-dossier-title"') &&
-      indexHtml.includes('href="guide-demoness-s2-gvg-12-23-live.html"'),
-    "Homepage spotlight must auto-select merged newest guide (demoness-s2-gvg-12-23-live)",
+      indexHtml.includes('href="guide-demoness-s2-gvg-12-24-melee.html"'),
+    "Homepage spotlight must auto-select newest guide (demoness-s2-gvg-12-24-melee)",
   );
   assert.ok(
-    indexHtml.includes("直抄本篇连招码"),
-    "Homepage Act II must include 直抄本篇连招码 when featured guide links a combo",
+    !indexHtml.includes("直抄本篇连招码") && indexHtml.includes("一键试穿幸运草与公证书"),
+    "Homepage Act II must omit 直抄本篇连招码 when featured guide has no comboIds and render its calcPreset CTA",
   );
   assert.equal(
     (indexHtml.match(/id="combo-code-demoness-gvg-ranged-manual-whip"/g) || []).length,

@@ -26,7 +26,7 @@ import {
 import { validateRobotsTxt, validateRenderedArtifacts } from "../lib/validators.mjs";
 import { checkRepository } from "../lib/build.mjs";
 
-test("buildSearchIndex covers all 4 entity types, preserves verbatim combo codes, and fits within 35 KB raw / 12 KB gzip budget", async () => {
+test("buildSearchIndex covers all 4 entity types, preserves verbatim combo codes, and fits within 40 KB raw / 12 KB gzip budget", async () => {
   const model = await loadSiteModel(projectRoot);
   const index = buildSearchIndex(model);
 
