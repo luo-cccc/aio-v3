@@ -227,15 +227,15 @@ export function buildDiagnostics({
           "warn",
           "reduce-overcap",
           "减伤已超出对手增伤上限",
-          `多出约 ${(rawReduce - state.reduceCap).toFixed(1)}% 减伤，已将对手增伤乘区压到 0，多余词条可换生命、防御或技能抵挡。`,
+          `多出约 ${(rawReduce - state.reduceCap).toFixed(1)}% 减伤，已将对手增伤乘区压到 5% 保底，多余词条可换生命、防御或技能抵挡。`,
         );
       }
       if (rawDmgReduce > state.dmgReduceCap + 1e-6) {
         push(
           "warn",
           "dmgreduce-overcap",
-          "伤害减免超过 100% 上限",
-          `多出约 ${(rawDmgReduce - state.dmgReduceCap).toFixed(1)}% 伤害减免，超过 100% 的部分不会再降伤。`,
+          "伤害减免已超出对手加深上限",
+          `多出约 ${(rawDmgReduce - state.dmgReduceCap).toFixed(1)}% 伤害减免，已将对手加深乘区压到 0，多余词条可换生命、防御或技能抵挡。`,
         );
       }
       if (rawPathDef > state.pathDefCap + 1e-6) {

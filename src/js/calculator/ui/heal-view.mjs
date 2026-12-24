@@ -435,7 +435,12 @@ function renderHealConversionTab(app, res, panel, isConvert) {
     const tdName = el("td");
     const cell = el("div", "calc-stat-cell");
     const sHead = el("div", "calc-stat-head");
-    const tagTxt = view === "xmat" ? `+${fmtInt(r.amount)}` : r.unitLabel;
+    const tagTxt =
+      view === "xmat"
+        ? r.rawAmount && Math.abs(r.rawAmount - r.amount) > 0.5
+          ? `+${r.amount.toFixed(1)}（词条 +${fmtInt(r.rawAmount)}）`
+          : `+${fmtInt(r.amount)}`
+        : r.unitLabel;
     sHead.append(el("span", "", `${r.label} ${tagTxt}`));
     if (r.nonRollable) {
       sHead.appendChild(el("span", "calc-stage-tag calc-stage-tag--muted", "非普通词条"));

@@ -285,13 +285,16 @@ export function computeHealConversionRows(panel = {}, { saturation = 1, xmatAffi
   for (const affix of pool) {
     if (!affix || !affix.statKey) continue;
     if (NON_ROLLABLE_HEAL_KEYS.has(affix.statKey)) continue;
-    const amount = Math.round(num(affix.maxVal, 0) * sat);
+    const rawScaled = num(affix.maxVal, 0) * sat;
+    const amount = affix.rawMax ? Math.round(rawScaled * 10) / 10 : Math.round(rawScaled);
+    const rawAmount = affix.rawMax ? Math.round(num(affix.rawMax, 0) * sat) : amount;
     const probe = testHealDelta(panel, affix.statKey, amount, { convert: true, talent });
     xmatRows.push({
       id: affix.id || `xh-${affix.statKey}`,
       statKey: affix.statKey,
       label: affix.label || affix.statKey,
       amount,
+      rawAmount,
       flatGain: probe.flatDelta,
       actualGain: probe.deltaEnhanced,
       pctGain: probe.pctGain,

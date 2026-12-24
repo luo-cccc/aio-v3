@@ -436,9 +436,8 @@ export function analyzeStatRow({
 
   let mulBase = null;
   if (statKey === "up" || statKey === "reduce") mulBase = st.compMul;
-  else if (statKey === "deep") mulBase = st.deepMul;
+  else if (statKey === "deep" || statKey === "dmgReduce") mulBase = st.skillHurtMul;
   else if (statKey === "monsterSup" || statKey === "pathSup" || statKey === "pathResist") mulBase = st.supMul;
-  else if (statKey === "dmgReduce") mulBase = st.dmgRedMul;
 
   return {
     unitDelta,

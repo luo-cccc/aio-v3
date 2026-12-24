@@ -326,7 +326,8 @@ export function compareSwap({
 
 function createFastEval({ side, mode, opponent, pathwayMul, combatTable, defaultDivinity }) {
   const isPve = mode === "pve";
-  const relMul = isPve ? 1 : 0.2;
+  const raceDelta = isPve ? 0.7 : 0.2;
+  const relMul = isPve ? 1 : 0.2 / 0.7;
   const oppDiv = parseDivinity(opponent.divinity);
   const oppCombat = Number.isFinite(opponent.combatLv)
     ? Math.max(1, opponent.combatLv)
@@ -343,8 +344,7 @@ function createFastEval({ side, mode, opponent, pathwayMul, combatTable, default
     const fMonsterCut = Math.max(0, num(opponent.monsterCut, 0));
     const fMonsterResist = Math.max(0, num(opponent.monsterResist, 0));
     const fReduce = Math.max(0, num(opponent.reduce, 0));
-    const fDmgReduce = clamp(num(opponent.dmgReduce, 0), 0, 100);
-    const fDmgRedMul = isPve ? 1 : Math.max(0, 1 - fDmgReduce / 100);
+    const fDmgReduce = Math.max(0, num(opponent.dmgReduce, 0));
     const fPathDef = Math.max(0, num(opponent.pathDef, 0));
     const fPathResist = Math.max(0, num(opponent.pathResist, 0));
     const fLastResist = Math.max(0, num(opponent.lastResist, 0));
@@ -409,16 +409,17 @@ function createFastEval({ side, mode, opponent, pathwayMul, combatTable, default
         else if (s > 2.5) s = 2.5;
 
         let compMul = 1 + (up - (isPve ? 0 : fReduce)) / 100;
-        if (compMul < 0) compMul = 0;
-        const deepMul = 1 + deep / 100;
+        if (compMul < 0.05) compMul = 0.05;
+        let skillHurtMul = 1 + (deep - (isPve ? 0 : fDmgReduce)) / 100;
+        if (skillHurtMul < 0) skillHurtMul = 0;
         let supMul = isPve
           ? 1 + (mSup > fMonsterResist ? mSup - fMonsterResist : 0) / 100
           : 1 + (pSup - fPathResist) / 100;
         if (supMul < 0) supMul = 0;
 
-        const basePre = x * relMul * jobMul * compMul * deepMul * fDmgRedMul * supMul;
+        const basePre = x * relMul * jobMul * compMul * skillHurtMul * supMul;
         const last = lastD - (isPve ? 0 : fLastResist);
-        let fv = 0.005 * x * relMul * jobMul;
+        let fv = 0.005 * x * raceDelta;
         if (fv < 1) fv = 1;
 
         let dB = basePre * 0.3 + last;
@@ -440,7 +441,7 @@ function createFastEval({ side, mode, opponent, pathwayMul, combatTable, default
   const aCrit = Math.max(0, num(opponent.crit, 0));
   const aCritDmg = Math.max(0, num(opponent.critDmg, 0));
   const aSkEnh = Math.max(0, num(opponent.skEnh, 0));
-  const aDeepMul = 1 + Math.max(0, num(opponent.deep, 0)) / 100;
+  const aDeep = Math.max(0, num(opponent.deep, 0));
   const aUp = num(opponent.up, 0);
   const aSkillLv = Math.max(1, num(opponent.skillLv, 70));
   const aLastDmg = Math.max(0, num(opponent.lastDmg, 0));
@@ -461,7 +462,7 @@ function createFastEval({ side, mode, opponent, pathwayMul, combatTable, default
       const fAntiCrit = Math.max(0, vals[4]);
       const fCritDmgRed = Math.max(0, vals[5]);
       const fReduce = Math.max(0, vals[6]);
-      const fDmgReduce = clamp(vals[7], 0, 100);
+      const fDmgReduce = Math.max(0, vals[7]);
       const fPathDef = Math.max(0, vals[8]);
       const fPathResist = Math.max(0, vals[9]);
       const fLastResist = Math.max(0, vals[10]);
@@ -501,14 +502,15 @@ function createFastEval({ side, mode, opponent, pathwayMul, combatTable, default
       else if (s > 2.5) s = 2.5;
 
       let compMul = 1 + (aUp - (isPve ? 0 : fReduce)) / 100;
-      if (compMul < 0) compMul = 0;
-      const dmgRedMul = isPve ? 1 : Math.max(0, 1 - fDmgReduce / 100);
+      if (compMul < 0.05) compMul = 0.05;
+      let skillHurtMul = 1 + (aDeep - (isPve ? 0 : fDmgReduce)) / 100;
+      if (skillHurtMul < 0) skillHurtMul = 0;
       let supMul = isPve ? 1 + aMSup / 100 : 1 + (aPSup - fPathResist) / 100;
       if (supMul < 0) supMul = 0;
 
-      const basePre = x * relMul * fixedJobMul * compMul * aDeepMul * dmgRedMul * supMul;
+      const basePre = x * relMul * fixedJobMul * compMul * skillHurtMul * supMul;
       const last = aLastDmg - (isPve ? 0 : fLastResist);
-      let fv = 0.005 * x * relMul * fixedJobMul;
+      let fv = 0.005 * x * raceDelta;
       if (fv < 1) fv = 1;
 
       let dB = basePre * 0.3 + last;
@@ -539,7 +541,7 @@ export function comparePanelSwap({
   combatTable = [],
   beforeMaxHp,
   afterMaxHp,
-  defaultDivinity = 37,
+  defaultDivinity = 41,
   environmentMode = "include",
   decimals = 2,
   maxExactDims = 14,

@@ -21,7 +21,7 @@
       },
       {
         "title": "关键差异项：移动到范围内施法",
-        "text": "PVE 副本治疗与 66/高分 12 进阶版设为「开」；GVG 一键奶务必设为「关」（防被自动拉进人群吃集火；导入后若一直平 A，进 12 人场即可按条件触发并记得勾选技能）。"
+        "text": "PVE 副本治疗设为「开」；GVG 一键奶务必设为「关」（防被拉进人群吃集火）。66/高分 12 进阶版文档原稿写「开」，但游戏内全套分享码备注写「关」，建议按队伍站位实测选用。"
       },
       {
         "title": "队伍栏解锁与手搓要点",
@@ -197,7 +197,7 @@
         "半自动+手搓"
       ],
       "status": "治疗形态",
-      "moveToCast": "开",
+      "moveToCast": "开（分享码写关）",
       "scenario": "6v6 / 高分 12 人半自动+手搓：队伍栏点残血自动辅助，愈心、心理暗示、心灵洞察手动配合打爆发群抬。",
       "version": "观众 11.00｜治疗形态｜6v6 / 高分 12",
       "updated": "2026年12月19日更新｜12月20日校准",
@@ -233,7 +233,7 @@
           "code": "[[2PI0vV0000002XpR5D3UMR203TbtV14G7dCS2tyEkY0052As040Fpl0ry7EX3luttc2PxvNN0azJDv3lusap3aYHnJ0azLHt3lusap4JyRHv3ltVIW2ixB5L3omymm0a7cl33kVxPG2iwzG23l6fiX1RBZ6M2eAM291R9A4g3l6fKp2ggCDY0HgIcI2XtFpV1RBuZ03l6fzu0ADqQn2xF3y62OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2lzQME2fnGvg3hdDBA00e9FC0DdB3K06K7nG19WumG2fmAjl01mQKr2flxUt3rnWgV0w8FSk2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2qT9cX2foeFG03PtPm37JDFc1viAP81mcRWc38Rbls1viAPA1mdoWz0NLwBu0FPHxL1ASzVT0w8FRD2gLfer1ovACd21F3XB1qgP0D1ovACd21FbdK1mcYWD0azLKD2gPu0Q022HhR2oOkJd2oP0rK2fxI3O2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hmBlJ2fpTJw01mgMU1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ow0m2fHNG92fmEXv4Db7TS1sGUt82OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hrgjx2fpTJw3ilr2k1sGUsQ1sScuY1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ow162fHeJB2flxUt4HENwH2oOkNe0ArzTH043TP01CF3Pd22WELp20CspP1CF3Pd22WEU525rsJt2fHNG92flxUt4HENwH2oOkNe2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w2hdwIL2fpTJw3ilrFx2oOkJd2pUuuw1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05ovk02xGYLJ1zlYVi2yAyZ71qVPHz2qlOVs2UJcWX4CmZyI2l8ROG2dQTeM4Bi20D2RcFLF2MMq1H4Dpzsa3TE2Qi2Od76Z4Cch8v2VCQqy2Pkwj64CbYcI2l9XeN2kEqlu4CbKd92LucRL382Lsm4DkWV42kz5my2xoqWV4OCNrK2XG1Xn3Tbe2q4CbHln3S569v3IGmhP4DkWMn2SwBi43QCyBr4CeLIr2d8vBz32MeG34DoOaC3NUDY43CaoZ34CchDD3S8wZs2b6t834DknDS2l58ee2Nebyg0zN2Wk2NNfM12rQOgq]]"
         }
       ],
-      "note": "来自【萧逸（诡秘之主）】11.00 方案；设置：优先血量最低、移动到范围内施法开、技能优先。"
+      "note": "来自【萧逸（诡秘之主）】11.00 方案；优先血量最低、技能优先。移动到范围内施法文档原稿写「开」，全套分享码内嵌备注写「关」，建议按队伍站位实测选用。"
     },
     {
       "id": "spectator-pve-dps",

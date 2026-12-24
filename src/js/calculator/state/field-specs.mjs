@@ -32,7 +32,7 @@ export const FIELD_SPECS = Object.freeze({
   antiCrit: sp(9999999, "抗暴击"),
   critDmgRed: sp(300, "暴伤减免", 1),
   reduce: sp(500, "减伤", 1),
-  dmgReduce: sp(100, "伤害减免", 1),
+  dmgReduce: sp(200, "伤害减免", 1),
   pathDef: sp(9999999, "途径专防"),
   pathResist: sp(500, "途径抵抗", 1),
   lastResist: sp(9999999, "最终伤害抵挡"),

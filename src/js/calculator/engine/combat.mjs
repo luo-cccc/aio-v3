@@ -11,7 +11,7 @@ export function evalCombat({ mode = "pve", attacker = {}, defender = {}, pathway
   const atkDiv = parseDivinity(attacker.divinity);
   const defenderCombat = Number.isFinite(defender.combatLv)
     ? Math.max(1, defender.combatLv)
-    : divinityToCombat(defDiv === null ? 37 : defDiv, combatTable);
+    : divinityToCombat(defDiv === null ? 41 : defDiv, combatTable);
   const attackerCombat = Number.isFinite(attacker.combatLv)
     ? Math.max(1, attacker.combatLv)
     : atkDiv === null
@@ -48,7 +48,7 @@ export function evalCombat({ mode = "pve", attacker = {}, defender = {}, pathway
   const monsterCut = Math.max(0, num(defender.monsterCut, 0));
   const monsterResist = Math.max(0, num(defender.monsterResist, 0));
   const reduce = Math.max(0, num(defender.reduce, 0));
-  const dmgReduce = clamp(num(defender.dmgReduce, 0), 0, 100);
+  const dmgReduce = Math.max(0, num(defender.dmgReduce, 0));
   const pathDef = Math.max(0, num(defender.pathDef, 0));
   const pathResist = Math.max(0, num(defender.pathResist, 0));
   const lastResist = Math.max(0, num(defender.lastResist, 0));
@@ -73,18 +73,18 @@ export function evalCombat({ mode = "pve", attacker = {}, defender = {}, pathway
 
   const s = clamp((critDmg - critDmgRed) / 100, 1.25, 2.5);
 
-  const relMul = isPve ? 1 : 0.2;
+  const raceDelta = isPve ? 0.7 : 0.2;
+  const relMul = isPve ? 1 : 0.2 / 0.7;
   const jobMul = Number.isFinite(Number(pathwayMul)) && Number(pathwayMul) > 0 ? Number(pathwayMul) : 1.05;
-  const compMul = Math.max(0, 1 + (up - (isPve ? 0 : reduce)) / 100);
-  const deepMul = 1 + deep / 100;
-  const dmgRedMul = isPve ? 1 : Math.max(0, 1 - dmgReduce / 100);
+  const compMul = Math.max(0.05, 1 + (up - (isPve ? 0 : reduce)) / 100);
+  const skillHurtMul = Math.max(0, 1 + (deep - (isPve ? 0 : dmgReduce)) / 100);
   const supMul = isPve
     ? 1 + Math.max(0, monsterSup - monsterResist) / 100
     : Math.max(0, 1 + (pathSup - pathResist) / 100);
 
-  const basePre = x * relMul * jobMul * compMul * deepMul * dmgRedMul * supMul;
+  const basePre = x * relMul * jobMul * compMul * skillHurtMul * supMul;
   const last = lastDmg - (isPve ? 0 : lastResist);
-  const floorVal = Math.max(1, 0.005 * x * relMul * jobMul);
+  const floorVal = Math.max(1, 0.005 * x * raceDelta);
 
   const dBlock = Math.max(floorVal, basePre * 0.3 + last);
   const dNorm = Math.max(floorVal, basePre + last);
@@ -125,11 +125,13 @@ export function evalCombat({ mode = "pve", attacker = {}, defender = {}, pathway
     q,
     r,
     s,
+    raceDelta,
     relMul,
     jobMul,
     compMul,
-    deepMul,
-    dmgRedMul,
+    skillHurtMul,
+    deepMul: skillHurtMul,
+    dmgRedMul: skillHurtMul,
     supMul,
     basePre,
     last,
@@ -157,8 +159,8 @@ export function evalCombat({ mode = "pve", attacker = {}, defender = {}, pathway
     critDmgRedCap: Math.max(0, critDmg - 125),
     skEnhCap: skResist + 60 * L,
     skResistCap: skEnh + 38 * L,
-    reduceCap: Math.max(0, 100 + up),
-    dmgReduceCap: 100,
+    reduceCap: Math.max(0, 95 + up),
+    dmgReduceCap: Math.max(0, 100 + deep),
     pathResistCap: Math.max(0, 100 + pathSup),
     lastResistCap: Math.max(0, basePre * s + lastDmg - floorVal),
   };

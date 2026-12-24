@@ -59,7 +59,7 @@ const INT_SCALE_FIELDS = Object.freeze([
 
 const PCT_SCALE_LIMITS = Object.freeze({
   reduce: Object.freeze([0, 200]),
-  dmgReduce: Object.freeze([0, 100]),
+  dmgReduce: Object.freeze([0, 200]),
   pathResist: Object.freeze([0, 200]),
   pathSup: Object.freeze([0, 200]),
   deep: Object.freeze([0, 500]),

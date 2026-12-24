@@ -2,6 +2,17 @@
 
 ### 2026-12-24
 
+- **S2 属性计算器公式与数据修复（`calculator.html`）**：
+  - PVP `伤害加深` 与 `伤害减免` 合并至同一括号计算（不再拆成独立乘区，并调整减免上限与输入区间），同步更新 `compare.mjs`、`solver.mjs` 与过饱和提示文案。
+  - 对齐 PVP 基准系数与保底伤害（去除保底伤害中多余的途径乘数，PVE 7 途径与 8 副本数值保持不变）。
+  - 跟进 12/23 热更，为物理/魔法增伤减免对位添加 **5% 保底**下限（同步更新提示文案）；默认防御方神性回退值由 `37` 更新为 `41`。
+  - 观众「治疗」模式下非凡物质「途径专攻（+401）」拆分为物理途径专攻（折均 4/7，`+229.1`）与魔法途径专攻（折均 3/7，`+171.9`）独立展示，避免高估单条词条收益。
+- **攻略与机制核验勘误（`mechanics.html`、`combos.html`、12/20 与 12/23 GVG 攻略）**：
+  - `content/demoness/mechanics.json`：修正黑焰·近范围为 **8m 半径 180° 扇形（4m 触发）**、黑焰·远为 **5m 半径圆**；补注「灼心」鞭挞命中除延长黑焰印记外还会同步延长减疗 **+1 秒**；结案「镜子替身弱效隐匿脱隐不触发残影迷踪 80% 远距减伤」；更新「痛苦共感」待测说明（三段鞭挞每段独立触发，具体范围/人数上限与倍率待核验），并标明现行数据对应 12/23 技改前客户端实装基线。
+  - `content/demoness/combos.json` 与 `demoness-s2-gvg-12-23-live.md`：补注当前魔女/占卜/观众纯连招码为 72 位云端短码（不含离线节点明细，建议另存宏列表），并提示不建议直接套用游戏内置远程官方预设（会自动交 `V 镜子替身`、`蛊惑` 排在 `黑焰` 前、缺少 `腐蚀之爪` 与鞭挞二段判定且封印物不含 `幸运草`）。
+  - `content/spectator/combos.json`：明确标注观众 66/高分 12 进阶版的「移动到范围内施法」文档原稿写「开」、全套分享码内嵌备注写「关」，建议按队伍站位实测选用。
+  - `demoness-s2-gvg-12-20.md` 与 `demoness-s2-gvg-12-23-live.md`：补注 S2 封印物固定属性随角色等级成长（文中面板为 48–51 级阶段 2 级封印物，血之花/腐烂的流星为 3 级基准，满级 70 级后数值更高，如 2 级幸运草满 5 层可达 `+2,475 暴击 / +487.5 技强`）。
+
 - **更新/新增 5 套魔女远程「灾厄」一键连招码（均署名【暴鲤龙】方案）**：
   - 原地更新 `demoness-gvg-ranged-manual-whip`（GVG 刷伤，`[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]`）、`demoness-pve-ranged-chouzhu`（PVE 小丑放逐，`[[193Ywm0000002OKbLB1LBl3J2DvEpF1k9YMH1oikri1UMJDf1LOa9w22XN4N22TVQ3000000]]`）与 `demoness-pve-ranged-furen-shulin`（PVE 夫人树林，`[[2caWuU0000002OKbLB1LBl3J2DvEYJ2AGeKD1oikri1UM3lj1LOa9w22XN4N22TVQ3000000]]`）。
   - 新增 `demoness-gvg-ranged-kills`（GVG 人头，`[[45aTBt0000002OKbLB1LBl3J2DvF5O1s6K051oikri1UMJgZ1LOa9w22XN4N22TVQ3000000]]`）与 `demoness-pvp-ranged`（PVP 远程，`[[2bJinW0000002OKbLB1LBl3J2DvEsx1T7cYP1oikri1UMJLv1LOa9w22XN4N22TVQ3000000]]`），并将 `demoness-gvg` 分支升级为「魔女 · GVG / PVP 连招码」。

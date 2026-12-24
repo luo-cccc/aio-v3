@@ -28,7 +28,7 @@ function refS2Output(dungeon, values, skillLv = 70, divinity = null, combatTable
   const w = 120 * skillLv * Math.max(0.05, Math.min(2.5, 1 + (skill - dungeon.skResist) / (40 * L)));
   const x = v * n + w;
   const y = 1.05 * (1 + sd / 100) * (1 + dm / 100) * (1 + ms / 100) * (p * (1 + r * (s - 1)) + (1 - p) * 0.3);
-  return Math.max(1, 0.005 * x * 1.05, x * y + fi);
+  return Math.max(1, 0.005 * x * 0.7, x * y + fi);
 }
 
 test("unified S2 engine matches original S2 formula across all 8 dungeons (< 1e-9)", async () => {
@@ -466,12 +466,12 @@ test("Track 1 safe fixes: parseDivinity guards, armorHCap 3 branches, lastResist
   const baseAtk = { ...data.pvpOffenseSample };
   const baseDef = { ...data.pvpDefenseSample };
   const refBadAtk = E.evalCombat({ mode: "pvp", attacker: { ...baseAtk, divinity: undefined }, defender: baseDef, pathwayMul: 1.05, combatTable: data.combat });
-  const refBadDef = E.evalCombat({ mode: "pvp", attacker: baseAtk, defender: { ...baseDef, divinity: 37 }, pathwayMul: 1.05, combatTable: data.combat });
+  const refBadDef = E.evalCombat({ mode: "pvp", attacker: baseAtk, defender: { ...baseDef, divinity: 41 }, pathwayMul: 1.05, combatTable: data.combat });
   for (const bad of ["abc", NaN, "", "   ", true, []]) {
     const rA = E.evalCombat({ mode: "pvp", attacker: { ...baseAtk, divinity: bad }, defender: baseDef, pathwayMul: 1.05, combatTable: data.combat });
     assert.equal(rA.attackerCombat, refBadAtk.attackerCombat, `attacker.divinity=${String(bad)} must fall back to defenderCombat`);
     const rD = E.evalCombat({ mode: "pvp", attacker: baseAtk, defender: { ...baseDef, divinity: bad }, pathwayMul: 1.05, combatTable: data.combat });
-    assert.equal(rD.defenderCombat, refBadDef.defenderCombat, `defender.divinity=${String(bad)} must fall back to 37`);
+    assert.equal(rD.defenderCombat, refBadDef.defenderCombat, `defender.divinity=${String(bad)} must fall back to 41`);
   }
   const lowClamp = E.evalCombat({ mode: "pvp", attacker: { ...baseAtk, divinity: -5 }, defender: { ...baseDef, divinity: 200 }, pathwayMul: 1.05, combatTable: data.combat });
   assert.equal(lowClamp.attackerCombat, data.combat[0]);
@@ -506,8 +506,8 @@ test("Track 1 safe fixes: parseDivinity guards, armorHCap 3 branches, lastResist
   assert.equal(mr2.supMul, 1);
 
   // 5. PVP overcap diagnostics: strict >, suppressed on defFloorMin, retained on floorVal > 1
-  const exactCapAtk = { atk: 12000, armorBreak: 0, pathAtk: 0, pathSup: 10, up: 10, lastDmg: 200, skillLv: 70, divinity: 37 };
-  const exactCapDef = { def: 5000, armor: 0, reduce: 110, dmgReduce: 100, pathDef: 12000, pathResist: 110, lastResist: 0, divinity: 37 };
+  const exactCapAtk = { atk: 12000, armorBreak: 0, pathAtk: 0, pathSup: 10, up: 10, lastDmg: 200, skillLv: 70, divinity: 41 };
+  const exactCapDef = { def: 5000, armor: 0, reduce: 105, dmgReduce: 100, pathDef: 12000, pathResist: 110, lastResist: 0, divinity: 41 };
   const exactState = E.evalCombat({ mode: "pvp", attacker: exactCapAtk, defender: exactCapDef, pathwayMul: 1.05, combatTable: data.combat });
   const exactDiags = E.buildDiagnostics({ side: "defense", mode: "pvp", state: exactState, attacker: exactCapAtk, defender: exactCapDef, pathwayMul: 1.05, combatTable: data.combat });
   for (const id of ["reduce-overcap", "dmgreduce-overcap", "pathdef-overcap", "pathresist-overcap", "lastresist-overcap"]) {
@@ -915,4 +915,122 @@ test("Spectator heal conversion model: exact coefficients, flat/scale crossover,
     assert.ok(conv.xmatRows[i - 1].actualGain >= conv.xmatRows[i].actualGain);
   }
   assert.ok(!conv.xmatRows.some((r) => ["monsterSup", "pathSup", "pathResist"].includes(r.statKey)));
+});
+
+test("Batch A live-2423112 alignment: PVP skillHurtMul, 0.30 baseline, floorVal, 0.05 compMul floor, default div 41 & heal 4/7+3/7 XMat", async () => {
+  const data = await loadData();
+  const atk = data.pvpOffenseSample;
+  const dfd = data.pvpDefenseSample;
+
+  // 1. PVP same-bracket skillHurtMul = max(0, 1 + (deep - dmgReduce)/100) & 0.30 baseline for demoness
+  const pvpRes = E.evalCombat({ mode: "pvp", attacker: atk, defender: dfd, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(Math.abs(pvpRes.relMul * pvpRes.jobMul - 0.3) < 1e-12, `Expected 0.30 PVP baseline, got ${pvpRes.relMul * pvpRes.jobMul}`);
+  assert.ok(Math.abs(pvpRes.skillHurtMul - (1 + (atk.deep - dfd.dmgReduce) / 100)) < 1e-12);
+  assert.equal(pvpRes.dmgReduceCap, 100 + atk.deep);
+  assert.ok(Math.abs(pvpRes.expected - 4439.072048) < 1e-4, `Expected live-client parity 4439.072, got ${pvpRes.expected}`);
+
+  // Marginal gain checks: +5% deep = +4.8263% (+5 / 103.6), +5% dmgReduce = +5.0710% (103.6 / 98.6 - 1)
+  const deepPlus = E.evalCombat({ mode: "pvp", attacker: { ...atk, deep: atk.deep + 5 }, defender: dfd, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(Math.abs((deepPlus.expected / pvpRes.expected - 1) * 100 - (5 / 103.6) * 100) < 1e-6);
+  const drPlus = E.evalCombat({ mode: "pvp", attacker: atk, defender: { ...dfd, dmgReduce: dfd.dmgReduce + 5 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(Math.abs((pvpRes.expected / drPlus.expected - 1) * 100 - (103.6 / 98.6 - 1) * 100) < 1e-6);
+
+  // analyzeStatRow shares skillHurtMul for both deep & dmgReduce
+  const deepRow = E.analyzeStatRow({ side: "offense", mode: "pvp", statKey: "deep", unitDelta: 1, attacker: atk, defender: dfd, pathwayMul: 1.05, combatTable: data.combat, baseState: pvpRes });
+  const drRow = E.analyzeStatRow({ side: "defense", mode: "pvp", statKey: "dmgReduce", unitDelta: 1, attacker: atk, defender: dfd, pathwayMul: 1.05, combatTable: data.combat, baseState: pvpRes });
+  assert.ok(Math.abs(deepRow.mulBase - pvpRes.skillHurtMul) < 1e-12);
+  assert.ok(Math.abs(drRow.mulBase - pvpRes.skillHurtMul) < 1e-12);
+
+  // dmgReduce > 100% still lowers damage when attacker.deep > 0, caps at 100 + deep
+  const dr110 = E.evalCombat({ mode: "pvp", attacker: atk, defender: { ...dfd, dmgReduce: 110 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.ok(Math.abs(dr110.skillHurtMul - 0.12) < 1e-12);
+  const dr122 = E.evalCombat({ mode: "pvp", attacker: atk, defender: { ...dfd, dmgReduce: 122 }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(dr122.skillHurtMul, 0);
+
+  // 2. floorVal uses raceDelta (0.7 PVE / 0.2 PVP) without pathwayMul
+  const dg = data.dungeons.find((d) => d.id === "sanctum-2-150");
+  const pveDef = { combatLv: dg.combatLv, def: dg.def, block: dg.block, antiCrit: dg.antiCrit, critDmgRed: dg.critDmgRed, armor: dg.armor, skResist: dg.skResist, monsterCut: dg.monsterCut };
+  const pveD = E.evalCombat({ mode: "pve", attacker: data.pveSample, defender: pveDef, pathwayMul: 1.05, combatTable: data.combat });
+  const pveM = E.evalCombat({ mode: "pve", attacker: data.pveSample, defender: pveDef, pathwayMul: 0.876, combatTable: data.combat });
+  assert.ok(Math.abs(pveD.floorVal - 0.005 * pveD.x * 0.7) < 1e-9);
+  assert.ok(Math.abs(pveD.floorVal - pveM.floorVal) < 1e-9, "floorVal must not depend on pathwayMul");
+  assert.ok(Math.abs(pvpRes.floorVal - 0.005 * pvpRes.x * 0.2) < 1e-9);
+
+  // 3. 12/23 hotfix compMul 0.05 floor & reduceCap = 95 + up & 5% floor diagnostic wording
+  const hiRedAtk = { ...atk, up: 2, lastDmg: 165 };
+  const hiRedDef = { ...dfd, reduce: 105, lastResist: 165 };
+  const hiRedRes = E.evalCombat({ mode: "pvp", attacker: hiRedAtk, defender: hiRedDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(hiRedRes.compMul, 0.05);
+  assert.equal(hiRedRes.reduceCap, 97);
+  assert.ok(Math.abs(hiRedRes.expected - 243.905) < 0.01, `Expected hotfix 0.05 floor dmg ~243.91, got ${hiRedRes.expected}`);
+  const hiRedDiags = E.buildDiagnostics({ side: "defense", mode: "pvp", state: hiRedRes, attacker: hiRedAtk, defender: hiRedDef, pathwayMul: 1.05, combatTable: data.combat });
+  const redDiag = hiRedDiags.find((d) => d.id === "reduce-overcap");
+  assert.ok(redDiag && redDiag.detail.includes("5% 保底"), `Expected 5% 保底 in reduce-overcap detail, got ${redDiag?.detail}`);
+
+  // 4. Default divinity fallback = 41 (combatLv 50) in evalCombat & comparePanelSwap
+  const defNull = E.evalCombat({ mode: "pvp", attacker: { ...atk, divinity: null }, defender: { ...dfd, divinity: null }, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(defNull.defenderCombat, data.combat[41]);
+  assert.equal(defNull.attackerCombat, data.combat[41]);
+  const swapDefNull = E.comparePanelSwap({
+    side: "offense",
+    mode: "pvp",
+    beforePanel: { ...atk, divinity: null },
+    afterPanel: { ...atk, deep: atk.deep + 5, divinity: null },
+    opponent: { ...dfd, divinity: null },
+    pathwayMul: 1.05,
+    combatTable: data.combat,
+  });
+  assert.ok(Math.abs(swapDefNull.baseExpected - defNull.expected) < 1e-9);
+
+  // 5. PVP pathAtk - pathDef / pathSup - pathResist signed behavior stays preserved
+  const deficitAtk = { ...atk, pathAtk: 3500, pathSup: 8 };
+  const tankDef = data.pvpOffensePresets.find((p) => p.id === "tank").stats;
+  const defcRes = E.evalCombat({ mode: "pvp", attacker: deficitAtk, defender: tankDef, pathwayMul: 1.05, combatTable: data.combat });
+  assert.equal(defcRes.u, 3500 - tankDef.pathDef);
+  assert.ok(Math.abs(defcRes.supMul - (1 + (8 - tankDef.pathResist) / 100)) < 1e-12);
+
+  // 6. comparePanelSwap fastEval lockstep parity with evalCombat under PVP deep/dmgReduce + 0.05 compMul floor
+  const fastOffSwap = E.comparePanelSwap({
+    side: "offense",
+    mode: "pvp",
+    beforePanel: hiRedAtk,
+    afterPanel: { ...hiRedAtk, deep: hiRedAtk.deep + 10, up: 10, atk: hiRedAtk.atk + 500 },
+    opponent: hiRedDef,
+    pathwayMul: 1.05,
+    combatTable: data.combat,
+  });
+  const sumOff = fastOffSwap.parts.reduce((s, p) => s + p.contributionPct, 0);
+  assert.ok(Math.abs(sumOff - fastOffSwap.netPct) < 1e-9);
+  const fastDefSwap = E.comparePanelSwap({
+    side: "defense",
+    mode: "pvp",
+    beforePanel: dfd,
+    afterPanel: { ...dfd, dmgReduce: 110, reduce: 105, def: dfd.def + 600 },
+    opponent: atk,
+    pathwayMul: 1.05,
+    combatTable: data.combat,
+  });
+  const sumDef = fastDefSwap.parts.reduce((s, p) => s + p.contributionPct, 0);
+  assert.ok(Math.abs(sumDef - fastDefSwap.netPct) < 1e-9);
+
+  // 7. Spectator heal XMat splits pathAtk into phys (4/7 = 229.1) and mag (3/7 = 171.9) with rawMax 401
+  const conv100 = E.computeHealConversionRows(data.healSample, { saturation: 1, xmatAffixes: data.xmatAffixes });
+  assert.ok(!conv100.xmatRows.some((r) => r.id === "xh-pathAtk"), "legacy xh-pathAtk should be replaced");
+  const physRow = conv100.xmatRows.find((r) => r.id === "xh-pathAtk-phys");
+  const magRow = conv100.xmatRows.find((r) => r.id === "xh-pathAtk-mag");
+  const monRow = conv100.xmatRows.find((r) => r.id === "xh-monsterSpec");
+  assert.ok(physRow && magRow && monRow);
+  assert.equal(physRow.amount, 229.1);
+  assert.equal(physRow.rawAmount, 401);
+  assert.equal(magRow.amount, 171.9);
+  assert.equal(magRow.rawAmount, 401);
+  assert.ok(monRow.actualGain > physRow.actualGain && physRow.actualGain > magRow.actualGain);
+  assert.ok(Math.abs(physRow.flatGain / monRow.flatGain - 229.1 / 401) < 1e-9);
+  assert.ok(Math.abs(magRow.flatGain / monRow.flatGain - 171.9 / 401) < 1e-9);
+
+  const conv50 = E.computeHealConversionRows(data.healSample, { saturation: 0.5, xmatAffixes: data.xmatAffixes });
+  assert.equal(conv50.xmatRows.find((r) => r.id === "xh-pathAtk-phys").amount, 114.6);
+  assert.equal(conv50.xmatRows.find((r) => r.id === "xh-pathAtk-phys").rawAmount, 201);
+  assert.equal(conv50.xmatRows.find((r) => r.id === "xh-pathAtk-mag").amount, 85.9);
+  assert.equal(conv50.xmatRows.find((r) => r.id === "xh-pathAtk-mag").rawAmount, 201);
 });
