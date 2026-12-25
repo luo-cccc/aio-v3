@@ -18,6 +18,8 @@ content/                           唯一事实内容源
     gvg/_section.json + *.md       魔女 GVG 栏目配置与 Frontmatter v2 实战攻略
     pve/_section.json + *.md       魔女 PVE 栏目配置与实战攻略
     combos.json                    魔女一键连招分支与条目
+  spectator/combos.json            观众一键连招方案（5 套场景、11 组导入码）
+  seer/combos.json                 占卜家一键连招方案（2 套 PVE 方案）
   archive/singer/
     _section.json                  歌颂者典藏馆配置
     guides/*.md                    6 篇歌颂者历史攻略（无损保留全部原 URL 与 34 处锚点）
@@ -68,7 +70,7 @@ public/                            构建生成的静态发布包（不入 Git�
 | `css-bundler.mjs` | 8 层核心 CSS + 6 份按页 CSS 分包打包；禁用 `pages/*.css` 内的 `:root`；安全 `minifyCss()` 通过 `blockStack` + `parenStack` 准确区分 `@layer`/`@media`/`@supports`/`@container`/`@scope`/`@starting-style` 容器块与声明块，保护后代伪类选择器空格与 `calc()` 运算空格 |
 | `js-bundler.mjs` | 零第三方依赖原生 ESM → Classic IIFE 拓扑打包器（零 `eval`、保留源码行、按 `import` 依赖图拓扑排序、自动校验 `new Function(code)` 语法与 Strict CSP 禁用 DOM Sink） |
 | `bundler.mjs` | 资源聚合门面：编排 CSS/JS 分包、计算器与懒加载块（`search`、`calc-importer`、`calc-ocr-ref`）、静态搜索索引、`assets/` 媒体校验与边缘静态文件读取 |
-| `search-seo.mjs` | 构建静态全站检索索引 `static/search-index.<hash>.json`（4 类实体、保留原样连招码）、`public/sitemap.xml`（排除 `noindex` 与兼容跳转页）、OpenGraph 与防注入 JSON-LD 序列化 |
+| `search-seo.mjs` | 构建静态全站检索索引 `static/search-index.<hash>.json`（4 类实体、保留原样连招码）、`public/sitemap.xml`（排除 `noindex` 与兼容跳转页）、`llms.txt`、`llms-full.txt`、`feed.xml`、OpenGraph 与防注入 JSON-LD 序列化 |
 | `validators.mjs` | 内容模型校验、渲染产物全量门禁（链接/锚点/34 歌颂者锚点/唯一 ID/单 canonical/Strict CSP/零 lazy 图/零境外请求/懒加载隔离/计算器预设合法性/AAA 模式隔离/7 项旧噪声禁令/包体预算红线） |
 | `build.mjs` | 确定性原子构建器（按 `resolveDeterministicBuildDate()` 消除构建时间戳漂移，先全量校验再原子替换输出目录，拒绝符号链接/联接与受保护目录） |
 | `repository.mjs` | 轻量兼容门面，统一 re-export `config` / `validators` / `build` 接口 |
@@ -80,7 +82,7 @@ public/                            构建生成的静态发布包（不入 Git�
 无需 `npm install`，直接运行：
 
 ```powershell
-npm run check   # 只读全量静态门禁（20 页 + 107 资产 + 预算 + 安全 + 锚点）
+npm run check   # 只读全量静态门禁（23 页 + 124 资产 + 预算 + 安全 + 锚点）
 npm test        # 运行 8 套共 83 项 Node 原生单元测试
 npm run build   # 构建并校验 public/ 发布包（支持 --output .tmp/releases/<name>）
 npm run dev     # 本地静态预览 http://127.0.0.1:4173/（支持 PORT 与 --host/--port/--build）
@@ -133,7 +135,7 @@ Windows 兼容封装：`powershell -ExecutionPolicy Bypass -File .\scripts\build
 | `static/calculator.<hash>.js` | ≤ 424 KB | ≤ 108 KB |
 | `static/calc-importer.<hash>.js`（懒加载） | ≤ 100 KB | ≤ 29 KB |
 | `static/calc-ocr-ref.<hash>.js`（懒加载） | ≤ 120 KB | — |
-| `static/search-index.<hash>.json`（懒加载） | ≤ 35 KB | ≤ 12 KB |
+| `static/search-index.<hash>.json`（懒加载） | ≤ 40 KB | ≤ 12 KB |
 | 首屏桌面 / 移动 Hero 图 | ≤ 180 KB / ≤ 60 KB | — |
 
 ---

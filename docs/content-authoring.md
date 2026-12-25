@@ -56,7 +56,7 @@ stageCompare:             # 可选 1 级平铺对象（驱动首页精选战报�
   rightMeta: "完全体上限"
   rightBody: "防御位换【血之花】扛集火，吃近战黑焰砸蛛丝 +70% 增伤拿人头。"
 calcPreset:               # 可选 1 级平铺对象（生成侧栏与首页直达计算器视图深链）
-  mode: "pvp-offense"     # pve | pvp-offense | pvp-defense
+  mode: "pvp-offense"     # pve | pvp-offense | pvp-defense | heal
   pathway: "demoness"     # 须匹配 content/calculator/s2-data.json 中的 pathway.id
   target: "balanced"      # 须匹配对应模式的副本 / 对手预设 ID
   label: "用 S2 计算器验算魔女 PVP 输出收益"
@@ -79,7 +79,7 @@ comboIds:
 - **仅支持 1 级缩进对象**：`stageCompare` 与 `calcPreset` 必须保持 1 级键值对，不支持 2 级及以上嵌套或子列表（构建期直接报错拦截）；支持行尾 `# 注释`。
 - **已废弃 `tldr` 字段**：请统一使用 `verdict`（一句话作战结论）与 `highlights`（`"标签｜值"` 列表），填写 `tldr` 会被 `npm run check` 拒绝。
 - **`heroImage` 选图原则**：仅填清晰 16:9 电影原画（如 `assets/demoness/portal-gvg-art.webp`）；不要把文字密集的 UI 截图或窄图（如 `1024×402`）填作头图。不填时魔女攻略自动回退对应专区电影图，歌颂者攻略回退暖金圣殿底图。
-- **`calcPreset` 真实性校验**：`pathway` 与 `target` 必须在 `content/calculator/s2-data.json` 真实存在（PVE 目标见 `dungeons[].id`；PVP 输出目标为 `squishy` / `balanced` / `tank`；PVP 坦度目标为 `burst-demoness` / `balanced-dps` / `high-pierce-melee`）。深链带入时**仅切换观察视角，永不覆写玩家 `localStorage` 面板数值**。
+- **`calcPreset` 真实性校验**：`pathway` 与 `target` 必须在 `content/calculator/s2-data.json` 真实存在（PVE 目标见 `dungeons[].id`；PVP 输出目标为 `squishy` / `balanced` / `tank`；PVP 坦度目标为 `burst-demoness` / `balanced-dps` / `high-pierce-melee`；观众治疗模式 `heal` 目标为 `convert` / `direct`）。深链带入时**仅切换观察视角，永不覆写玩家 `localStorage` 面板数值**。
 - **排序与关联**：全站统一按 **`pinned: true`（可选硬置顶）→ `publishedAt` / `published` 发布时间倒序 → `order` 升序 → 路径** 排序，发新文章时无需回头取消旧稿的 `featured`；`comboIds` 与正文 `:::combo` 会自动汇总进全站双向内容图谱（`siteModel.graph`），无需在连招 JSON 重复手工维护也能双向互指。
 
 ---
@@ -153,7 +153,7 @@ CD 拉到 60 秒，不搭魔女长轴持续输出。
 :::combo demoness-gvg-ranged-manual-whip
 ```
 
-- 仅填 `content/demoness/combos.json` 或 `content/archive/singer/combos.json` 中已存在的 `combo.id`，**不要写闭合 `:::`**。
+- 仅填 `content/{demoness,spectator,seer}/combos.json` 或 `content/archive/singer/combos.json` 中已存在的 `combo.id`，**不要写闭合 `:::`**。
 - 首次出现自动绑定规范复制 ID `id="combo-code-<id>"`（卡片内附 `combos.html#combo-<id>` 连招库直链）；文章页底部的「本篇对应一键连招码」会自动去重跳过已内嵌的条目，确保右侧目录、移动端底栏和正文卡片全部指向同一份可见码源（0 重复 DOM ID）。
 
 ### 6. 计算器预设直通卡（`calc-link`，单行自闭合）
@@ -163,7 +163,7 @@ CD 拉到 60 秒，不搭魔女长轴持续输出。
 ```
 
 - **单行自闭合，不要写闭合 `:::`**。自动追加 `&from=<当前攻略id>` 并在计算器顶部显示返回来源攻略条。
-- 支持属性：`mode`（必填：`pve` / `pvp-offense` / `pvp-defense`）、`pathway`、`target`、`label`、`open="import"`（可选，直接唤起截图 OCR 导入弹窗）。
+- 支持属性：`mode`（必填：`pve` / `pvp-offense` / `pvp-defense` / `heal`）、`pathway`、`target`、`label`、`open="import"`（可选，直接唤起截图 OCR 导入弹窗）。
 
 ### 7. 表格与章节目录规范
 
@@ -197,9 +197,12 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-s2-main --title "�
 
 # 观众连招码（写入 content/spectator/combos.json）
 npm run new -- combo --pathway spectator --branch spectator-heal --id spectator-custom-heal --title "观众治疗连招码｜方案名" --tags "GVG,治疗形态" --code "[[替换为游戏内完整导入码]]"
+
+# 占卜家连招码（写入 content/seer/combos.json）
+npm run new -- combo --pathway seer --branch seer-pve --id seer-custom-pve --title "占卜家 PVE 连招码｜方案名" --tags "PVE,占卜家" --code "[[替换为游戏内完整导入码]]"
 ```
 
-### 方式 B：直接编辑 `content/demoness/combos.json` 或 `content/spectator/combos.json`
+### 方式 B：直接编辑 `content/demoness/combos.json`、`content/spectator/combos.json` 或 `content/seer/combos.json`
 
 单码条目使用 `"code"` 字段；如观众等方案需要同时收录「安全纯连招码（多密偶变体）」与「全套分享码（覆盖加点预警）」，可使用 `"codes": [{ "key", "importType": "combo"|"preset", "label", "importPath", "overwriteWarning", "code" }]`，构建会自动将首个 `importType: "combo"` 派生为搜索索引安全直抄码（无纯码方案派生为 `""`，不绕过覆盖预警）。
 
@@ -239,7 +242,7 @@ npm run new -- combo --pathway spectator --branch spectator-heal --id spectator-
 
 ```powershell
 npm run check   # 全量静态门禁（Frontmatter/语义块/连招码/图片/外链/CSP/包体预算）
-npm test        # 8 套共 68 项单元测试
+npm test        # 8 套共 83 项单元测试
 npm run build   # 生成全新 public/ 发布目录（含 sitemap.xml 与 search-index）
 npm run dev     # 本地预览 http://127.0.0.1:4173/（可用 PORT 环境变量改端口）
 ```

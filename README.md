@@ -23,7 +23,7 @@ npm run dev
 # 新建一篇魔女 GVG 或 PVE 图文攻略（带 Frontmatter v2 与战典语义块脚手架）
 npm run new -- guide --section gvg --slug demoness-s2-gvg --title "魔女 S2 GVG 实测攻略" --playstyle "双流派" --patch "S2 第1周" --calc-mode pvp-offense --calc-pathway demoness --calc-target balanced
 
-# 新增一条魔女一键连招码（写入 content/demoness/combos.json）
+# 新增一条一键连招码（默认写入 content/demoness/combos.json，支持 --pathway demoness|spectator|seer）
 npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔女 GVG 连招码" --tags "GVG,远程灾厄" --code "[[...]]" --guide-id "demoness-s2-gvg"
 ```
 
@@ -31,7 +31,13 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
-### 2026-12-24（12/23 魔女技改实装数值同步、S2 计算器全面升级与更新 5 套魔女远程连招码）
+### 2026-12-25（新增全途径秘偶上阵属性排行攻略与 3 张信息图）
+
+- **新增《S2 全途径秘偶上阵属性排行｜新增词条洗牌 · PVE / GVG / PVP 主力与满级金卡》（`guide-s2-secret-partner-ranking.html`）**：基于 S2 现行实战公式核算满级满阶段秘偶纯面板收益（含新赛季新增阶段属性词条），给出 PVE / GVG / PVP 前 4 主力、替补与平民满级金卡推荐，配套 3 张 WebP 信息图（`assets/demoness/s2-secret-partner-{scale,pve-gvg,pvp}.webp`）。
+
+### 2026-12-24（12/23 魔女技改实装数值同步、12/24 6v6 近战补测、S2 计算器全面升级与更新 5 套魔女远程连招码）
+
+- **新增《魔女 12/24 实测｜6v6 近战搭配、幸运草 vs 公证书与镜子替身》（`guide-demoness-s2-gvg-12-24-melee.html`）**：补测 6v6 近战无黑焰全手操（秘偶优先齿轮风暴，无则换记录·窥秘破盾）、幸运草对比公证书（2 分钟短轴 `+11.87%` vs 30 分钟 GVG 死亡不掉层 `+15.57%`）、镜子替身 `2.5s / 3.0s` 免破隐细节与新版计算器 4 步上手。
 
 - **12/23 魔女技改客户端实装数值全量同步**：将 `mechanics.html`、`gvg.html`、`pve.html`、`combos.html` 及 `llms-full.txt` 统一由预告升级为「12/23【刺客】技改已实装」（保留 `#upcoming-patch` 锚点），全量覆写痛苦鞭挞固定 `456.3% / 547.5%`、远程「镜像袭杀」释放双晕与蚀骨之丝 `150%`、蛊惑弹射 6 人联动疫病/黑焰、疾病对怪「瘟疫肆虐」`+55%` 以及镜子替身 `2.5s / 3.0s` 免破隐等实装数值。
 - **S2 属性计算器一屏体检与决策升级**：全词条 `+1%` 升级为默认置顶的 3–4 列「紧凑矩阵」（同格展示单条收益、Top 3 标注、点击联动 PK 与一键「复制速查」，保留「单条物质 / 详细表格」三视图与全视图 PVP 跨三档漂移）；首屏新增「一句话体检结论」+ 4 根达标进度条，工具栏新增「复制体检摘要」；PK 区新增「单件多词条换装」与「热门封印物一键试穿」（幸运草/公证书/深红月冕/正义钱包/黄昏面具，支持 48–70 角色等级与 3/2/1 级品阶切换，不改已存面板）。
@@ -93,7 +99,7 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 | 任务 | 位置 / 命令 |
 | --- | --- |
 | 新增或编辑魔女 GVG / PVE 攻略 | `content/demoness/gvg/*.md`、`content/demoness/pve/*.md`（或 `npm run new -- guide`） |
-| 新增或编辑魔女一键连招码 | `content/demoness/combos.json`（或 `npm run new -- combo`） |
+| 新增或编辑一键连招码（魔女 / 观众 / 占卜家） | `content/{demoness,spectator,seer}/combos.json`（或 `npm run new -- combo`） |
 | 修改魔女双流派机制与技能倍率 | `content/demoness/mechanics.json` |
 | 修改栏目介绍、双流派对照与机制要点 | `content/demoness/{gvg,pve}/_section.json` |
 | 修改 S2 属性计算器副本与职业数据 | `content/calculator/s2-data.json` |
@@ -111,6 +117,8 @@ content/                       全站内容源（唯一事实来源）
   site.json                    创作者资料、siteUrl、魔女 S2 概览、平台链接与页脚文案
   calculator/s2-data.json      S2 属性计算器 8 副本、7 途径与 PVP 攻防预设参数
   demoness/                    魔女 GVG/PVE 栏目配置、双流派机制 JSON（mechanics.json）、攻略 Markdown 与连招 JSON
+  spectator/combos.json        观众一键连招方案（5 套场景、11 组导入码）
+  seer/combos.json             占卜家一键连招方案（2 套 PVE 方案）
   archive/singer/              歌颂者 6 篇历史攻略 Markdown（34 锚点）与 5 条原样连招 JSON
 src/                           前端源码（曜石战殿 · Obsidian War-Codex）
   templates/                   escape / icons（紧凑内联单色 SVG）/ layout / pages.mjs
@@ -136,7 +144,7 @@ scripts/                       零依赖构建、校验、测试、本地预览�
   tools/build-ocr-ref.mjs      本地 OCR 字模库生成工具（复用 calculator/importer/ocr-core.mjs）
 wrangler.jsonc                 Workers 部署配置（name: aio-v3，assets.directory: ./public）
 docs/                          内容录入指南、维护指南与更新记录
-public/                        自动生成的发布包（含 sitemap.xml 与指纹化 static/*），不进入 Git
+public/                        自动生成的发布包（含 sitemap.xml、llms.txt、llms-full.txt、feed.xml 与指纹化 static/*），不进入 Git
 local-source/                  本机原始文档与未压缩底稿，不进入 Git
 ```
 
