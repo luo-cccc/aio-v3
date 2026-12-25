@@ -851,7 +851,11 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     LEGACY_SINGER_GUIDE_URLS,
     "All 6 Singer legacy guides must preserve exact chronological order",
   );
-  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-gvg-12-24-melee");
+  assert.equal(siteModel.demoness.gvg.guides[0].id, "s2-secret-partner-ranking");
+  assert.ok(
+    siteModel.demoness.gvg.guides.some((g) => g.id === "demoness-s2-gvg-12-24-melee"),
+    "Dec 24 melee guide must remain published in Demoness GVG guides",
+  );
   assert.ok(
     siteModel.demoness.gvg.guides.some((g) => g.id === "demoness-s2-gvg-12-23-live"),
     "Merged 12/23 live guide must remain published in Demoness GVG guides",
@@ -860,11 +864,11 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
   const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
   assert.ok(
     indexHtml.includes('id="featured-dossier-title"') &&
-      indexHtml.includes('href="guide-demoness-s2-gvg-12-24-melee.html"'),
-    "Homepage spotlight must auto-select newest guide (demoness-s2-gvg-12-24-melee)",
+      indexHtml.includes('href="guide-s2-secret-partner-ranking.html"'),
+    "Homepage spotlight must auto-select newest guide (s2-secret-partner-ranking)",
   );
   assert.ok(
-    !indexHtml.includes("直抄本篇连招码") && indexHtml.includes("一键试穿幸运草与公证书"),
+    !indexHtml.includes("直抄本篇连招码") && indexHtml.includes("用 S2 计算器验算面板"),
     "Homepage Act II must omit 直抄本篇连招码 when featured guide has no comboIds and render its calcPreset CTA",
   );
   assert.equal(
