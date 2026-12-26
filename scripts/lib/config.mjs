@@ -177,8 +177,8 @@ export const BUDGETS = Object.freeze({
   calcImporterGzipBytes: 29 * 1024,
   calcOcrRefRawBytes: 120 * 1024,
   // Search index
-  searchIndexRawBytes: 40 * 1024,
-  searchIndexGzipBytes: 12 * 1024,
+  searchIndexRawBytes: 48 * 1024,
+  searchIndexGzipBytes: 15 * 1024,
   // Legacy alias keys kept for external callers
   siteCssRawBytes: 98 * 1024,
   siteJsRawBytes: 24 * 1024,

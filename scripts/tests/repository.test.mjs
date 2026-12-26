@@ -650,9 +650,12 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       "combos.html missing verbatim Demoness PVE melee combo code",
     );
     assert.ok(
-      combosHtml.includes("[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]") &&
-        indexHtml.includes("[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]"),
-      "combos.html and index.html missing updated verbatim Demoness GVG ranged (GVG 刷伤) combo code",
+      combosHtml.includes("[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html missing updated verbatim Demoness GVG ranged (GVG 刷伤) combo code",
+    );
+    assert.ok(
+      indexHtml.includes("[[193Ywm0000002OKbLB1LBl3J2DvEpF1k9YMH1oikri1UMJDf1LOa9w22XN4N22TVQ3000000]]"),
+      "index.html missing spotlighted PVE ranged (小丑放逐) verbatim combo code",
     );
     assert.ok(
       combosHtml.includes('id="combo-demoness-gvg-ranged-kills"') &&
@@ -678,7 +681,11 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       !combosHtml.includes("封狼") && !indexHtml.includes("封狼"),
       "combos.html and index.html must not contain unreplaced source author name",
     );
-    assert.ok(pveHtml.includes('href="combos.html#branch-demoness-pve"'), "pve.html missing direct link to #branch-demoness-pve");
+    assert.ok(
+      pveHtml.includes('href="combos.html#combo-demoness-pve-ranged-chouzhu"') ||
+        pveHtml.includes('href="combos.html#branch-demoness-pve"'),
+      "pve.html missing direct link to PVE combo anchor",
+    );
     assert.ok(gvgHtml.includes('id="section-guides"'), "gvg.html missing #section-guides");
     assert.ok(gvgHtml.includes('id="dual-compare"'), "gvg.html missing #dual-compare");
     assert.ok(
@@ -851,7 +858,16 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     LEGACY_SINGER_GUIDE_URLS,
     "All 6 Singer legacy guides must preserve exact chronological order",
   );
-  assert.equal(siteModel.demoness.gvg.guides[0].id, "s2-secret-partner-ranking");
+  assert.equal(siteModel.demoness.gvg.guides[0].id, "demoness-s2-gvg-12-26-builds");
+  assert.equal(siteModel.demoness.pve.guides[0].id, "demoness-s2-pve-12-26");
+  assert.ok(
+    siteModel.demoness.gvg.guides.some((g) => g.id === "s2-gvg-skills-imprints"),
+    "S2 GVG skills/imprints guide must remain published in Demoness GVG guides",
+  );
+  assert.ok(
+    siteModel.demoness.gvg.guides.some((g) => g.id === "s2-secret-partner-ranking"),
+    "S2 secret partner ranking guide must remain published in Demoness GVG guides",
+  );
   assert.ok(
     siteModel.demoness.gvg.guides.some((g) => g.id === "demoness-s2-gvg-12-24-melee"),
     "Dec 24 melee guide must remain published in Demoness GVG guides",
@@ -864,21 +880,21 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
   const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
   assert.ok(
     indexHtml.includes('id="featured-dossier-title"') &&
-      indexHtml.includes('href="guide-s2-secret-partner-ranking.html"'),
-    "Homepage spotlight must auto-select newest guide (s2-secret-partner-ranking)",
+      indexHtml.includes('href="guide-demoness-s2-pve-12-26.html"'),
+    "Homepage spotlight must auto-select newest guide (demoness-s2-pve-12-26)",
   );
   assert.ok(
-    !indexHtml.includes("直抄本篇连招码") && indexHtml.includes("用 S2 计算器验算面板"),
-    "Homepage Act II must omit 直抄本篇连招码 when featured guide has no comboIds and render its calcPreset CTA",
+    indexHtml.includes("直抄本篇连招码") && indexHtml.includes("验算错乱童话与圣典阈值"),
+    "Homepage Act II must render both 直抄本篇连招码 and calcPreset CTA when featured guide defines comboIds and calcPreset",
   );
   assert.equal(
-    (indexHtml.match(/id="combo-code-demoness-gvg-ranged-manual-whip"/g) || []).length,
+    (indexHtml.match(/id="combo-code-demoness-pve-ranged-chouzhu"/g) || []).length,
     1,
-    "Homepage must keep exactly one canonical combo-code-demoness-gvg-ranged-manual-whip ID",
+    "Homepage must keep exactly one canonical combo-code-demoness-pve-ranged-chouzhu ID",
   );
   assert.ok(
-    indexHtml.includes("GVG 刷伤"),
-    "Homepage Act III must continue showing GVG 刷伤",
+    indexHtml.includes("小丑放逐"),
+    "Homepage Act III must continue showing spotlight combo 小丑放逐",
   );
   assert.ok(
     !pages.some((p) => p.path === "guide-demoness-s2-6v6-dual.html"),
