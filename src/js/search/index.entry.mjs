@@ -7,34 +7,53 @@ import {
   searchIndexItems,
 } from "./matcher.mjs";
 
-const TABS = Object.freeze([{ id: "", label: "全部" }, ...GROUP_ORDER.map((g) => ({ id: g.type, label: g.label }))]);
 const R = "search-result";
 const D = "search-dialog";
-const core = () => (typeof window !== "undefined" ? window.__LAOLUO_CORE__ : null);
+const SID = "site-search-dialog";
+const AL = "aria-label";
+const AP = "aria-pressed";
+const DSF = "data-search-filter";
+const DSL = "data-search-link";
+const DC = "data-copied";
+const DF = "data-failed";
+const CL = "复制连招码";
+const TABS = [{ id: "", label: "全部" }, ...GROUP_ORDER.map((g) => ({ id: g.type, label: g.label }))];
+const win = () => (typeof window !== "undefined" ? window : 0);
+const core = () => win()?.__LAOLUO_CORE__;
+const on = (el, ev, fn) => el.addEventListener(ev, fn);
+const ck = (el, fn) => on(el, "click", fn);
+const sa = (el, k, v) => el.setAttribute(k, v);
+const ra = (el, k) => el.removeAttribute(k);
+const qa = (el, q) => Array.from(el.querySelectorAll(q));
 
 function h(tag, cls, attrs, ...kids) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
-  if (attrs) for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) n.setAttribute(k, v === true ? "" : String(v));
+  if (attrs) for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) sa(n, k, v === true ? "" : v);
   for (const k of kids) if (k != null && k !== false) n.appendChild(typeof k === "string" ? document.createTextNode(k) : k);
   return n;
 }
+const sp = (c, ...k) => h("span", `${R}__${c}`, 0, ...k);
+const dv = (c, ...k) => h("div", c, 0, ...k);
+const hp = (c, ...k) => h("p", c, 0, ...k);
 
 function selectNode(node) {
-  if (core()?.selectTargetText) return core().selectTargetText(node);
+  const c = core();
+  if (c?.selectTargetText) return c.selectTargetText(node);
   try {
-    const sel = window?.getSelection?.();
-    if (!sel || !document.createRange) return false;
+    const s = win()?.getSelection?.();
+    if (!s || !document.createRange) return false;
     const r = document.createRange();
     r.selectNodeContents(node);
-    sel.removeAllRanges();
-    sel.addRange(r);
+    s.removeAllRanges();
+    s.addRange(r);
     return true;
   } catch { return false; }
 }
 
 async function copyText(text) {
-  if (core()?.writeClipboard) return core().writeClipboard(text);
+  const c = core();
+  if (c?.writeClipboard) return c.writeClipboard(text);
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
@@ -44,72 +63,66 @@ const getIndexHref = (o = "") =>
 export function createSearchController({
   fetchFn = typeof fetch === "function" ? fetch : null,
   writeClipboardFn = copyText,
-  getProtocol = () => (typeof window !== "undefined" ? window.location?.protocol || "" : ""),
+  getProtocol = () => win()?.location?.protocol || "",
 } = {}) {
-  let dlg, inputEl, tabsWrap, statusEl, resultsEl, indexData, loading, lastTrigger;
-  let offline = false;
-  let activeType = "";
-  let selIdx = -1;
+  let dlg, inp, tabs, stEl, resEl, idx, load, trig;
+  let off = false;
+  let type = "";
+  let sel = -1;
 
-  const getLinks = () => (resultsEl ? Array.from(resultsEl.querySelectorAll("[data-search-link]")) : []);
+  const msg = (t) => (stEl.textContent = t);
+  const links = () => (resEl ? qa(resEl, `[${DSL}]`) : []);
 
-  const syncSel = () => {
-    const links = getLinks();
-    if (!links.length) return (selIdx = -1);
-    if (selIdx >= links.length) selIdx = links.length - 1;
-    links.forEach((a, i) => {
-      const on = i === selIdx;
-      a.classList.toggle("is-selected", on);
-      a.setAttribute("aria-selected", String(on));
-      if (on) a.scrollIntoView?.({ block: "nearest" });
+  const sync = () => {
+    const ls = links();
+    if (!ls.length) return (sel = -1);
+    if (sel >= ls.length) sel = ls.length - 1;
+    ls.forEach((a, i) => {
+      const hit = i === sel;
+      a.classList.toggle("is-selected", hit);
+      sa(a, "aria-selected", String(hit));
+      if (hit) a.scrollIntoView?.({ block: "nearest" });
     });
   };
 
   const close = () => {
     if (!dlg) return;
-    if (core()?.closeDialog) core().closeDialog(dlg);
+    const c = core();
+    if (c?.closeDialog) c.closeDialog(dlg);
     else if (dlg.open && typeof dlg.close === "function") dlg.close();
-    else ((dlg.open = false), dlg.removeAttribute("open"));
-    lastTrigger?.focus?.();
-    lastTrigger = null;
+    else ((dlg.open = false), ra(dlg, "open"));
+    trig?.focus?.();
+    trig = null;
   };
 
-  const buildRow = (item, withCopy) => {
-    const tags = Array.isArray(item.tags) && item.tags.length
-      ? h("span", `${R}__tags`, 0, ...item.tags.slice(0, 3).map((t) => h("span", `${R}__tag`, 0, t)))
-      : null;
-    const a = h(
-      "a",
-      `${R}__link`,
-      { href: item.url, "data-search-link": "true" },
-      h("span", `${R}__head`, 0, h("span", `${R}__title`, 0, item.title), tags),
-      item.summary ? h("span", `${R}__summary`, 0, item.summary) : null,
-    );
-    a.addEventListener("click", close);
-    const main = h("div", `${R}__main`, 0, a);
-    const li = h("li", item.type ? `${R} ${R}--${item.type}` : R, 0, main);
+  const buildRow = (it, withCopy) => {
+    const tags = Array.isArray(it.tags) && it.tags.length && sp("tags", ...it.tags.slice(0, 3).map((t) => sp("tag", t)));
+    const a = h("a", `${R}__link`, { href: it.url, [DSL]: "true" }, sp("head", sp("title", it.title), tags), it.summary && sp("summary", it.summary));
+    ck(a, close);
+    const main = dv(`${R}__main`, a);
+    const li = h("li", it.type ? `${R} ${R}--${it.type}` : R, 0, main);
 
-    if (withCopy && item.type === "combo" && item.code) {
-      let fb = null;
-      const btn = h("button", "search-copy-btn", { type: "button", "aria-label": `复制连招码：${item.title}` }, "复制连招码");
-      btn.addEventListener("click", async (e) => {
+    if (withCopy && it.type === "combo" && it.code) {
+      let fb;
+      const btn = h("button", "search-copy-btn", { type: "button", [AL]: `${CL}：${it.title}` }, CL);
+      ck(btn, async (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (await writeClipboardFn(item.code)) {
-          btn.removeAttribute("data-failed");
-          btn.setAttribute("data-copied", "");
+        if (await writeClipboardFn(it.code)) {
+          ra(btn, DF);
+          sa(btn, DC, "");
           btn.textContent = "已复制";
-          statusEl.textContent = `已复制连招码：${item.title}`;
-          return setTimeout(() => { btn.removeAttribute("data-copied"); btn.textContent = "复制连招码"; }, 2000);
+          msg(`已复制连招码：${it.title}`);
+          return setTimeout(() => { ra(btn, DC); btn.textContent = CL; }, 2000);
         }
-        btn.setAttribute("data-failed", "");
+        sa(btn, DF, "");
         btn.textContent = "请手动复制";
-        statusEl.textContent = `剪贴板受限，已选中「${item.title}」连招码，请 Ctrl+C 复制`;
+        msg(`剪贴板受限，已选中「${it.title}」连招码，请 Ctrl+C 复制`);
         if (!fb) {
-          const codeEl = h("code", `${R}__code`, 0, item.code);
-          const link = h("a", `${R}__open-combo`, { href: item.url }, "打开连招页 →");
-          link.addEventListener("click", close);
-          fb = h("div", `${R}__fallback`, 0, h("p", `${R}__fallback-tip`, 0, "剪贴板受限，请 Ctrl+C / 长按复制："), codeEl, link);
+          const codeEl = h("code", `${R}__code`, 0, it.code);
+          const link = h("a", `${R}__open-combo`, { href: it.url }, "打开连招页 →");
+          ck(link, close);
+          fb = dv(`${R}__fallback`, hp(`${R}__fallback-tip`, "剪贴板受限，请 Ctrl+C / 长按复制："), codeEl, link);
           li.appendChild(fb);
           selectNode(codeEl);
         } else { fb.hidden = false; selectNode(fb.querySelector("code")); }
@@ -120,110 +133,101 @@ export function createSearchController({
   };
 
   const render = () => {
-    if (!resultsEl || !statusEl) return;
-    const q = inputEl ? inputEl.value.trim() : "";
+    if (!resEl || !stEl) return;
+    const q = inp ? inp.value.trim() : "";
+    const empty = (t) => (resEl.replaceChildren(hp("search-empty", t)), (sel = -1));
+    const list = (label, rows) => h("ul", `${R}-list`, { role: "listbox", [AL]: label }, ...rows.map((i) => buildRow(i, !off)));
 
-    if (offline) {
-      const links = filterOfflineLinks(q);
-      if (tabsWrap) tabsWrap.hidden = true;
-      statusEl.textContent = links.length ? `本地离线快捷直达 · 共 ${links.length} 项` : "未找到匹配栏目";
-      if (!links.length) {
-        resultsEl.replaceChildren(h("p", "search-empty", 0, "清空关键词浏览全部快捷入口。"));
-        return (selIdx = -1);
-      }
-      resultsEl.replaceChildren(
-        h("p", "search-offline-note", 0, "本地离线预览模式：已切换全站快捷直达。"),
-        h("ul", `${R}-list`, { role: "listbox", "aria-label": "本地离线快捷直达" }, ...links.map((i) => buildRow(i, false))),
-      );
-      selIdx = 0;
-      return syncSel();
+    if (off) {
+      const ls = filterOfflineLinks(q);
+      if (tabs) tabs.hidden = true;
+      if (!ls.length) { msg("未找到匹配栏目"); return empty("清空关键词浏览全部快捷入口。"); }
+      msg(`本地离线快捷直达 · 共 ${ls.length} 项`);
+      resEl.replaceChildren(hp("search-offline-note", "本地离线预览模式：已切换全站快捷直达。"), list("本地离线快捷直达", ls));
+      sel = 0;
+      return sync();
     }
 
-    if (!indexData) return (statusEl.textContent = "正在加载全站检索索引…");
-    if (tabsWrap) {
-      tabsWrap.hidden = false;
-      for (const b of tabsWrap.querySelectorAll("[data-search-filter]")) {
-        b.setAttribute("aria-pressed", String((b.getAttribute("data-search-filter") || "") === activeType));
-      }
+    if (!idx) return msg("正在加载全站检索索引…");
+    if (tabs) {
+      tabs.hidden = false;
+      for (const b of qa(tabs, `[${DSF}]`)) sa(b, AP, String((b.getAttribute(DSF) || "") === type));
     }
 
-    const items = q ? searchIndexItems(indexData, q, { limit: 24, type: activeType }) : getDefaultBrowseItems(indexData, activeType);
-    if (!items.length) {
-      statusEl.textContent = `未找到与「${q}」匹配的条目`;
-      resultsEl.replaceChildren(h("p", "search-empty", 0, "可尝试 GVG、鞭挞、连招、圣典 等关键词或切换分类。"));
-      return (selIdx = -1);
-    }
+    const items = q ? searchIndexItems(idx, q, { limit: 24, type }) : getDefaultBrowseItems(idx, type);
+    if (!items.length) { msg(`未找到与「${q}」匹配的条目`); return empty("可尝试 GVG、鞭挞、连招、圣典 等关键词或切换分类。"); }
 
-    statusEl.textContent = q ? `找到 ${items.length} 条结果` : `全站精选直达（共 ${indexData.items?.length || items.length} 条索引）`;
+    msg(q ? `找到 ${items.length} 条结果` : `全站精选直达（共 ${idx.items?.length || items.length} 条索引）`);
     const frag = document.createDocumentFragment();
     for (const g of groupSearchResults(items)) {
-      frag.appendChild(h("section", "search-group", 0, h("h3", "search-group__title", 0, `${g.label}（${g.items.length}）`), h("ul", `${R}-list`, { role: "listbox", "aria-label": g.label }, ...g.items.map((i) => buildRow(i, true)))));
+      frag.appendChild(h("section", "search-group", 0, h("h3", "search-group__title", 0, `${g.label}（${g.items.length}）`), list(g.label, g.items)));
     }
-    resultsEl.replaceChildren(frag);
-    selIdx = 0;
-    syncSel();
+    resEl.replaceChildren(frag);
+    sel = 0;
+    sync();
   };
 
-  const ensureLoaded = async (override = "") => {
-    if (indexData || offline) return;
-    if (loading) return loading;
-    const href = getIndexHref(override);
+  const ensureLoaded = (o = "") => {
+    if (idx || off) return;
+    if (load) return load;
+    const href = getIndexHref(o);
     if (getProtocol() === "file:" || !href || typeof fetchFn !== "function") {
-      offline = true;
+      off = true;
       return render();
     }
-    loading = (async () => {
+    load = (async () => {
       try {
         const res = await fetchFn(href, { credentials: "same-origin" });
-        const parsed = res?.ok ? await res.json() : null;
-        if (!Array.isArray(parsed?.items)) throw new Error("bad");
-        indexData = parsed;
-      } catch { offline = true; }
-      finally { loading = null; render(); }
+        const data = res?.ok && (await res.json());
+        if (!Array.isArray(data?.items)) throw 0;
+        idx = data;
+      } catch { off = true; }
+      finally { load = null; render(); }
     })();
-    return loading;
+    return load;
   };
 
   const mount = () => {
     if (dlg?.dataset?.searchMounted === "true") return dlg;
-    dlg = document.getElementById("site-search-dialog") || document.body.appendChild(h("dialog", D, { id: "site-search-dialog", closedby: "any", "aria-label": "全站检索" }));
+    dlg = document.getElementById(SID) || document.body.appendChild(h("dialog", D, { id: SID, closedby: "any", [AL]: "全站检索" }));
     dlg.classList.add(D);
-    inputEl = h("input", `${D}__input`, { id: "site-search-input", name: "siteSearch", type: "search", placeholder: "搜攻略、连招码、技能倍率或 S2 副本…", autocomplete: "off", spellcheck: "false", "aria-label": "全站搜索关键词" });
-    const closeBtn = h("button", `${D}__close`, { type: "button", "aria-label": "关闭搜索" }, "Esc");
-    closeBtn.addEventListener("click", close);
-    tabsWrap = h("div", `${D}__tabs`, { role: "group", "aria-label": "按分类筛选" }, ...TABS.map((t) => {
-      const b = h("button", "search-filter-btn", { type: "button", "data-search-filter": t.id, "aria-pressed": String(t.id === activeType) }, t.label);
-      b.addEventListener("click", () => { activeType = t.id; render(); inputEl?.focus?.(); });
+    inp = h("input", `${D}__input`, { id: "site-search-input", name: "siteSearch", type: "search", placeholder: "搜攻略、连招码、技能倍率或 S2 副本…", autocomplete: "off", spellcheck: "false", [AL]: "全站搜索关键词" });
+    const closeBtn = h("button", `${D}__close`, { type: "button", [AL]: "关闭搜索" }, "Esc");
+    ck(closeBtn, close);
+    tabs = h("div", `${D}__tabs`, { role: "group", [AL]: "按分类筛选" }, ...TABS.map((t) => {
+      const b = h("button", "search-filter-btn", { type: "button", [DSF]: t.id, [AP]: String(t.id === type) }, t.label);
+      ck(b, () => { type = t.id; render(); inp?.focus?.(); });
       return b;
     }));
-    statusEl = h("p", `${D}__status`, { role: "status", "aria-live": "polite" }, "准备检索…");
-    resultsEl = h("div", `${D}__results`);
-    dlg.replaceChildren(h("div", `${D}__shell`, 0, h("div", `${D}__bar`, 0, inputEl, closeBtn), tabsWrap, statusEl, resultsEl, h("div", `${D}__foot`, 0, h("span", "", 0, "↑↓ 选择 · Enter 直达 · Esc 关闭"))));
+    stEl = h("p", `${D}__status`, { role: "status", "aria-live": "polite" }, "准备检索…");
+    resEl = dv(`${D}__results`);
+    dlg.replaceChildren(dv(`${D}__shell`, dv(`${D}__bar`, inp, closeBtn), tabs, stEl, resEl, dv(`${D}__foot`, h("span", 0, 0, "↑↓ 选择 · Enter 直达 · Esc 关闭"))));
     dlg.dataset.searchMounted = "true";
-    inputEl.addEventListener("input", render);
-    inputEl.addEventListener("keydown", (e) => {
-      const links = getLinks();
-      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && links.length) {
+    on(inp, "input", render);
+    on(inp, "keydown", (e) => {
+      const ls = links();
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && ls.length) {
         e.preventDefault();
-        selIdx = (selIdx + (e.key === "ArrowDown" ? 1 : -1) + links.length) % links.length;
-        syncSel();
-      } else if (e.key === "Enter" && links[selIdx]) {
+        sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + ls.length) % ls.length;
+        sync();
+      } else if (e.key === "Enter" && ls[sel]) {
         e.preventDefault();
-        links[selIdx].click();
+        ls[sel].click();
       }
     });
-    dlg.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
+    on(dlg, "cancel", (e) => { e.preventDefault(); close(); });
     core()?.bindDialogBackdropClose?.(dlg);
     return dlg;
   };
 
   const open = async ({ trigger = null, indexHref = "", initialQuery = "" } = {}) => {
-    lastTrigger = trigger || document.activeElement || null;
+    trig = trigger || document.activeElement || null;
     const d = mount();
-    if (initialQuery && inputEl) inputEl.value = initialQuery;
-    if (core()?.openDialog) core().openDialog(d);
-    else if (!d.open) typeof d.showModal === "function" ? d.showModal() : ((d.open = true), d.setAttribute("open", ""));
-    inputEl?.focus?.();
+    if (initialQuery && inp) inp.value = initialQuery;
+    const c = core();
+    if (c?.openDialog) c.openDialog(d);
+    else if (!d.open) typeof d.showModal === "function" ? d.showModal() : ((d.open = true), sa(d, "open", ""));
+    inp?.focus?.();
     render();
     await ensureLoaded(indexHref);
     return d;
@@ -232,14 +236,12 @@ export function createSearchController({
   return {
     open,
     close,
-    search: (q, opts = {}) => (offline || !indexData ? filterOfflineLinks(q) : searchIndexItems(indexData, q, opts)),
+    search: (q, opts = {}) => (off || !idx ? filterOfflineLinks(q) : searchIndexItems(idx, q, opts)),
     getOfflineLinks: () => [...OFFLINE_QUICK_LINKS],
-    isOffline: () => offline,
-    setIndexData(data) { indexData = data; offline = false; },
+    isOffline: () => off,
+    setIndexData(data) { idx = data; off = false; },
   };
 }
 
 const ctrl = createSearchController();
-if (typeof window !== "undefined") {
-  window.__LAOLUO_SEARCH__ = Object.freeze({ open: ctrl.open, close: ctrl.close, search: ctrl.search, getOfflineLinks: ctrl.getOfflineLinks });
-}
+if (win()) win().__LAOLUO_SEARCH__ = Object.freeze({ open: ctrl.open, close: ctrl.close, search: ctrl.search, getOfflineLinks: ctrl.getOfflineLinks });

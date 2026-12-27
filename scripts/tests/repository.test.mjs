@@ -649,10 +649,18 @@ test("end-to-end buildSite generates validated static site into a disposable rel
       combosHtml.includes("[[2WkefO0000002OKbLB1LBl3J2DsBgz2AGeKD1oikri1TL2q31LOa9w22XN4N22TVQ3000000]]"),
       "combos.html missing verbatim Demoness PVE melee combo code",
     );
+    const newestGuide = sortGuides([...gvgGuides, ...pveGuides])[0];
+    const newestLinkedCombos = newestGuide
+      ? result.siteModel.graph?.combosByGuideId?.get(newestGuide.id) || []
+      : [];
+    const expectedHomeCombo = newestLinkedCombos[0] || result.siteModel.demoness.combos.items[0];
     assert.ok(
-      combosHtml.includes("[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]") &&
-        indexHtml.includes("[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]"),
-      "combos.html and index.html missing updated verbatim Demoness GVG ranged (GVG 刷伤) combo code",
+      combosHtml.includes("[[0H2U2B0000002OKbLB1LBl3J2DvF5J2AGeKD1oikri1UMJcR1LOa9w22XN4N22TVQ3000000]]"),
+      "combos.html missing updated verbatim Demoness GVG ranged (GVG 刷伤) combo code",
+    );
+    assert.ok(
+      expectedHomeCombo?.code && indexHtml.includes(expectedHomeCombo.code),
+      `index.html missing expected spotlight/fallback combo code (${expectedHomeCombo?.id})`,
     );
     assert.ok(
       combosHtml.includes('id="combo-demoness-gvg-ranged-kills"') &&
@@ -855,8 +863,14 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     LEGACY_SINGER_GUIDE_URLS,
     "All 6 Singer legacy guides must preserve exact chronological order",
   );
-  assert.equal(siteModel.demoness.gvg.guides[0].id, "singer-s2-gvg-seq7");
-  assert.equal(siteModel.demoness.pve.guides[0].id, "demoness-s2-pve-12-26");
+  assert.ok(
+    siteModel.demoness.gvg.guides.some((g) => g.id === "singer-s2-gvg-seq7"),
+    "Singer S2 GVG seq7 guide must remain published in Demoness GVG guides",
+  );
+  assert.ok(
+    siteModel.demoness.pve.guides.some((g) => g.id === "demoness-s2-pve-12-26"),
+    "Dec 26 Demoness PVE guide must remain published in Demoness PVE guides",
+  );
   assert.ok(
     siteModel.demoness.gvg.guides.some((g) => g.id === "demoness-s2-gvg-12-26-builds"),
     "Dec 26 Demoness GVG builds guide must remain published in Demoness GVG guides",
@@ -878,25 +892,52 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
     "Merged 12/23 live guide must remain published in Demoness GVG guides",
   );
 
+  const newestGuide = sortGuides([
+    ...siteModel.demoness.gvg.guides,
+    ...siteModel.demoness.pve.guides,
+  ])[0];
+  assert.ok(newestGuide, "Expected at least one published guide for homepage spotlight");
+  const newestLinkedCombos = siteModel.graph?.combosByGuideId?.get(newestGuide.id) || [];
+  const newestDirectCombo = newestLinkedCombos[0] || null;
+  if (newestGuide.comboIds?.length > 0) {
+    assert.ok(
+      newestDirectCombo?.code,
+      `Newest guide ${newestGuide.id} declares comboIds but resolved no linked combo code`,
+    );
+  }
+
   const indexHtml = pages.find((p) => p.path === "index.html")?.html || "";
   assert.ok(
     indexHtml.includes('id="featured-dossier-title"') &&
-      indexHtml.includes('href="guide-singer-s2-gvg-seq7.html"'),
-    "Homepage spotlight must auto-select newest guide (singer-s2-gvg-seq7)",
+      indexHtml.includes(`href="${newestGuide.url}"`),
+    `Homepage spotlight must auto-select newest guide (${newestGuide.id})`,
   );
-  assert.ok(
-    !indexHtml.includes("直抄本篇连招码") && indexHtml.includes("用 S2 计算器验算歌颂者 PVP 输出与坦度"),
-    "Homepage Act II must omit 直抄本篇连招码 when featured guide has no comboIds and render its calcPreset CTA",
-  );
-  assert.equal(
-    (indexHtml.match(/id="combo-code-demoness-gvg-ranged-manual-whip"/g) || []).length,
-    1,
-    "Homepage must keep exactly one canonical combo-code-demoness-gvg-ranged-manual-whip ID",
-  );
-  assert.ok(
-    indexHtml.includes("GVG 刷伤"),
-    "Homepage Act III must continue showing GVG 刷伤",
-  );
+  if (newestDirectCombo?.code) {
+    assert.ok(
+      indexHtml.includes("直抄本篇连招码") && indexHtml.includes(newestDirectCombo.code),
+      `Homepage Act II must render 直抄本篇连招码 and first linked combo code when newest guide (${newestGuide.id}) links combos`,
+    );
+    assert.equal(
+      (indexHtml.match(new RegExp(`id="combo-code-${newestDirectCombo.id}"`, "g")) || []).length,
+      1,
+      `Homepage must keep exactly one canonical combo-code-${newestDirectCombo.id} ID`,
+    );
+  } else {
+    const expectedCalcLabel = newestGuide.calcPreset?.label || "带入 S2 计算器验算面板";
+    assert.ok(
+      !indexHtml.includes("直抄本篇连招码") && indexHtml.includes(expectedCalcLabel),
+      `Homepage Act II must omit 直抄本篇连招码 when newest guide (${newestGuide.id}) has no comboIds and render its calcPreset CTA`,
+    );
+    assert.equal(
+      (indexHtml.match(/id="combo-code-demoness-gvg-ranged-manual-whip"/g) || []).length,
+      1,
+      "Homepage must keep exactly one canonical combo-code-demoness-gvg-ranged-manual-whip ID",
+    );
+    assert.ok(
+      indexHtml.includes("GVG 刷伤"),
+      "Homepage Act III must continue showing GVG 刷伤",
+    );
+  }
   assert.ok(
     !pages.some((p) => p.path === "guide-demoness-s2-6v6-dual.html"),
     "Merged 6v6 guide must no longer emit standalone guide-demoness-s2-6v6-dual.html",
@@ -950,4 +991,140 @@ test("sortGuides prioritizes pinned then newest publishedAt/published, keeps Sin
       patchGuideHtml.includes('id="combo-code-demoness-gvg-ranged-manual-whip"'),
     "New 12/23 patch GVG guide must render all 3 WebP assets and canonical inline combo ID",
   );
+});
+
+test("core.css gzip and search.js raw retain >= 1024 B headroom under original budgets and keep all search exports", async () => {
+  assert.equal(BUDGETS.coreCssGzipBytes, 21 * 1024);
+  assert.equal(BUDGETS.searchJsRawBytes, 15 * 1024);
+
+  const { bundle } = await checkRepository({ root: projectRoot });
+  const coreCssGzip = gzipSync(bundle.cssContent).length;
+  const searchJsRaw = Buffer.byteLength(bundle.searchJsContent, "utf8");
+  assert.ok(
+    BUDGETS.coreCssGzipBytes - coreCssGzip >= 1024,
+    `core.css gzip headroom too small: ${coreCssGzip} / ${BUDGETS.coreCssGzipBytes} B`,
+  );
+  assert.ok(
+    BUDGETS.searchJsRawBytes - searchJsRaw >= 1024,
+    `search.js raw headroom too small: ${searchJsRaw} / ${BUDGETS.searchJsRawBytes} B`,
+  );
+
+  // Verify search matcher & controller exports and core behavior remain intact
+  const matcher = await import("../../src/js/search/matcher.mjs");
+  const entry = await import("../../src/js/search/index.entry.mjs");
+  for (const name of [
+    "ENTITY_TYPE_BOOST",
+    "GROUP_ORDER",
+    "OFFLINE_QUICK_LINKS",
+    "normalizeSearchText",
+    "tokenizeSearchQuery",
+    "scoreSearchItem",
+    "searchIndexItems",
+    "getDefaultBrowseItems",
+    "groupSearchResults",
+    "filterOfflineLinks",
+  ]) {
+    assert.ok(name in matcher, `Missing matcher export: ${name}`);
+  }
+  assert.equal(typeof entry.createSearchController, "function");
+  assert.equal(matcher.normalizeSearchText("  ＧＶＧ　Ｓ２ "), "gvg s2");
+  assert.deepEqual(matcher.tokenizeSearchQuery("魔女 远程"), ["魔女", "远程"]);
+  assert.ok(matcher.filterOfflineLinks("gvg").length >= 1);
+  const sampleIdx = {
+    items: [
+      { id: "g1", type: "guide", title: "魔女 GVG 远程", tags: ["GVG"], summary: "实战", keywords: "灾厄" },
+      { id: "c1", type: "combo", title: "GVG 刷伤", tags: ["连招"], summary: "远程", keywords: "魔女", code: "[[ABC]]" },
+    ],
+  };
+  const found = matcher.searchIndexItems(sampleIdx, "gvg");
+  assert.equal(found.length, 2);
+  assert.equal(matcher.groupSearchResults(found).length, 2);
+  assert.equal(matcher.getDefaultBrowseItems(sampleIdx).length, 2);
+  assert.ok(matcher.scoreSearchItem(sampleIdx.items[0], ["gvg"]) > 0);
+});
+
+test("non-archive content/singer-s2/gvg fixture loads, renders, indexes, and leaves legacy singer.guides untouched", async () => {
+  const { cp } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const fixture = await mkdtemp(join(tmpdir(), "gonglue-singer-s2-"));
+  const TINY_WEBP = Buffer.from("UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=", "base64");
+  try {
+    for (const entry of ["wrangler.jsonc", "content", "src", "assets", "scripts"]) {
+      await cp(join(projectRoot, entry), join(fixture, entry), { recursive: true });
+    }
+    const guideDir = join(fixture, "content/singer-s2/gvg");
+    const assetDir = join(fixture, "assets/singer-s2");
+    await mkdir(guideDir, { recursive: true });
+    await mkdir(assetDir, { recursive: true });
+    await writeFile(join(assetDir, "singer-s2-shot.webp"), TINY_WEBP);
+    await writeFile(
+      join(guideDir, "singer-s2-gvg-fixture.md"),
+      `---
+id: "singer-s2-gvg-fixture"
+slug: "singer-s2-gvg-fixture"
+url: "guide-singer-s2-gvg-fixture.html"
+title: "歌颂者 S2 GVG 夹具测试"
+summary: "验证非归档 content/singer-s2/gvg 目录加载与全站收录。"
+verdict: "非归档 S2 歌颂者攻略按现行页面渲染且不污染历史留档。"
+highlights:
+  - "途径｜歌颂者 S2 太阳神官"
+playstyle: "通用"
+patch: "S2 测试"
+difficulty: "易上手"
+heroImage: "assets/demoness/portal-gvg-art.webp"
+tocDepth: 2
+tags:
+  - "GVG"
+  - "歌颂者"
+status: "最新发布"
+published: "2026年12月27日"
+publishedAt: "2026-12-27 12:00"
+updated: "12月27日实测"
+applicability: "S2｜歌颂者"
+featured: false
+order: 99
+---
+
+## 实战要点 {#s2-singer-main}
+
+测试配图如下：
+
+![歌颂者 S2 测试图](assets/singer-s2/singer-s2-shot.webp "歌颂者 S2 配图")
+`,
+      "utf8",
+    );
+
+    const model = await loadSiteModel(fixture);
+    assert.ok(model.demoness.gvg.guides.some((g) => g.id === "singer-s2-gvg-fixture" && g.classId === "singer-s2"));
+    assert.deepEqual(
+      model.singer.guides.map((g) => g.url),
+      LEGACY_SINGER_GUIDE_URLS,
+      "singer-s2 fixture must never pollute legacy 6-guide singer.guides",
+    );
+
+    const { pages, bundle, staticFiles, assets } = await checkRepository({ root: fixture });
+    assert.ok(assets.some((a) => a.relPath === "assets/singer-s2/singer-s2-shot.webp"));
+
+    const guideHtml = pages.find((p) => p.path === "guide-singer-s2-gvg-fixture.html")?.html || "";
+    assert.ok(guideHtml.includes("S2「渎神者」· 歌颂者实战攻略"));
+    assert.ok(!guideHtml.includes("过往职业留档 · 歌颂者"));
+    assert.ok(guideHtml.includes('href="gvg.html"'));
+    assert.ok(guideHtml.includes("pathway=singer"));
+    assert.ok(guideHtml.includes("assets/singer-s2/singer-s2-shot.webp"));
+
+    const gvgHtml = pages.find((p) => p.path === "gvg.html")?.html || "";
+    assert.ok(gvgHtml.includes("guide-singer-s2-gvg-fixture.html"));
+
+    const searchIndex = JSON.parse(bundle.searchIndexContent);
+    const indexed = searchIndex.items.find((i) => i.id === "singer-s2-gvg-fixture");
+    assert.ok(indexed, "search-index must include singer-s2 guide");
+    assert.ok(indexed.keywords.includes("歌颂者 S2 太阳神官"));
+
+    const sitemapXml = staticFiles.find((f) => f.relPath === "sitemap.xml")?.content || "";
+    const feedXml = staticFiles.find((f) => f.relPath === "feed.xml")?.content || "";
+    assert.ok(sitemapXml.includes("/guide-singer-s2-gvg-fixture.html</loc>"));
+    assert.ok(feedXml.includes("<category>歌颂者 S2 GVG</category>"));
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
 });

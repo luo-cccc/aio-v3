@@ -63,6 +63,7 @@ function renderTocItems(sections, includeSubsections) {
 export function renderGuideArticlePage(guide, siteModel, buildMeta) {
   const { site, byId, graph } = siteModel;
   const isSinger = guide.classId === "singer";
+  const isSingerS2 = guide.classId === "singer-s2";
   const theme = isSinger ? "singer" : "demoness";
   const activeNav = isSinger ? "singer" : guide.category === "pve" ? "pve" : "gvg";
   const backHref = isSinger ? "singer.html" : guide.category === "pve" ? "pve.html" : "gvg.html";
@@ -199,7 +200,7 @@ export function renderGuideArticlePage(guide, siteModel, buildMeta) {
       ? buildCalculatorHref(
           {
             mode: guide.category === "pve" ? "pve" : "pvp-offense",
-            pathway: "demoness",
+            pathway: isSingerS2 ? "singer" : "demoness",
             target: guide.category === "pve" ? "sanctum-2-150" : "balanced",
           },
           guide.id,
@@ -291,7 +292,7 @@ export function renderGuideArticlePage(guide, siteModel, buildMeta) {
     : `<div class="archive-banner archive-banner--demoness" role="note">
         <span class="archive-banner__label">
           ${icon("mirrorPrism", "archive-banner__icon")}
-          <span>S2「渎神者」· 魔女实战攻略</span>
+          <span>${isSingerS2 ? "S2「渎神者」· 歌颂者实战攻略" : "S2「渎神者」· 魔女实战攻略"}</span>
         </span>
         <a class="archive-banner__link" href="${escapeAttr(backHref)}">
           <span>${escapeHtml(backLabel)}</span>
@@ -374,7 +375,11 @@ ${
     : ""
 }`;
 
-  const sectionLabel = isSinger ? "歌颂者" : guide.category === "pve" ? "魔女 PVE" : "魔女 GVG";
+  const sectionLabel = isSinger
+    ? "歌颂者"
+    : isSingerS2
+      ? guide.category === "pve" ? "歌颂者 S2 PVE" : "歌颂者 S2 GVG"
+      : guide.category === "pve" ? "魔女 PVE" : "魔女 GVG";
   const breadcrumbLd = buildBreadcrumbJsonLd(
     [
       { name: "首页", path: "index.html" },

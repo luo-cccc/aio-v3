@@ -364,7 +364,7 @@ export async function loadGuideDirectory({ dirPath, root, defaultClassId, defaul
     }
 
     const classId = String(fm.classId || defaultClassId).trim();
-    if (classId !== "demoness" && classId !== "singer") {
+    if (classId !== "demoness" && classId !== "singer" && classId !== "singer-s2") {
       throw new Error(`Invalid guide classId '${classId}' in ${sourcePath}`);
     }
 
@@ -573,7 +573,7 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
   const allCombos = [...demonessCombos.items, ...spectatorCombos.items, ...seerCombos.items, ...singerCombos.items];
   const combosById = new Map(allCombos.map((combo) => [combo.id, combo]));
 
-  const [demonessGvgGuides, demonessPveGuides, singerGuides] = await Promise.all([
+  const [demonessGvgGuides, demonessPveGuides, singerS2GvgGuides, singerS2PveGuides, singerGuides] = await Promise.all([
     loadGuideDirectory({
       dirPath: join(contentDir, "demoness/gvg"),
       root,
@@ -591,6 +591,22 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
       combosById,
     }),
     loadGuideDirectory({
+      dirPath: join(contentDir, "singer-s2/gvg"),
+      root,
+      defaultClassId: "singer-s2",
+      defaultCategory: "gvg",
+      imageDimensions,
+      combosById,
+    }),
+    loadGuideDirectory({
+      dirPath: join(contentDir, "singer-s2/pve"),
+      root,
+      defaultClassId: "singer-s2",
+      defaultCategory: "pve",
+      imageDimensions,
+      combosById,
+    }),
+    loadGuideDirectory({
       dirPath: join(contentDir, "archive/singer/guides"),
       root,
       defaultClassId: "singer",
@@ -600,7 +616,9 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     }),
   ]);
 
-  const allGuides = [...demonessGvgGuides, ...demonessPveGuides, ...singerGuides];
+  const mergedGvgGuides = sortGuides([...demonessGvgGuides, ...singerS2GvgGuides]);
+  const mergedPveGuides = sortGuides([...demonessPveGuides, ...singerS2PveGuides]);
+  const allGuides = [...mergedGvgGuides, ...mergedPveGuides, ...singerGuides];
   const showcasesList = Array.isArray(site.activeClass?.showcases)
     ? site.activeClass.showcases
     : Array.isArray(site.showcases)
@@ -614,11 +632,11 @@ export async function loadSiteModel(root, { imageDimensions } = {}) {
     demoness: {
       gvg: {
         section: demonessGvgSection,
-        guides: demonessGvgGuides,
+        guides: mergedGvgGuides,
       },
       pve: {
         section: demonessPveSection,
-        guides: demonessPveGuides,
+        guides: mergedPveGuides,
       },
       combos: demonessCombos,
       mechanics: demonessMechanics,

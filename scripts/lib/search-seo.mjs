@@ -86,6 +86,9 @@ function getGuideSectionLabel(guide) {
   if (guide?.classId === "singer" || guide?.category === "archive") {
     return "歌颂者留档";
   }
+  if (guide?.classId === "singer-s2") {
+    return guide?.category === "pve" ? "歌颂者 S2 PVE" : "歌颂者 S2 GVG";
+  }
   if (guide?.category === "pve") {
     return "魔女 PVE";
   }
@@ -528,8 +531,14 @@ export function buildSearchIndex(siteModel) {
   // 1. Guides
   for (const guide of siteModel.allGuides || []) {
     const sectionTitles = (guide.sections || []).map((s) => s.title).filter(Boolean);
+    const classKeywords =
+      guide.classId === "demoness"
+        ? "魔女 刺客"
+        : guide.classId === "singer-s2"
+          ? "歌颂者 S2 太阳神官"
+          : "歌颂者 留档";
     const keywordParts = [
-      guide.classId === "demoness" ? "魔女 刺客" : "歌颂者 留档",
+      classKeywords,
       guide.category === "gvg" ? "GVG PVP 团战" : guide.category === "pve" ? "PVE 副本" : "留档",
       guide.playstyle,
       guide.patch,
@@ -699,7 +708,7 @@ function getSitemapEntryMeta(pagePath) {
       return { rank: i, priority: SITEMAP_PRIORITY_ORDER[i][1] };
     }
   }
-  if (pagePath.startsWith("guide-demoness-")) {
+  if (pagePath.startsWith("guide-demoness-") || pagePath.startsWith("guide-singer-s2-")) {
     return { rank: 100, priority: "0.85" };
   }
   if (pagePath.startsWith("guide-singer-")) {
