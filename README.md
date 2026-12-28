@@ -31,6 +31,22 @@ npm run new -- combo --branch demoness-gvg --id demoness-gvg-main --title "魔�
 
 ## 最新更新
 
+### 2026-12-28（新增 S2 72 装等 PVP 烙印全职过渡与救赎圣典·上卷 PVE 配装两篇全途径指南及 4 张信息图）
+
+- **新增《80 黑羽千万别拆 70 披风！S2 72 装等 PVP 烙印全职过渡与毕业指南》（`guide-s2-pvp-72-imprints.html`）**：梳理 12/28 已开放普通 72 套装部位（锐意之胸针 / 主教的意志帽 / 掠命之战靴）与 12 件 72 PVP 烙印、神话升阶顺序（篡改者礼装 `绑定苏勒×100,000` 升 72，70 冒名者白字持平继续戴）、80 羽全定位优先 `1×72 + 2×70` 别拆 70 陵寝·错、100 羽过渡（有红胸 `+30.95%` 攻 / `+15.13%` 防）与 120 / 160 羽全职配装（无红胸 160 羽四烙 `72 深埋之秘(普)` 净涨 `+1.24%–+1.30%`，坦奶暂借 70 血玫瑰之拥 + 70 血痕之羽戒 `+24.23%` EHP；70/72 换错分解 100% 返黑羽），配套 2 张 WebP 信息图（`assets/demoness/s2-pvp-72-{80feathers-reversal,120feathers-roles}.webp`）。
+- **新增《70 玫瑰/午夜/果篮先别拆！救赎圣典·上卷 72 装等 PVE 配装与过渡指南》（`guide-s2-pve-72-redemption-upper.html`）**：给出必留 7 件装备清单（有红胸留 6 件、无红胸全留）、新生之鸦羽 `绑定苏勒×100,000` 升 72、上卷 6 件 72 PVE 烙印挑法（指环长嚎哀鸣·错误、帽子时间的诡计普通、鞋靴有红胸输出拿饥饿的步履·错误 / 无红胸与纯奶换普通版），以及有红胸 3 上卷（`+31.62%` 攻 / `+6.71%` 奶，仅作 PVE，非 PVP）、缺帽 2 件过渡（`+31.56%`）与无红胸 4 烙印对比（70 野餐果篮 `+26.23%` 略压 70 诅咒和吻 `+26.13%`），配套 2 张 WebP 信息图（`assets/demoness/s2-pve-72-{upper-imprints,day12-builds}.webp`）。
+
+### 2026-12-27（新增歌颂者 S2 序列 7 GVG 双流派指南、回收 CSS/JS 预算余量并支持 `singer-s2` 目录）
+
+- **新增《歌颂者 S2 序列 7 GVG 双流派指南｜圣裁玻璃大炮击杀与颂歌纯肉烧尸辅助》（`guide-singer-s2-gvg-seq7.html`）**：整理序列 7「太阳神官」GVG 双成熟路线——圣裁纯玻璃大炮只打击杀（不带逐日，`无暗之枪 + 圣光净化 + 飓风斧 + 净化之斩`，公证书 50 层 + 荣耀之证皇冠 + 深红月冕，用皇冠 4s 霸体包满烈阳之魂 4s 无敌，穿刺 `2,800–3,500` / 暴击 `3,500–4,600`）与颂歌纯肉烧尸辅助（`圣焰焚净 + 神圣盔甲 + 太阳誓约 + 惩戒`，空放圣焰焚净照样回 `+5` 能，幸运草 + 正义钱包 + 深红月冕持续坦度 `1.26×–1.43×` 稳压皇冠，稳保 `70m` 同小队光环），配套 3 张 WebP 速查图（`assets/demoness/singer-s2-gvg-{kill-blueprint,panel-loadout,support-blueprint}.webp`）。
+- **预算回收与结构增强**：精简 `00-fonts.css` 中 9 条零命中 `@font-face` 分片声明并压缩 `src/js/search/` 源码以回收 `core.css` / `search.js` 预算余量；新增可选非归档途径目录 `content/singer-s2/{gvg,pve}/` 加载支持；`repository.test.mjs` 首页焦点断言改为按发布时间动态推导。
+
+### 2026-12-26（新增魔女 12/26 GVG / PVE 全配装姐妹篇与 S2 GVG 人脉秘偶技能/PVP 烙印排行及 9 张信息图）
+
+- **新增《魔女 12/26 GVG 全配装指南｜四档神话、三槽封印物与属性参考》（`guide-demoness-s2-gvg-12-26-builds.html`）**：按 12/26 现行 70 级梳理四档神话 + 3 件 PVP 烙印搭法（全神话配时间·错 + 普通窃运者 + 陵寝·错 `+25.72%` 攻 / `+7.98%` 防，缺红胸凑契约 10 达 `+21.78%`，分解 100% 返材）、三槽封印（幸运草/公证书 + 正义钱包 + 深红月冕）、攻防属性线（穿刺 `≥3,500` / 破防 `≥4,500` / 破甲 `1,388–1,800`）与序列 7 技能秘偶，配套 3 张 WebP 速查图（`assets/demoness/demoness-s2-gvg-1226-{gear-matrix,seals-fool,stats-loadout}.webp`）。
+- **新增《魔女 12/26 PVE 全配装指南｜四档神话、三槽封印物与错乱童话阈值》（`guide-demoness-s2-pve-12-26.html`）**：按 `3/3 灵与知回响 + 70 级 3 独特（野餐果篮 / 诅咒和吻 / 真爱降临）` 整理全档位配装（全神话 `+26.67%`、暂缺孤鸦换蝴蝶胸针 `+23.17%`、缺鸦羽 `+19.84%`）、三槽封印（蠕动的饥饿/公证书 + 荣耀之证 + 深红月冕）、错乱童话木桩阈值（**仅作 PVE，非 PVP**，破防 `5,100–5,450` 收手转技强/穿刺/暴击，破甲过 `500` 即可）及常规/破防溢出两套 4 只秘偶上阵，配套 3 张 WebP 速查图（`assets/demoness/demoness-s2-pve-1226-{gear-matrix,seals,stats-puppets}.webp`）。
+- **新增《S2 GVG 人脉秘偶技能与 PVP 烙印三件套排行》（`guide-s2-gvg-skills-imprints.html`）**：全途径通用 GVG 双地图三场景人脉（满星首选死亡烙印）与秘偶主动（高密大团高阶齿轮风暴或记录·惩戒、大地图长跑图带记录·惩戒、纯站桩丑戏谢幕）选型，拆解齿轮风暴 1–6 阶质变与仅主目标首击单控机制，并对比 12 件 S2 PVP 烙印单件净收益与双版本纯输出三件套（常规契约 10 `+5.53%`，篡改者礼装解锁双错误合计 `+9.12%` 攻 / `+5.74%` 防 EHP，护符仍锁普通窃运者），配套 3 张 WebP 信息图（`assets/demoness/s2-{gvg-skills-matrix,gvg-gearstorm-audit,pvp-imprint-builds}.webp`）；同步将 `static/search-index.<hash>.json` 预算上调至 `48 KB raw / 15 KB gz`。
+
 ### 2026-12-25（新增全途径秘偶上阵属性排行攻略与 3 张信息图）
 
 - **新增《S2 全途径秘偶上阵属性排行｜新增词条洗牌 · PVE / GVG / PVP 主力与满级金卡》（`guide-s2-secret-partner-ranking.html`）**：基于 S2 现行实战公式核算满级满阶段秘偶纯面板收益（含新赛季新增阶段属性词条），给出 PVE / GVG / PVP 前 4 主力、替补与平民满级金卡推荐，配套 3 张 WebP 信息图（`assets/demoness/s2-secret-partner-{scale,pve-gvg,pvp}.webp`）。
@@ -119,6 +135,7 @@ content/                       全站内容源（唯一事实来源）
   demoness/                    魔女 GVG/PVE 栏目配置、双流派机制 JSON（mechanics.json）、攻略 Markdown 与连招 JSON
   spectator/combos.json        观众一键连招方案（5 套场景、11 组导入码）
   seer/combos.json             占卜家一键连招方案（2 套 PVE 方案）
+  singer-s2/                   可选非归档 S2 歌颂者新攻略目录（gvg/、pve/，与历史归档物理隔离）
   archive/singer/              歌颂者 6 篇历史攻略 Markdown（34 锚点）与 5 条原样连招 JSON
 src/                           前端源码（曜石战殿 · Obsidian War-Codex）
   templates/                   escape / icons（紧凑内联单色 SVG）/ layout / pages.mjs
