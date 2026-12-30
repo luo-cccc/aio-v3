@@ -1,5 +1,5 @@
 {
-  "notice": "S2 魔女实测一键连招码持续更新中（12月24日更新）：已上线远程「灾厄」GVG（刷伤 / 人头）、PVP、PVE（小丑放逐 / 夫人树林）与近战「杀机」PVE 共 6 套方案。当前魔女/占卜/观众纯连招码为 72 位云端短码（不含离线节点明细，建议另存宏列表）；官方远程预设默认自动交替身且顺序与实战有差异。",
+  "notice": "S2 魔女实测 6 套与 S2 歌颂者序列 7 PVE（颂歌 / 圣裁 v2）2 套一键连招码已收录，点击直接复制导入游戏。",
   "branches": [
     {
       "id": "demoness-gvg",
@@ -10,6 +10,11 @@
       "id": "demoness-pve",
       "title": "魔女 · PVE 连招码",
       "description": "已收录魔女 PVE 实战连招码，标注「近战杀机（贴身爆发）」或「远程灾厄（团本稳轴）」标签，支持一键复制导入。"
+    },
+    {
+      "id": "singer-s2-pve",
+      "title": "歌颂者 · S2 序列 7 PVE 连招码",
+      "description": "S2 序列 7 太阳神官 PVE 双流派 v2 一键辅助连招码（模式选「总是从头开始」，荣耀之证留手搓）。"
     }
   ],
   "combos": [
@@ -85,6 +90,32 @@
       "updated": "2026年12月22日发布",
       "code": "[[2WkefO0000002OKbLB1LBl3J2DsBgz2AGeKD1oikri1TL2q31LOa9w22XN4N22TVQ3000000]]",
       "note": "复制该消息，在一键辅助界面右下角点击【导入】，一键使用来自【暴鲤龙】的方案。"
+    },
+    {
+      "id": "singer-s2-pve-hymn",
+      "branch": "singer-s2-pve",
+      "title": "歌颂者 S2 PVE 连招码（颂歌流 · 9 格 v2）｜老洛MMO方案",
+      "tags": ["PVE", "歌颂者", "颂歌"],
+      "status": "最新发布",
+      "scenario": "总是从头开始：秩序审判、圣光净化、饥饿、秘偶、人脉、太阳誓约、惩戒、飓风斧（荣耀之证手搓）。",
+      "version": "S2 渎神者｜序列 7 太阳神官｜颂歌 PVE",
+      "updated": "2026年12月30日发布",
+      "code": "[[2aNkk10000002R13Yu2LuLGm2qKYYh03BR7S1SGjIs0DHGwE2OcqRY1TDMU22rh8eq2n6cBe2Riymw00UDd42dNfhH11Tzpi4DugTI1ZxF5I2ps1p14EtB0H2rqlQD2WZIVE4CdDzf4HH8372zhl6k33o7Hg383T0t4GAes33PvFoc2PUWm82gpfCu4DiMRK2nMTsJ2cFJ364CqOvN34EWeS2ZzJcR4Fz5YC3OfdXz2NUPWd4DmiXZ1vDyQg3G0FJC4DugTI1ZxETc2MLWJ62ACaaR2oMnRi1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05otuc2e9ElO1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05otP02fHNFy2fnwSQ2OMEJ128AruQ1Qzdbx04AHHH28AruQ1TGQz31zm5YI2fmRmi01mXpa0dkH1037JDFc1viAP81mcRWc38Rbls1viAPA1mdoWz0NLwG202uwiH2fmRn901mgMU1CF3Pd22WELp20CspP1CF3Pd22WEU525rsJt2e9ElO1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05otOg2fHNG32fm1FS2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w1zT7B32fnp1n043TP01CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05otOg2e9ElO1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05otOW2eDL3R000000]]",
+      "note": "复制该消息，在一键辅助界面右下角点击【导入】即可使用（模式选「总是从头开始」）。",
+      "guideId": "singer-s2-pve-seq7"
+    },
+    {
+      "id": "singer-s2-pve-sanctify",
+      "branch": "singer-s2-pve",
+      "title": "歌颂者 S2 PVE 连招码（圣裁流 · 10 格 v2）｜老洛MMO方案",
+      "tags": ["PVE", "歌颂者", "圣裁"],
+      "status": "最新发布",
+      "scenario": "模式选「总是从头开始」：秩序审判、圣光净化、蠕动的饥饿、秘偶、人脉、飓风斧、惩戒、净化之斩（荣耀之证手搓）。",
+      "version": "S2 渎神者｜序列 7 太阳神官｜圣裁 PVE",
+      "updated": "2026年12月30日发布",
+      "code": "[[1cpHmz0000002R13Yu2LuLGm2qKYYh03BR7S1SGjIs0DHGfc306R2f1TDMU22rh8eq2n6cBe2Riymw00SZKs2dNfhH11StFL4G8iI41ZxF5I2psI8n4DkW3H4Chdgr2RcWBT2MLk9u0nrFf14HH7iQ2l3I8L2Tqpmm2lKDYB4DoOJr3S560m3RLMi74BhkHt310bQi2MLlxD4OCMvY2aopoe2MLW6V4GC0us2WAeQq2hcWLh2xI6zd2rqld52Mp6m54Dpzsa3S8H7S2xF3ty2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w284ZzW2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w1zNcCP2fo6CE05otuc018pKE37JDFc1viAP81mcRWd38Rbls1viAPA1mdoWz043DLW02uyVl2gLfer1ovACd21F3XB1qgg3F1ovACd21FbdK1mcMAT2fHUkk0dkH1037JDFc1viAP81mcRWc38Rbls1viAPA1mdoWz0JwTdy37JDFc1viAP81mcRWb38Rbls1viAPA1mdoWz3lusaC2ZbOcs08auqh2gLfer1ovACd21F3XB1qgP0D1ovACd21FbdK1mcYWD0aoYcb2gPtH0095aw32fmZLW2OMEJ128AruQ1Qzdbx01tUEl28AruQ1TGQz320fl7w1zCcF72fnp1l043TP01CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05otOW2e9ElO1CF3Pd22WELp20CslH1CF3Pd22WEU525rsMw05otPK2fHNG32fmZLl1zlNlA000000]]",
+      "note": "复制该消息，在一键辅助界面右下角点击【导入】即可使用（模式选「总是从头开始」）。",
+      "guideId": "singer-s2-pve-seq7"
     }
   ]
 }
